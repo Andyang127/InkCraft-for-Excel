@@ -18,6 +18,7 @@ describe('Task 2: WinUI 3 Fluent 2 Theme & Copy Cleanliness Guard (Excel WPF + W
       'src/InkCraft.Excel/Dialogs/SettingsDialog.xaml',
       'src/InkCraft.Excel/Dialogs/TrendErrorDialog.xaml',
       'src/InkCraft.Excel/Dialogs/AboutDialog.xaml',
+      'src/InkCraft.Excel/Dialogs/ChartWizardDialog.xaml',
       'src/InkCraft.Excel/TaskPane/PocTaskPaneControl.xaml'
     ];
     for (const rel of xamlViews) {
@@ -30,7 +31,8 @@ describe('Task 2: WinUI 3 Fluent 2 Theme & Copy Cleanliness Guard (Excel WPF + W
 
     const htmlViews = [
       'src/InkCraft.Wps/taskpane.html',
-      'src/InkCraft.Wps/trend-error.html'
+      'src/InkCraft.Wps/trend-error.html',
+      'src/InkCraft.Wps/wizard.html'
     ];
     for (const rel of htmlViews) {
       const content = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');

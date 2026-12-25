@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest';
 import fixture from '../../shared/test-cases/m2-derived.json';
 import { calculateSlope } from '../../src/InkCraft.Wps/src/charts/slope';
 import { calculateStep } from '../../src/InkCraft.Wps/src/charts/step';
-import { getDecisionTreeGoals, recommendCharts } from '../../src/InkCraft.Wps/src/wizard/decisionTreeEngine';
+import {
+  evaluateWizardSelectionMatch,
+  getDecisionTreeGoals,
+  recommendCharts,
+  searchWizardCharts
+} from '../../src/InkCraft.Wps/src/wizard/decisionTreeEngine';
 
 describe('M2 Calculators (Slope, Step) & DecisionTreeEngine Parity', () => {
   it('Slope and Step calculators match shared fixtures within 1e-9', () => {
@@ -29,10 +34,20 @@ describe('M2 Calculators (Slope, Step) & DecisionTreeEngine Parity', () => {
     }
   });
 
-  it('DecisionTreeEngine loads all 7 goals and recommends charts with column hints', () => {
+  it('DecisionTreeEngine loads all 7 goals, searches by natural aliases, and evaluates selection compatibility', () => {
     const goals = getDecisionTreeGoals();
     expect(goals).toHaveLength(7);
     const recs = recommendCharts('kpi_quality', 1);
     expect(recs.some((r) => r.key === 'bullet' && r.requiredColumnsHint.length > 0)).toBe(true);
+
+    expect(searchWizardCharts('二八').some((r) => r.key === 'pareto')).toBe(true);
+    expect(searchWizardCharts('蝴蝶').some((r) => r.key === 'tornado')).toBe(true);
+
+    const match3 = evaluateWizardSelectionMatch('slope', { hasSelection: true, totalRows: 8, totalCols: 3, numericCols: 2 });
+    expect(match3.isCompatible).toBe(true);
+    const mismatchBullet = evaluateWizardSelectionMatch('bullet', { hasSelection: true, totalRows: 8, totalCols: 3, numericCols: 2 });
+    expect(mismatchBullet.isCompatible).toBe(false);
+    const emptyMatch = evaluateWizardSelectionMatch('pareto', { hasSelection: false, totalRows: 0, totalCols: 0, numericCols: 0 });
+    expect(emptyMatch.isCompatible).toBe(false);
   });
 });

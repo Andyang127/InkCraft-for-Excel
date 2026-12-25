@@ -1,6 +1,13 @@
-import { getDecisionTreeGoals, type ChartRecommendation, type DecisionGoal } from './wizard/decisionTreeEngine';
-import { createWpsChartFromSelection, type SupportedChartType } from './engine/wpsChartRefreshEngine';
 import { loadWpsSettings } from './config/wpsSettingsStore';
+import { createWpsChartFromSelection, type SupportedChartType } from './engine/wpsChartRefreshEngine';
+import {
+  evaluateWizardSelectionMatch,
+  getDecisionTreeGoals,
+  searchWizardCharts,
+  type ChartRecommendation,
+  type DecisionGoal,
+  type SelectionProfile
+} from './wizard/decisionTreeEngine';
 
 declare global {
   interface Window {
@@ -8,49 +15,147 @@ declare global {
   }
 }
 
+function inspectWpsSelection(): SelectionProfile {
+  try {
+    const app = window.wps?.EtApplication?.() ?? window.Application;
+    const sel = app?.Selection;
+    if (!sel) return { hasSelection: false, totalRows: 0, totalCols: 0, numericCols: 0 };
+    const raw = sel.Value2;
+    const rows: unknown[][] = Array.isArray(raw)
+      ? Array.isArray(raw[0])
+        ? (raw as unknown[][])
+        : [raw]
+      : raw !== null && raw !== undefined
+        ? [[raw]]
+        : [];
+    const totalRows = rows.length;
+    const totalCols = totalRows > 0 ? rows[0].length : 0;
+    if (totalRows === 0 || totalCols === 0) return { hasSelection: false, totalRows: 0, totalCols: 0, numericCols: 0 };
+
+    const startRow = totalRows > 1 ? 1 : 0;
+    let numericCols = 0;
+    for (let c = 0; c < totalCols; c++) {
+      let hasNum = false;
+      for (let r = startRow; r < totalRows; r++) {
+        const v = rows[r]?.[c];
+        if (v !== null && v !== undefined && v !== '' && typeof v !== 'boolean' && Number.isFinite(Number(v))) {
+          hasNum = true;
+          break;
+        }
+      }
+      if (hasNum) numericCols++;
+    }
+    return {
+      hasSelection: true,
+      totalRows,
+      totalCols,
+      numericCols,
+      address: String(sel.Address ?? '').replace(/\$/g, '')
+    };
+  } catch {
+    return { hasSelection: false, totalRows: 0, totalCols: 0, numericCols: 0 };
+  }
+}
+
 function initWizard(): void {
+  const searchInput = document.getElementById('searchInput') as HTMLInputElement | null;
+  const infoBar = document.getElementById('selectionInfoBar');
   const goalList = document.getElementById('goalList');
+  const branchTitle = document.getElementById('branchTitle');
   const branchList = document.getElementById('branchList');
+  const chartListTitle = document.getElementById('chartListTitle');
   const chartList = document.getElementById('chartList');
+  const detailIcon = document.getElementById('detailIcon') as HTMLImageElement | null;
   const detailTitle = document.getElementById('detailTitle');
-  const detailTier = document.getElementById('detailTier');
+  const matchBadge = document.getElementById('matchBadge');
+  const detailAliases = document.getElementById('detailAliases');
+  const detailSummary = document.getElementById('detailSummary');
   const detailCols = document.getElementById('detailCols');
+  const detailMatchHint = document.getElementById('detailMatchHint');
+  const sampleWrap = document.getElementById('sampleTableWrap');
   const detailHint = document.getElementById('detailHint');
   const statusEl = document.getElementById('wizardStatus');
   const btnCreate = document.getElementById('btnCreate') as HTMLButtonElement | null;
+  const btnInsertSample = document.getElementById('btnInsertSample') as HTMLButtonElement | null;
   const btnClose = document.getElementById('btnClose') as HTMLButtonElement | null;
   if (!goalList || !branchList || !chartList || !btnCreate) return;
+
+  const profile = inspectWpsSelection();
+  if (infoBar) {
+    if (profile.hasSelection) {
+      infoBar.className = 'winui-infobar success';
+      infoBar.textContent = `当前选区 ${profile.address || ''}：${profile.totalRows} 行 × ${profile.totalCols} 列（含 ${profile.numericCols} 列数值）— 已自动标出维度兼容图表。`;
+    } else {
+      infoBar.className = 'winui-infobar';
+      infoBar.textContent = '当前未选中数据区域 — 可先浏览图表结构，或点击左下角「插入标准示例数据」快速体验。';
+    }
+  }
 
   const goals: DecisionGoal[] = getDecisionTreeGoals();
   let selectedGoalIdx = 0;
   let selectedBranchIdx = 0;
   let selectedChart: ChartRecommendation | null = null;
 
+  const renderSampleTable = (rows: Array<Array<string | number>>) => {
+    if (!sampleWrap) return;
+    sampleWrap.innerHTML = '';
+    if (!rows || rows.length === 0) return;
+    const table = document.createElement('table');
+    table.className = 'winui-mini-table';
+    const maxR = Math.min(rows.length, 5);
+    for (let r = 0; r < maxR; r++) {
+      const tr = document.createElement('tr');
+      for (const val of rows[r]) {
+        const cell = document.createElement(r === 0 ? 'th' : 'td');
+        cell.textContent = String(val);
+        tr.appendChild(cell);
+      }
+      table.appendChild(tr);
+    }
+    sampleWrap.appendChild(table);
+  };
+
   const renderDetail = (rec: ChartRecommendation | null) => {
     selectedChart = rec;
     if (!rec) {
       btnCreate.disabled = true;
+      if (btnInsertSample) btnInsertSample.disabled = true;
+      if (detailTitle) detailTitle.textContent = '未找到匹配图表';
       return;
     }
-    if (detailTitle) detailTitle.textContent = rec.name;
-    if (detailTier) {
-      detailTier.textContent = rec.canCreateDirectly
-        ? `墨语内置引擎支持（类别：${rec.tier}）`
-        : 'WPS 原生图表（配合墨语「原生增强」使用）';
+    const match = evaluateWizardSelectionMatch(rec.key, profile);
+    if (detailIcon) {
+      detailIcon.src = `images/${rec.canCreateDirectly ? rec.key : 'wizard'}.png`;
+      detailIcon.onerror = () => { detailIcon.src = 'images/wizard.png'; };
     }
+    if (detailTitle) detailTitle.textContent = rec.name;
+    if (matchBadge) {
+      matchBadge.textContent = rec.canCreateDirectly ? match.badgeText : '原生插入';
+      matchBadge.className = 'winui-badge' + (rec.canCreateDirectly && match.isCompatible ? ' match' : ' neutral');
+    }
+    if (detailAliases) {
+      detailAliases.textContent = rec.aliases.length > 0 ? `常见称谓：${rec.aliases.join(' · ')}` : '标准专业图表';
+    }
+    if (detailSummary) detailSummary.textContent = rec.summary || rec.actionHint;
     if (detailCols) detailCols.textContent = rec.requiredColumnsHint;
+    if (detailMatchHint) detailMatchHint.textContent = match.detailHint;
     if (detailHint) detailHint.textContent = rec.actionHint;
+    renderSampleTable(rec.sampleTable);
     btnCreate.disabled = !rec.canCreateDirectly;
-    btnCreate.textContent = rec.canCreateDirectly ? `一键生成「${rec.name}」` : '请使用表格原生插入';
+    btnCreate.textContent = rec.canCreateDirectly ? `生成「${rec.name}」` : '请使用表格原生插入';
+    if (btnInsertSample) btnInsertSample.disabled = rec.sampleTable.length < 2;
   };
 
-  const renderCharts = () => {
+  const renderChartCards = (charts: ChartRecommendation[]) => {
     chartList.innerHTML = '';
-    const charts = goals[selectedGoalIdx]?.branches[selectedBranchIdx]?.charts ?? [];
     charts.forEach((c, idx) => {
+      const match = evaluateWizardSelectionMatch(c.key, profile);
       const div = document.createElement('div');
-      div.className = 'item' + (idx === 0 ? ' active' : '');
-      div.textContent = `${c.name} ${c.canCreateDirectly ? '[墨语]' : '[原生]'}`;
+      div.className = 'winui-nav-item' + (idx === 0 ? ' active' : '');
+      const iconFile = c.canCreateDirectly ? `${c.key}.png` : 'wizard.png';
+      const badgeHtml = c.canCreateDirectly && match.isCompatible ? '<span class="winui-badge match">已匹配</span>' : '';
+      const aliasText = c.aliases.slice(0, 2).join(' / ');
+      div.innerHTML = `<div class="chart-row"><img src="images/${iconFile}" onerror="this.src='images/wizard.png'" /><div class="chart-meta"><div>${c.name}</div>${aliasText ? `<div class="chart-alias">${aliasText}</div>` : ''}</div>${badgeHtml}</div>`;
       div.onclick = () => {
         Array.from(chartList.children).forEach((el) => el.classList.remove('active'));
         div.classList.add('active');
@@ -66,12 +171,13 @@ function initWizard(): void {
     const branches = goals[selectedGoalIdx]?.branches ?? [];
     branches.forEach((b, idx) => {
       const div = document.createElement('div');
-      div.className = 'item' + (idx === selectedBranchIdx ? ' active' : '');
+      div.className = 'winui-nav-item' + (idx === selectedBranchIdx ? ' active' : '');
       div.textContent = b.condition;
       div.onclick = () => {
         selectedBranchIdx = idx;
         renderBranches();
-        renderCharts();
+        if (chartListTitle) chartListTitle.textContent = '3. 推荐图表';
+        renderChartCards(goals[selectedGoalIdx]?.branches[selectedBranchIdx]?.charts ?? []);
       };
       branchList.appendChild(div);
     });
@@ -81,18 +187,60 @@ function initWizard(): void {
     goalList.innerHTML = '';
     goals.forEach((g, idx) => {
       const div = document.createElement('div');
-      div.className = 'item' + (idx === selectedGoalIdx ? ' active' : '');
+      div.className = 'winui-nav-item' + (idx === selectedGoalIdx ? ' active' : '');
       div.textContent = g.label;
       div.onclick = () => {
+        if (searchInput) searchInput.value = '';
+        if (branchTitle) branchTitle.textContent = '2. 数据与业务场景';
         selectedGoalIdx = idx;
         selectedBranchIdx = 0;
         renderGoals();
         renderBranches();
-        renderCharts();
+        renderChartCards(goals[selectedGoalIdx]?.branches[0]?.charts ?? []);
       };
       goalList.appendChild(div);
     });
   };
+
+  if (searchInput) {
+    searchInput.oninput = () => {
+      const q = searchInput.value.trim();
+      if (!q) {
+        if (branchTitle) branchTitle.textContent = '2. 数据与业务场景';
+        if (chartListTitle) chartListTitle.textContent = '3. 推荐图表';
+        renderBranches();
+        renderChartCards(goals[selectedGoalIdx]?.branches[selectedBranchIdx]?.charts ?? []);
+        return;
+      }
+      if (branchTitle) branchTitle.textContent = '检索模式（按名称与别名匹配）';
+      const hits = searchWizardCharts(q);
+      if (chartListTitle) chartListTitle.textContent = `匹配结果（${hits.length} 项）`;
+      renderChartCards(hits);
+    };
+  }
+
+  if (btnInsertSample) {
+    btnInsertSample.onclick = () => {
+      if (!selectedChart || selectedChart.sampleTable.length < 2) return;
+      const app = window.wps?.EtApplication?.() ?? window.Application;
+      const wb = app?.ActiveWorkbook;
+      if (!wb) {
+        if (statusEl) statusEl.textContent = '请先打开工作簿。';
+        return;
+      }
+      try {
+        const ws = wb.Worksheets.Add();
+        const rows = selectedChart.sampleTable.length;
+        const cols = selectedChart.sampleTable[0].length;
+        const rng = ws.Range(ws.Cells.Item(1, 1), ws.Cells.Item(rows, cols));
+        rng.Value2 = selectedChart.sampleTable;
+        rng.Select();
+        if (statusEl) statusEl.textContent = `已在新工作表插入「${selectedChart.name}」标准示例数据并自动选中，可直接点击生成。`;
+      } catch (err) {
+        if (statusEl) statusEl.textContent = `插入示例数据失败：${err instanceof Error ? err.message : String(err)}`;
+      }
+    };
+  }
 
   btnCreate.onclick = () => {
     if (!selectedChart || !selectedChart.canCreateDirectly) return;
@@ -115,9 +263,13 @@ function initWizard(): void {
       canvasPreset: settings.defaultCanvasPreset,
       auxMode: settings.defaultAuxMode === 'sameSheetRight' ? 'sameSheetRight' : 'dedicatedSheet'
     });
-    if (statusEl) statusEl.textContent = res.message;
-    if (res.success) {
+    if (statusEl) {
+      statusEl.textContent = res.success ? res.message : `[${res.errorCode}] ${res.message}`;
+    }
+    if (res.success && (!res.warnings || res.warnings.length === 0)) {
       window.close();
+    } else if (res.success && res.warnings && res.warnings.length > 0 && statusEl) {
+      statusEl.textContent = `${res.message}（提示：${res.warnings.join('；')}）`;
     }
   };
 
@@ -125,7 +277,7 @@ function initWizard(): void {
 
   renderGoals();
   renderBranches();
-  renderCharts();
+  renderChartCards(goals[0]?.branches[0]?.charts ?? []);
 }
 
 if (typeof document !== 'undefined') {

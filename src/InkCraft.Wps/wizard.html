@@ -2,50 +2,84 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <title>墨语 · 图表选型向导</title>
+  <title>墨语 · 智能图表选型向导</title>
+  <link rel="stylesheet" href="./winui3.css" />
   <style>
-    body { margin: 0; padding: 14px; font-family: "Microsoft YaHei UI", sans-serif; background: #f8fafc; color: #1f2328; font-size: 13px; }
-    h2 { margin: 0 0 4px 0; font-size: 16px; }
-    .sub { color: #59636e; font-size: 12px; margin-bottom: 12px; }
-    .grid { display: grid; grid-template-columns: 190px 210px 1fr; gap: 10px; height: 340px; }
-    .panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px; display: flex; flex-direction: column; overflow: hidden; }
-    .panel h3 { margin: 0 0 6px 0; font-size: 12.5px; color: #334155; }
-    .list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
-    .item { padding: 6px 8px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
-    .item:hover { background: #f1f5f9; }
-    .item.active { background: #e8f1fb; border-color: #1f77b4; color: #1f77b4; font-weight: 600; }
-    .detail { margin-top: 8px; background: #f1f5f9; border-radius: 6px; padding: 10px; font-size: 12px; }
-    .detail .title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
-    .detail .badge { color: #1f77b4; font-size: 11px; margin-bottom: 6px; }
+    body { padding: 16px; display: flex; flex-direction: column; height: 100vh; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .search-box { width: 240px; }
+    .workspace { flex: 1; min-height: 0; display: grid; grid-template-columns: 185px 255px 1fr; gap: 12px; margin-top: 10px; }
+    .col-card { display: flex; flex-direction: column; overflow: hidden; padding: 10px; }
+    .scroll { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+    .chart-row { display: flex; align-items: center; gap: 8px; }
+    .chart-row img { width: 20px; height: 20px; border-radius: 4px; flex-shrink: 0; }
+    .chart-meta { flex: 1; min-width: 0; }
+    .chart-alias { font-size: 10.5px; color: var(--winui-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .detail-hdr { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+    .detail-icon-box { width: 42px; height: 42px; border-radius: 8px; background: var(--winui-subtle); border: 1px solid var(--winui-border); display: flex; align-items: center; justify-content: center; }
+    .detail-icon-box img { width: 28px; height: 28px; }
     .footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
-    .status { font-size: 12px; color: #59636e; }
-    button { padding: 7px 14px; border-radius: 5px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-family: inherit; }
-    button.primary { background: #1f77b4; color: #fff; border-color: #1f77b4; font-weight: 600; }
-    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .actions { display: flex; gap: 8px; }
   </style>
 </head>
 <body>
-  <h2>按分析目的选择最合适的专业图表</h2>
-  <div class="sub">依次选择「1. 分析目标」→「2. 数据场景」→「3. 推荐图表」，支持直接基于当前选区一键生成。</div>
-  <div class="grid">
-    <div class="panel"><h3>1. 分析目标</h3><div id="goalList" class="list"></div></div>
-    <div class="panel"><h3>2. 数据与场景特征</h3><div id="branchList" class="list"></div></div>
-    <div class="panel">
-      <h3>3. 推荐图表</h3>
-      <div id="chartList" class="list" style="max-height:130px"></div>
-      <div class="detail">
-        <div id="detailTitle" class="title"></div>
-        <div id="detailTier" class="badge"></div>
-        <div><strong>所需数据列结构：</strong><span id="detailCols"></span></div>
-        <div id="detailHint" style="margin-top:6px;color:#59636e;"></div>
+  <div class="topbar">
+    <div>
+      <div class="winui-title">图表选型向导</div>
+      <div class="winui-subtitle">按分析目的浏览或直接搜索关键词（如：二八、蝴蝶、前后对比、进度条），实时匹配当前选区。</div>
+    </div>
+    <input id="searchInput" class="search-box" type="search" placeholder="搜索图表名称或常用叫法..." />
+  </div>
+
+  <div id="selectionInfoBar" class="winui-infobar">正在检测当前工作表选区...</div>
+
+  <div class="workspace">
+    <div class="winui-card col-card">
+      <div class="winui-card-title" style="padding-left:4px;">1. 分析目的</div>
+      <div id="goalList" class="scroll"></div>
+    </div>
+
+    <div class="winui-card col-card">
+      <div id="branchTitle" class="winui-card-title" style="padding-left:4px;">2. 数据与业务场景</div>
+      <div id="branchList" class="scroll" style="max-height:155px;margin-bottom:8px;"></div>
+      <div id="chartListTitle" class="winui-card-title" style="padding-left:4px;">3. 推荐图表</div>
+      <div id="chartList" class="scroll"></div>
+    </div>
+
+    <div class="winui-card col-card" style="padding:14px;overflow-y:auto;">
+      <div class="detail-hdr">
+        <div class="detail-icon-box"><img id="detailIcon" src="images/wizard.png" alt="" /></div>
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="detailTitle" style="font-size:15.5px;font-weight:600;"></span>
+            <span id="matchBadge" class="winui-badge"></span>
+          </div>
+          <div id="detailAliases" style="font-size:11.5px;color:var(--winui-accent-pressed);margin-top:2px;"></div>
+        </div>
       </div>
+
+      <div id="detailSummary" style="margin-bottom:10px;color:var(--winui-text-primary);"></div>
+
+      <div style="background:var(--winui-subtle);border:1px solid var(--winui-border);border-radius:6px;padding:10px;margin-bottom:10px;">
+        <div style="font-weight:600;font-size:11.5px;margin-bottom:3px;">数据结构要求</div>
+        <div id="detailCols" style="font-size:12px;color:var(--winui-text-secondary);"></div>
+        <div id="detailMatchHint" style="font-size:11px;color:var(--winui-text-muted);margin-top:4px;"></div>
+      </div>
+
+      <div style="font-weight:600;font-size:12px;margin-bottom:4px;">标准数据结构示例</div>
+      <div id="sampleTableWrap"></div>
+      <div id="detailHint" style="margin-top:8px;font-size:11.5px;color:var(--winui-text-muted);"></div>
     </div>
   </div>
+
   <div class="footer">
-    <div id="wizardStatus" class="status">请先在表格中选中包含表头的连续数据区。</div>
-    <div>
-      <button id="btnClose" type="button">关闭</button>
-      <button id="btnCreate" type="button" class="primary">一键生成所选图表</button>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <button id="btnInsertSample" type="button" class="winui-btn">插入标准示例数据</button>
+      <span id="wizardStatus" style="font-size:11.5px;color:var(--winui-text-secondary);"></span>
+    </div>
+    <div class="actions">
+      <button id="btnClose" type="button" class="winui-btn">关闭</button>
+      <button id="btnCreate" type="button" class="winui-btn primary">基于当前选区生成</button>
     </div>
   </div>
   <script src="wizard.js"></script>

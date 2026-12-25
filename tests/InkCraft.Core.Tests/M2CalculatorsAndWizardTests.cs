@@ -93,4 +93,25 @@ public class M2CalculatorsAndWizardTests
         var recs = DecisionTreeEngine.Recommend("kpi_quality", 1);
         Assert.IsTrue(recs.Any(r => r.Key == "bullet" && !string.IsNullOrEmpty(r.RequiredColumnsHint)));
     }
+
+    [TestMethod]
+    public void DecisionTreeEngine_SupportsAliasSearchSelectionMatchingAndSampleTables()
+    {
+        // Search by natural alias ("二八" -> pareto, "蝴蝶" -> tornado)
+        var paretoHits = DecisionTreeEngine.Search("二八");
+        Assert.IsTrue(paretoHits.Any(r => r.Key == "pareto"));
+        var tornadoHits = DecisionTreeEngine.Search("蝴蝶");
+        Assert.IsTrue(tornadoHits.Any(r => r.Key == "tornado"));
+
+        // Selection profile matching (3 cols, 10 rows, 2 numeric cols matches dumbbell/slope/tornado, not bullet 4 cols)
+        var profile = new SelectionProfile { TotalCols = 3, TotalRows = 10, NumericCols = 2, HasSelection = true };
+        var dumbbellMatch = DecisionTreeEngine.EvaluateSelectionMatch("dumbbell", profile);
+        Assert.IsTrue(dumbbellMatch.IsCompatible);
+        var bulletMatch = DecisionTreeEngine.EvaluateSelectionMatch("bullet", profile);
+        Assert.IsFalse(bulletMatch.IsCompatible);
+
+        // Empty selection handled gracefully without throwing
+        var emptyMatch = DecisionTreeEngine.EvaluateSelectionMatch("pareto", new SelectionProfile());
+        Assert.IsFalse(emptyMatch.IsCompatible);
+    }
 }

@@ -2,19 +2,52 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
+using InkCraft.Core.Copy;
 using Newtonsoft.Json.Linq;
 
 namespace InkCraft.Core.Wizard;
+
+public sealed class SelectionProfile
+{
+    public bool HasSelection { get; set; }
+    public int TotalRows { get; set; }
+    public int TotalCols { get; set; }
+    public int NumericCols { get; set; }
+    public string Address { get; set; } = string.Empty;
+
+    public string FormatSummary()
+    {
+        if (!HasSelection || TotalRows <= 0 || TotalCols <= 0)
+        {
+            return "当前未选中有效数据区域 — 可先浏览图表结构，或点击「插入标准示例数据」立即体验。";
+        }
+        var addrPart = string.IsNullOrWhiteSpace(Address) ? string.Empty : $" {Address.Replace("$", "")}";
+        return $"当前选区{addrPart}：{TotalRows} 行 × {TotalCols} 列（含 {NumericCols} 列数值）— 已自动标出维度兼容图表。";
+    }
+}
+
+public sealed class SelectionMatchResult
+{
+    public bool IsCompatible { get; set; }
+    public string BadgeText { get; set; } = string.Empty;
+    public string DetailHint { get; set; } = string.Empty;
+}
 
 public sealed class ChartRecommendation
 {
     public string Key { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public List<string> Aliases { get; } = new();
     public string Tier { get; set; } = string.Empty;
+    public string Summary { get; set; } = string.Empty;
     public string RequiredColumnsHint { get; set; } = string.Empty;
+    public int MinCols { get; set; } = 2;
+    public int MinNumericCols { get; set; } = 1;
     public bool CanCreateDirectly { get; set; }
     public string ActionHint { get; set; } = string.Empty;
+    public List<List<object>> SampleTable { get; } = new();
+
+    public string DisplayAliasesText => Aliases.Count > 0 ? string.Join(" · ", Aliases) : string.Empty;
 }
 
 public sealed class DecisionBranch
@@ -41,46 +74,11 @@ public static class DecisionTreeEngine
         "slope", "step", "bullet", "gauge", "mekko", "waffle", "rose", "panel"
     };
 
-    private static readonly Dictionary<string, string> ColumnHints = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["pareto"] = "2列：原因类别 + 频次/金额（自动降序与累计占比）",
-        ["spc"] = "1–2列：可选批次/时间标签 + 连续观测值（I-MR / 3σ 越界标记）",
-        ["histogram"] = "1列：连续数值样本（支持 Freedman-Diaconis / Sturges / Scott / 固定箱数）",
-        ["boxplot"] = "多列（每列一组）或 2列（分组+数值），自动计算四分位与离群点",
-        ["gantt"] = "3列：任务名称 + 开始日期/序数 + 持续天数（自动倒序排列）",
-        ["dumbbell"] = "3列：对比项 + 期初值 + 期末值（含正负变化连线）",
-        ["tornado"] = "3列：对比项 + 左侧数值 + 右侧数值（对称镜像展示）",
-        ["quadrant"] = "3列：点标签 + X 轴指标 + Y 轴指标（默认均值十字线）",
-        ["lollipop"] = "2列：类别名称 + 数值（细杆 + 圆点，零基线锚定）",
-        ["slope"] = "3列：类别名称 + 期初值 + 期末值（上升/下降/持平语义配色）",
-        ["step"] = "2列：有序 X（时间/档位）+ 阶梯数值 Y（支持先平后跳 hv / 先跳后平 vh）",
-        ["bullet"] = "4–6列：指标名 + 实际值 + 目标值 + 差/中/优背景阈值",
-        ["gauge"] = "单值单元格（0%–100% 达成率）或 1行（指标名 + 达成率）",
-        ["mekko"] = "3列：类别 + 宽度权重（如市场规模）+ 高度指标（如利润率/份额）",
-        ["waffle"] = "单值百分比（0%–100%）或 1行（名称 + 占比），生成 10×10 条件格式网格",
-        ["rose"] = "2列：周期标签（如 1–12月）+ 指标值（面积正比平方根半径映射）",
-        ["panel"] = "宽表（首列为公共 X，其余各列为独立子图）自动锁定全局统一坐标轴",
-        ["column"] = "2列及以上：类别 + 数值（建议 ≤ 8 项，原生插入后可用墨语 Y 轴归零/去噪）",
-        ["bar"] = "2列及以上：长类别名 + 数值（原生插入后可用墨语「条形图倒序」）",
-        ["radar"] = "首列维度名称 + 1–3列对比方案打分（建议 5–8 个维度）",
-        ["line"] = "首列时间/有序轴 + 1–5列趋势指标（过多系列建议改用面板图）",
-        ["area"] = "首列时间 + 多列构成数值（原生堆积面积图）",
-        ["stock"] = "日期 + 开盘/最高/最低/收盘（原生股价图）",
-        ["pie"] = "2列：类别 + 正数值（建议 ≤ 5 项，否则改用条形图/排列图）",
-        ["treemap"] = "多级分类列 + 叶子数值列（Excel 2016+ 原生树状图）",
-        ["sunburst"] = "多级分类列 + 叶子数值列（Excel 2016+ 原生旭日图）",
-        ["waterfall"] = "2列：科目/阶段 + 正负变动额（Excel 2016+ 原生瀑布图）",
-        ["funnel"] = "2列：转化环节 + 留存人数/比例（原生漏斗图）",
-        ["scatter"] = "2列数值：X 指标 + Y 指标（可配合墨语「趋势线/误差线」）",
-        ["bubble"] = "3列数值：X 指标 + Y 指标 + 气泡面积指标",
-        ["surface"] = "二维数值矩阵（行标题 × 列标题 × 高度值）",
-        ["map"] = "2列：省/市/国家名称 + 指标值（原生着色地图）",
-        ["3d_maps"] = "经度 + 纬度 + 指标值（Excel 三维地图）"
-    };
-
     private static readonly Lazy<IReadOnlyList<DecisionGoal>> CachedGoals = new(LoadEmbeddedGoals);
+    private static readonly Lazy<IReadOnlyList<ChartRecommendation>> CachedAllUniqueCharts = new(BuildAllUniqueCharts);
 
     public static IReadOnlyList<DecisionGoal> GetGoals() => CachedGoals.Value;
+    public static IReadOnlyList<ChartRecommendation> GetAllCharts() => CachedAllUniqueCharts.Value;
 
     public static IReadOnlyList<ChartRecommendation> Recommend(string goalId, int branchIndex)
     {
@@ -99,13 +97,118 @@ public static class DecisionTreeEngine
         return goal.Branches[branchIndex].Charts;
     }
 
+    public static IReadOnlyList<ChartRecommendation> Search(string? query)
+    {
+        var q = (query ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(q)) return CachedAllUniqueCharts.Value;
+
+        return CachedAllUniqueCharts.Value
+            .Where(c =>
+                c.Key.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                c.Name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                c.Summary.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                c.RequiredColumnsHint.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                c.Aliases.Any(a => a.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0))
+            .ToList();
+    }
+
+    public static SelectionMatchResult EvaluateSelectionMatch(string chartKey, SelectionProfile? profile)
+    {
+        if (profile == null || !profile.HasSelection || profile.TotalRows <= 0 || profile.TotalCols <= 0)
+        {
+            return new SelectionMatchResult
+            {
+                IsCompatible = false,
+                BadgeText = "待选数据",
+                DetailHint = "请先在工作表选中数据区域，或点击「插入标准示例数据」。"
+            };
+        }
+
+        var term = TerminologyRegistry.GetChartTerm(chartKey);
+        var minCols = term?.MinCols ?? 2;
+        var minNumeric = term?.MinNumericCols ?? 1;
+        var minRows = chartKey.Equals("gauge", StringComparison.OrdinalIgnoreCase) ||
+                      chartKey.Equals("waffle", StringComparison.OrdinalIgnoreCase)
+            ? 1
+            : 2;
+
+        if (profile.TotalCols >= minCols && profile.NumericCols >= minNumeric && profile.TotalRows >= minRows)
+        {
+            return new SelectionMatchResult
+            {
+                IsCompatible = true,
+                BadgeText = "选区已匹配",
+                DetailHint = $"当前选区（{profile.TotalCols} 列，{profile.NumericCols} 数值列）符合该图表结构，可直接一键生成。"
+            };
+        }
+
+        return new SelectionMatchResult
+        {
+            IsCompatible = false,
+            BadgeText = $"需 ≥{minCols} 列",
+            DetailHint = $"该图表需要至少 {minCols} 列（含 {minNumeric} 列数值），当前选区为 {profile.TotalCols} 列（{profile.NumericCols} 数值列）。"
+        };
+    }
+
     public static bool IsDirectChart(string key) =>
         !string.IsNullOrWhiteSpace(key) && DirectChartKeys.Contains(key.Trim());
 
-    public static string GetRequiredColumnsHint(string key) =>
-        !string.IsNullOrWhiteSpace(key) && ColumnHints.TryGetValue(key.Trim(), out var hint)
-            ? hint
-            : "请选中包含表头的连续数据区域（类别列 + 数值列）";
+    public static string GetRequiredColumnsHint(string key)
+    {
+        var term = TerminologyRegistry.GetChartTerm(key);
+        if (term != null && !string.IsNullOrWhiteSpace(term.RequiredColumns)) return term.RequiredColumns;
+        return "请选中包含表头的连续数据区域（类别列 + 数值列）";
+    }
+
+    private static ChartRecommendation BuildRecommendation(string key, string fallbackName, string fallbackTier)
+    {
+        var term = TerminologyRegistry.GetChartTerm(key);
+        var canCreate = IsDirectChart(key);
+        var rec = new ChartRecommendation
+        {
+            Key = key,
+            Name = term?.CanonicalName ?? fallbackName,
+            Tier = term?.Tier ?? fallbackTier,
+            Summary = term?.Summary ?? string.Empty,
+            RequiredColumnsHint = GetRequiredColumnsHint(key),
+            MinCols = term?.MinCols ?? 2,
+            MinNumericCols = term?.MinNumericCols ?? 1,
+            CanCreateDirectly = canCreate,
+            ActionHint = canCreate
+                ? "选中符合结构的数据后点击「基于当前选区生成」，或先点击「插入标准示例数据」预览效果。"
+                : "请通过表格「插入 → 图表」创建原生图表，再使用墨语「原生增强 / 样式提纯」快速优化。"
+        };
+        if (term != null)
+        {
+            rec.Aliases.AddRange(term.Aliases);
+            foreach (var row in term.SampleTable) rec.SampleTable.Add(new List<object>(row));
+        }
+        return rec;
+    }
+
+    private static IReadOnlyList<ChartRecommendation> BuildAllUniqueCharts()
+    {
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var list = new List<ChartRecommendation>();
+        foreach (var term in TerminologyRegistry.GetAllCharts())
+        {
+            if (seen.Add(term.Key))
+            {
+                list.Add(BuildRecommendation(term.Key, term.CanonicalName, term.Tier));
+            }
+        }
+        foreach (var g in CachedGoals.Value)
+        {
+            foreach (var b in g.Branches)
+            {
+                foreach (var c in b.Charts)
+                {
+                    if (seen.Add(c.Key)) list.Add(c);
+                }
+            }
+        }
+        return list;
+    }
 
     private static IReadOnlyList<DecisionGoal> LoadEmbeddedGoals()
     {
@@ -141,18 +244,9 @@ public static class DecisionTreeEngine
                         foreach (var cToken in rawCharts)
                         {
                             var key = cToken["key"]?.ToString() ?? string.Empty;
-                            var canCreate = IsDirectChart(key);
-                            branch.Charts.Add(new ChartRecommendation
-                            {
-                                Key = key,
-                                Name = cToken["name"]?.ToString() ?? key,
-                                Tier = cToken["tier"]?.ToString() ?? "native",
-                                RequiredColumnsHint = GetRequiredColumnsHint(key),
-                                CanCreateDirectly = canCreate,
-                                ActionHint = canCreate
-                                    ? "选中符合列结构的数据后点击「一键生成」即可直接绘制"
-                                    : "请使用表格「插入 → 图表」创建原生图表，再点击墨语「原生增强 / 一键去噪」"
-                            });
+                            var fallbackName = cToken["name"]?.ToString() ?? key;
+                            var fallbackTier = cToken["tier"]?.ToString() ?? "native";
+                            branch.Charts.Add(BuildRecommendation(key, fallbackName, fallbackTier));
                         }
                     }
 
