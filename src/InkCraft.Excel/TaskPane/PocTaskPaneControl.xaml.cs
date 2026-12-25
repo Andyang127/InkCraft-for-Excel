@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Windows;
@@ -10,6 +11,7 @@ using InkCraft.Core.Metadata;
 using InkCraft.Core.Styling;
 using InkCraft.Excel.Engine;
 using InkCraft.Excel.Styling;
+using InkCraft.Excel.UI;
 
 namespace InkCraft.Excel.TaskPane;
 
@@ -21,6 +23,7 @@ public sealed class ExcelPaneSnapshot
     public string Signature { get; set; } = string.Empty;
     public InkCraftMetadata? Metadata { get; set; }
     public string AuditText { get; set; } = string.Empty;
+    public List<string> RangeVisualNames { get; set; } = new();
 }
 
 public partial class PocTaskPaneControl : UserControl
@@ -97,6 +100,9 @@ public partial class PocTaskPaneControl : UserControl
         {
             SelectComboByTag(EditThemeCombo, ThemeRegistry.NormalizeThemeId(snap.Metadata.ThemeId));
             SelectComboByTag(EditPresetCombo, snap.Metadata.CanvasPreset);
+            DeleteManagedButton.Content = !string.IsNullOrWhiteSpace(snap.Metadata.GroupId)
+                ? "安全删除整组图表（含辅助区）"
+                : "安全删除当前受控图表";
             DirtyBannerText.Text = "源数据状态待检（点击检测或直接无损刷新）";
             DirtyBanner.Background = new SolidColorBrush(Color.FromRgb(0xE7, 0xF6, 0xEF));
             DirtyBanner.BorderBrush = new SolidColorBrush(Color.FromRgb(0xC4, 0xE8, 0xD8));
@@ -105,6 +111,21 @@ public partial class PocTaskPaneControl : UserControl
         else if (snap.Mode == "native_chart")
         {
             AuditSummaryText.Text = snap.AuditText;
+        }
+
+        if (snap.RangeVisualNames.Count > 0)
+        {
+            RangeVisualPanel.Visibility = Visibility.Visible;
+            var prev = RangeVisualCombo.SelectedItem as string;
+            RangeVisualCombo.ItemsSource = snap.RangeVisualNames;
+            RangeVisualCombo.SelectedItem = prev != null && snap.RangeVisualNames.Contains(prev)
+                ? prev
+                : snap.RangeVisualNames[0];
+        }
+        else
+        {
+            RangeVisualPanel.Visibility = Visibility.Collapsed;
+            RangeVisualCombo.ItemsSource = null;
         }
     }
 
@@ -323,6 +344,81 @@ public partial class PocTaskPaneControl : UserControl
         }, suspendHostUi: true);
 
         ShowMessage(guardRes.Success ? (guardRes.Value ?? "完成") : $"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: !guardRes.Success);
+        PocTaskPaneHost.RefreshPassive(force: true);
+    }
+
+    private void OnDeleteManagedChartClick(object sender, RoutedEventArgs e)
+    {
+        var confirmed = WinUiDialogService.ShowConfirm(
+            "墨语 · 安全删除",
+            "确认安全删除受控图表对象？",
+            "此操作将同步删除当前墨语图表（如属于面板图组或 I-MR 图组则整组删除）并清理对应的辅助数据区，不会影响任何无关用户图表。",
+            primaryText: "确认删除",
+            secondaryText: "取消",
+            isDestructive: true);
+        if (!confirmed) return;
+
+        var guardRes = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            dynamic? wb = app.ActiveWorkbook;
+            dynamic? ws = app.ActiveSheet;
+            dynamic? co = TryGetEmbeddedChartObject(app);
+            if (wb is null || ws is null || co is null)
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中嵌入式墨语图表。" };
+            }
+            return (EngineActionResult)ExcelChartRefreshEngine.DeleteManagedObjectOrGroup(wb, ws, co);
+        }, suspendHostUi: true);
+
+        if (!guardRes.Success || guardRes.Value == null)
+        {
+            ShowMessage($"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: true);
+            return;
+        }
+
+        var action = guardRes.Value;
+        ShowMessage(action.Success ? action.Message : $"[{action.ErrorCode}] {action.Message}", isError: !action.Success);
+        PocTaskPaneHost.RefreshPassive(force: true);
+    }
+
+    private void OnClearRangeVisualClick(object sender, RoutedEventArgs e)
+    {
+        var rangeName = RangeVisualCombo.SelectedItem as string;
+        if (string.IsNullOrWhiteSpace(rangeName))
+        {
+            ShowMessage("未选择可清除的受控区域微图。", isError: true);
+            return;
+        }
+
+        var confirmed = WinUiDialogService.ShowConfirm(
+            "墨语 · 整区清除",
+            $"确认清除区域微图「{rangeName}」？",
+            "将清空该 10×10 华夫饼微图单元格内容、条件格式并移除对应命名区域。",
+            primaryText: "确认清除",
+            secondaryText: "取消",
+            isDestructive: true);
+        if (!confirmed) return;
+
+        var guardRes = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            dynamic? wb = app.ActiveWorkbook;
+            if (wb is null)
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E001", Message = "未检测到活动工作簿。" };
+            }
+            return (EngineActionResult)ExcelChartRefreshEngine.ClearRangeVisual(wb, rangeName);
+        }, suspendHostUi: true);
+
+        if (!guardRes.Success || guardRes.Value == null)
+        {
+            ShowMessage($"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: true);
+            return;
+        }
+
+        var action = guardRes.Value;
+        ShowMessage(action.Success ? action.Message : $"[{action.ErrorCode}] {action.Message}", isError: !action.Success);
         PocTaskPaneHost.RefreshPassive(force: true);
     }
 }

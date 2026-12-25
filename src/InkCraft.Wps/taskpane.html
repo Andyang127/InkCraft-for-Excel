@@ -140,6 +140,15 @@
         <button id="btnRefreshChart" type="button" class="winui-btn primary full">一键无损刷新（自动适配增删行）</button>
         <button id="btnApplyTheme" type="button" class="winui-btn full">应用主题与画布尺寸</button>
         <button id="btnCheckDirty" type="button" class="winui-btn full">检测源数据变更</button>
+        <div style="height:1px;background:var(--winui-border);margin:8px 0;"></div>
+        <button id="btnDeleteManaged" type="button" class="winui-btn danger full" style="margin-bottom:0;">安全删除当前受控图表</button>
+        <div id="deleteManagedConfirm" class="winui-inline-confirm hidden" style="margin-top:8px;">
+          <span>确认同步删除受控图表与辅助区？</span>
+          <div style="display:flex;gap:6px;">
+            <button id="btnDeleteManagedCancel" type="button" class="winui-btn" style="height:25px;padding:0 9px;font-size:11px;">取消</button>
+            <button id="btnDeleteManagedOk" type="button" class="winui-btn danger" style="height:25px;padding:0 9px;font-size:11px;">确认删除</button>
+          </div>
+        </div>
       </div>
 
       <!-- Mode 3: Native Chart 6-Rule Audit -->
@@ -155,6 +164,23 @@
           </select>
         </div>
         <button id="btnPolishNative" type="button" class="winui-btn primary full">一键样式提纯</button>
+      </div>
+
+      <!-- Mode 4: Managed RangeVisual (Waffle) Safe Cleanup -->
+      <div id="panelRangeVisual" class="winui-card hidden" style="margin-bottom:10px;">
+        <div class="winui-card-title">受控区域微图管理（华夫饼）</div>
+        <div class="meta" style="margin-top:0;margin-bottom:8px;">可整区安全清除 10×10 华夫饼单元格、条件格式与命名区域。</div>
+        <div class="winui-field">
+          <select id="selRangeVisual"></select>
+        </div>
+        <button id="btnClearRangeVisual" type="button" class="winui-btn danger full" style="margin-bottom:0;">整区安全清除微图</button>
+        <div id="clearRangeConfirm" class="winui-inline-confirm hidden" style="margin-top:8px;">
+          <span>确认整区清除选中的华夫饼微图？</span>
+          <div style="display:flex;gap:6px;">
+            <button id="btnClearRangeCancel" type="button" class="winui-btn" style="height:25px;padding:0 9px;font-size:11px;">取消</button>
+            <button id="btnClearRangeOk" type="button" class="winui-btn danger" style="height:25px;padding:0 9px;font-size:11px;">确认清除</button>
+          </div>
+        </div>
       </div>
 
       <div id="feedback" class="msg"></div>
