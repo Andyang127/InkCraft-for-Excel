@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "pareto_merge_case_and_others_right",
+      "items": [
+        { "category": " Bug ", "value": 20 },
+        { "category": "性能", "value": 50 },
+        { "category": "bug", "value": 15 },
+        { "category": "其它", "value": 45 },
+        { "category": "Others", "value": 15 },
+        { "category": "交互", "value": 35 },
+        { "category": "文档", "value": 20 }
+      ],
+      "expected": {
+        "success": true,
+        "total": 200,
+        "categories": ["性能", "Bug", "交互", "文档", "其他"],
+        "values": [50, 35, 35, 20, 60],
+        "cumulativeRatios": [0.25, 0.425, 0.6, 0.7, 1.0]
+      }
+    },
+    {
+      "id": "pareto_negative_fails_E002",
+      "items": [
+        { "category": "A", "value": 10 },
+        { "category": "B", "value": -5 }
+      ],
+      "expected": {
+        "success": false,
+        "errorCode": "IC-E002"
+      }
+    },
+    {
+      "id": "pareto_zero_sum_fails_E011",
+      "items": [
+        { "category": "A", "value": 0 },
+        { "category": "B", "value": 0 }
+      ],
+      "expected": {
+        "success": false,
+        "errorCode": "IC-E011"
+      }
+    }
+  ]
+}
