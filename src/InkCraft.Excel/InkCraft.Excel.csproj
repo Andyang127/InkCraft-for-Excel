@@ -33,5 +33,6 @@
     <EmbeddedResource Include="Ribbon\Ribbon.xml" />
     <EmbeddedResource Include="..\..\shared\rules\ribbon-config.json" Link="Resources\ribbon-config.json" />
     <EmbeddedResource Include="..\..\shared\assets\icons\*.png" LogicalName="InkCraft.Excel.Icons.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="..\..\shared\assets\inkcraft-logo-256.png" LogicalName="InkCraft.Excel.Icons.brand_logo.png" />
   </ItemGroup>
 </Project>

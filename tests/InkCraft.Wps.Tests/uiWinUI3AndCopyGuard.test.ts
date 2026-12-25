@@ -60,4 +60,33 @@ describe('Task 2: WinUI 3 Fluent 2 Theme & Copy Cleanliness Guard (Excel WPF + W
     expect(excelPaneCs).not.toContain('0x1F, 0x77, 0xB4');
     expect(excelPaneCs).not.toContain('0xD6, 0x27, 0x28');
   });
+
+  it('provides frameless Win11WindowChrome, WinUiTitleBar, and full WinUI 3 control templates (ComboBox, ToggleSwitch, SearchBox, SettingsCard, ScrollBar) across Excel & WPS', () => {
+    const chromeCsPath = path.join(REPO_ROOT, 'src/InkCraft.Excel/UI/Win11WindowChrome.cs');
+    const titleBarXamlPath = path.join(REPO_ROOT, 'src/InkCraft.Excel/UI/WinUiTitleBar.xaml');
+    expect(fs.existsSync(chromeCsPath), 'Win11WindowChrome.cs missing').toBe(true);
+    expect(fs.existsSync(titleBarXamlPath), 'WinUiTitleBar.xaml missing').toBe(true);
+
+    const chromeCs = fs.readFileSync(chromeCsPath, 'utf8');
+    expect(chromeCs).toContain('DwmSetWindowAttribute');
+    expect(chromeCs).not.toContain('AllowsTransparency = true');
+
+    const themeXaml = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Excel/UI/WinUI3Theme.xaml'), 'utf8');
+    expect(themeXaml).toContain('TargetType="ComboBox"');
+    expect(themeXaml).toContain('ControlTemplate TargetType="ComboBox"');
+    expect(themeXaml).toContain('x:Key="WinUiToggleSwitch"');
+    expect(themeXaml).toContain('x:Key="WinUiSearchBox"');
+    expect(themeXaml).toContain('x:Key="WinUiSettingsCard"');
+    expect(themeXaml).toContain('x:Key="WinUiSegmentedRadio"');
+    expect(themeXaml).toContain('ControlTemplate TargetType="ScrollBar"');
+    expect(themeXaml).toContain('ControlTemplate TargetType="CheckBox"');
+    expect(themeXaml).toContain('ControlTemplate TargetType="RadioButton"');
+
+    const css = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Wps/src/ui/winui3.css'), 'utf8');
+    expect(css).toContain('.winui-titlebar');
+    expect(css).toContain('.winui-switch');
+    expect(css).toContain('.winui-settings-card');
+    expect(css).toContain('.winui-segmented');
+    expect(css).toContain('.winui-choice-card');
+  });
 });
