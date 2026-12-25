@@ -50,6 +50,10 @@ public partial class PocTaskPaneControl : UserControl
         {
             SelectComboByTag(EditThemeCombo, snap.Metadata.ThemeId);
             SelectComboByTag(EditPresetCombo, snap.Metadata.CanvasPreset);
+            DirtyBannerText.Text = "源数据状态待检（点击检测或直接无损刷新）";
+            DirtyBanner.Background = new SolidColorBrush(Color.FromRgb(0xDA, 0xFB, 0xE1));
+            DirtyBanner.BorderBrush = new SolidColorBrush(Color.FromRgb(0x4A, 0xC2, 0x6B));
+            DirtyBannerText.Foreground = new SolidColorBrush(Color.FromRgb(0x11, 0x63, 0x29));
         }
         else if (snap.Mode == "native_chart")
         {

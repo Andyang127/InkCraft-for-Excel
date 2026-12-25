@@ -8,10 +8,12 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <Reference Include="System.Drawing" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="..\..\shared\rules\themes.json" LogicalName="InkCraft.Core.Resources.themes.json" />
     <EmbeddedResource Include="..\..\shared\rules\layout-presets.json" LogicalName="InkCraft.Core.Resources.layout-presets.json" />
+    <EmbeddedResource Include="..\..\shared\rules\number-formats.json" LogicalName="InkCraft.Core.Resources.number-formats.json" />
     <EmbeddedResource Include="..\..\shared\decision-tree\decision-tree.json" LogicalName="InkCraft.Core.Resources.decision-tree.json" />
   </ItemGroup>
 </Project>

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "tabId": "ic_tab_main",
   "tabLabel": "墨语",
-  "activeMilestone": "POC1",
+  "activeMilestone": "M1",
   "excludedControlIds": [],
   "groups": [
     {

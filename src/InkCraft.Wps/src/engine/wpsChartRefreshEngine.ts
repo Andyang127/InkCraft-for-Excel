@@ -24,14 +24,41 @@ import {
   styleWpsDataLabels
 } from '../styling/wpsChartThemeStyler';
 import { captureWpsChartState, restoreWpsChartState } from './wpsChartStatePreserver';
+import {
+  bindM1WpsChart,
+  bindWpsSpcMrSubchart,
+  buildM1WpsPayload,
+  getM1MinCols,
+  getM1NumericCols,
+  isM1WpsChartType,
+  type M1WpsBuiltPayload
+} from './wpsM1ChartBinder';
 import { formatA1Rect, parseA1Rect, prepareTransactionalAuxUpdate } from './wpsTransactionalAuxManager';
 
+export type SupportedChartType =
+  | 'bar_reverse'
+  | 'histogram'
+  | 'boxplot'
+  | 'mekko'
+  | 'rose'
+  | 'pareto'
+  | 'spc'
+  | 'gantt'
+  | 'dumbbell'
+  | 'tornado'
+  | 'quadrant'
+  | 'lollipop';
+
 export interface CreateChartRequest {
-  chartType: 'bar_reverse' | 'histogram' | 'boxplot' | 'mekko' | 'rose';
+  chartType: SupportedChartType;
   themeId?: string;
   canvasPreset?: string;
   auxMode?: 'dedicatedSheet' | 'sameSheetRight';
   title?: string;
+  spcMode?: 'IMR' | 'ThreeSigma';
+  clampLclToZero?: boolean;
+  includeMrChart?: boolean;
+  quadrantCrosshairMode?: 'mean' | 'median';
 }
 
 export interface DirtyCheckResult {
@@ -50,7 +77,20 @@ export interface EngineActionResult {
   warnings?: string[];
 }
 
-const SUPPORTED_REFRESH_TYPES = new Set(['bar_reverse', 'histogram', 'boxplot', 'mekko', 'rose']);
+const SUPPORTED_REFRESH_TYPES = new Set([
+  'bar_reverse',
+  'histogram',
+  'boxplot',
+  'mekko',
+  'rose',
+  'pareto',
+  'spc',
+  'gantt',
+  'dumbbell',
+  'tornado',
+  'quadrant',
+  'lollipop'
+]);
 const XL_COLUMN_CLUSTERED = 51;
 const XL_COLUMN_STACKED = 52;
 const XL_BAR_CLUSTERED = 57;
@@ -67,6 +107,7 @@ const XL_ERROR_BAR_INCLUDE_MINUS = 3;
 const XL_ERROR_BAR_TYPE_CUSTOM = -4114;
 
 function getMinColsForChart(chartType: string): number {
+  if (isM1WpsChartType(chartType)) return getM1MinCols(chartType);
   if (chartType === 'histogram' || chartType === 'boxplot') return 1;
   return 2;
 }
@@ -137,6 +178,7 @@ function collectOccupiedRects(ws: any): CanvasRect[] {
 }
 
 function getNumericColsForChart(chartType: string, totalCols: number): number[] {
+  if (isM1WpsChartType(chartType)) return getM1NumericCols(chartType, totalCols);
   if (chartType === 'histogram') return [0];
   if (chartType === 'mekko') return totalCols >= 3 ? [1, 2] : [1];
   if (chartType === 'boxplot') {
@@ -151,18 +193,41 @@ function buildAuxPayloadForChart(
   chartType: string,
   sanitized: SanitizedTableResult,
   sourceSheetName: string,
-  sourceRangeA1: string
+  sourceRect: GridRect,
+  req?: CreateChartRequest
 ): {
   matrix: unknown[][];
   roles: SeriesRoleEntry[];
   refreshMode: 'liveFormula' | 'staticSnapshot';
   formulas?: string[][];
   boxPlan?: ReturnType<typeof calculateBoxplot>['value'];
+  m1Payload?: M1WpsBuiltPayload;
   calcWarnings: string[];
 } {
+  if (isM1WpsChartType(chartType)) {
+    const m1 = buildM1WpsPayload(chartType, sanitized, {
+      spcMode: req?.spcMode,
+      clampLclToZero: req?.clampLclToZero,
+      includeMrChart: req?.includeMrChart,
+      quadrantCrosshairMode: req?.quadrantCrosshairMode
+    });
+    return {
+      matrix: m1.matrix,
+      roles: m1.roles,
+      refreshMode: m1.refreshMode,
+      m1Payload: m1,
+      calcWarnings: m1.calcWarnings
+    };
+  }
+
   if (chartType === 'histogram') {
+    const dataRect: GridRect =
+      sourceRect.rows > 1
+        ? { startRow: sourceRect.startRow + 1, startCol: sourceRect.startCol, rows: sourceRect.rows - 1, cols: 1 }
+        : sourceRect;
+    const dataRangeA1 = formatA1Rect(dataRect);
     const vals = sanitized.cleanRows.map((r) => Number(r[0]));
-    const res = calculateHistogram(vals, { sourceRangeRef: buildSheetRangeRef(sourceSheetName, sourceRangeA1) });
+    const res = calculateHistogram(vals, { sourceRangeRef: buildSheetRangeRef(sourceSheetName, dataRangeA1) });
     if (!res.success || !res.value) throw new Error(`[${res.errorCode ?? ErrorCodes.InsufficientSampleOrStat}] ${res.errorMessage ?? 'Histogram failed'}`);
     const matrix: unknown[][] = [
       ['分箱区间', '频数(COUNTIFS)'],
@@ -255,8 +320,12 @@ function bindSeriesToAux(
   aux: WpsAuxPlacement,
   themeId: string,
   title: string,
-  boxPlan?: ReturnType<typeof calculateBoxplot>['value']
+  boxPlan?: ReturnType<typeof calculateBoxplot>['value'],
+  m1Payload?: M1WpsBuiltPayload
 ): string[] {
+  if (isM1WpsChartType(chartType) && m1Payload) {
+    return bindM1WpsChart(chartObj, chartType, aux, m1Payload, themeId, title);
+  }
   const ch = chartObj.Chart;
   const theme = getTheme(themeId);
   const ws = aux.sheet;
@@ -444,7 +513,7 @@ export function createWpsChartFromSelection(
 
   let payload;
   try {
-    payload = buildAuxPayloadForChart(req.chartType, sanitized, sheetName, srcA1);
+    payload = buildAuxPayloadForChart(req.chartType, sanitized, sheetName, srcRect, req);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const codeMatch = /^\[(IC-[A-Z]\d+)\]/.exec(msg);
@@ -473,6 +542,7 @@ export function createWpsChartFromSelection(
   const occupied = collectOccupiedRects(sheet);
   const slot = findCanvasSlot({ leftPt: 340, topPt: 16, widthPt: 480, heightPt: 300 }, occupied, presetId);
   const chartObj = sheet.ChartObjects().Add(slot.leftPt, slot.topPt, slot.widthPt, slot.heightPt);
+  const titleText = req.title ?? `${sanitized.headers[1] ?? sanitized.headers[0] ?? '数据分析'}（墨语）`;
   let degradedFlags: string[] = [];
   try {
     degradedFlags = bindSeriesToAux(
@@ -480,8 +550,9 @@ export function createWpsChartFromSelection(
       req.chartType,
       aux,
       themeId,
-      req.title ?? `${sanitized.headers[1] ?? sanitized.headers[0] ?? '数据分析'}（墨语）`,
-      payload.boxPlan
+      titleText,
+      payload.boxPlan,
+      payload.m1Payload
     );
   } catch (err) {
     try { chartObj.Delete(); } catch { /* ignore */ }
@@ -497,11 +568,17 @@ export function createWpsChartFromSelection(
     return { success: false, errorCode: ErrorCodes.AuxWriteFailed, message: `建图失败已清理：${err instanceof Error ? err.message : String(err)}` };
   }
 
+  const isSpcGroup = req.chartType === 'spc' && payload.m1Payload?.spcPlan?.includeMrChart === true;
+  const groupId = isSpcGroup ? `IC_GRP_${id}` : undefined;
+  const mrId = isSpcGroup ? `${id}_MR` : undefined;
+
   const meta: WpsMetadataPayload = {
     schemaVersion: 1,
     id,
-    objectModel: 'Chart',
+    objectModel: isSpcGroup ? 'ChartGroup' : 'Chart',
     chartType: req.chartType,
+    groupId,
+    memberIds: isSpcGroup && mrId ? [id, mrId] : undefined,
     sourceSheet: { name: sheetName },
     sourceRange: srcA1,
     auxMode: req.auxMode ?? 'sameSheetRight',
@@ -510,6 +587,12 @@ export function createWpsChartFromSelection(
     refreshMode: payload.refreshMode,
     seriesRoles: payload.roles,
     degradedFlags,
+    params: {
+      spcMode: req.spcMode ?? 'IMR',
+      clampLclToZero: Boolean(req.clampLclToZero),
+      includeMrChart: Boolean(req.includeMrChart),
+      quadrantCrosshairMode: req.quadrantCrosshairMode ?? 'mean'
+    },
     sourceFingerprint: sanitized.fingerprint,
     sourceRows: srcRect.rows,
     sourceCols: srcRect.cols,
@@ -517,6 +600,28 @@ export function createWpsChartFromSelection(
     canvasPreset: presetId
   };
   attachWpsChartMetadata(chartObj, meta);
+
+  if (isSpcGroup && mrId && payload.m1Payload?.spcPlan) {
+    const mrOccupied = collectOccupiedRects(sheet);
+    const mrSlot = findCanvasSlot(
+      { leftPt: slot.leftPt, topPt: slot.topPt + slot.heightPt + 14, widthPt: slot.widthPt, heightPt: Math.max(180, slot.heightPt * 0.65) },
+      mrOccupied,
+      presetId
+    );
+    const mrObj = sheet.ChartObjects().Add(mrSlot.leftPt, mrSlot.topPt, mrSlot.widthPt, Math.max(180, slot.heightPt * 0.65));
+    bindWpsSpcMrSubchart(mrObj, aux, payload.m1Payload.spcPlan, themeId, titleText);
+    attachWpsChartMetadata(mrObj, {
+      ...meta,
+      id: mrId,
+      chartType: 'spc_mr',
+      seriesRoles: [
+        { index: 1, role: 'primary' },
+        { index: 2, role: 'referenceLine' },
+        { index: 3, role: 'referenceLine' },
+        { index: 4, role: 'outlier' }
+      ]
+    });
+  }
 
   return {
     success: true,
@@ -630,9 +735,16 @@ export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActio
   // 2. Capture user visual state (position, size, custom title, non-InkCraft AltText)
   const savedState = captureWpsChartState(chartObj);
   const newSrcA1 = formatA1Rect(change.newRect);
+  const refreshReq: CreateChartRequest = {
+    chartType: meta.chartType as SupportedChartType,
+    spcMode: meta.params?.spcMode === 'ThreeSigma' ? 'ThreeSigma' : 'IMR',
+    clampLclToZero: Boolean(meta.params?.clampLclToZero),
+    includeMrChart: Boolean(meta.params?.includeMrChart),
+    quadrantCrosshairMode: meta.params?.quadrantCrosshairMode === 'median' ? 'median' : 'mean'
+  };
   let payload;
   try {
-    payload = buildAuxPayloadForChart(meta.chartType, sanitized, meta.sourceSheet.name, newSrcA1);
+    payload = buildAuxPayloadForChart(meta.chartType, sanitized, meta.sourceSheet.name, change.newRect, refreshReq);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const codeMatch = /^\[(IC-[A-Z]\d+)\]/.exec(msg);
@@ -666,7 +778,8 @@ export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActio
       tx.placement,
       themeId,
       savedState.titleText || '数据分析图表',
-      payload.boxPlan
+      payload.boxPlan,
+      payload.m1Payload
     );
     restyleWpsChart(chartObj, { ...meta, seriesRoles: payload.roles }, themeId);
 

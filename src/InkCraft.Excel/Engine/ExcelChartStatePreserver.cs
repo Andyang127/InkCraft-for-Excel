@@ -72,6 +72,10 @@ public static class ExcelChartStatePreserver
                 chartObject.Chart.HasTitle = true;
                 chartObject.Chart.ChartTitle.Text = state.TitleText;
             }
+            else if (!state.HasTitle)
+            {
+                chartObject.Chart.HasTitle = false;
+            }
         }
         catch { /* ignore */ }
     }

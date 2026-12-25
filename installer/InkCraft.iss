@@ -1,5 +1,5 @@
 ﻿#define MyAppName "墨语 · InkCraft"
-#define MyAppVersion "0.1.0-poc3"
+#define MyAppVersion "0.1.0-m1"
 #define MyAppNumericVersion "0.1.0.0"
 #define MyAppPublisher "andy127"
 #define MyAppURL "https://github.com/Andyang127/"
@@ -43,7 +43,8 @@ RestartApplications=no
 SetupLogging=yes
 CreateUninstallRegKey=yes
 UninstallDisplayName={#MyAppName}
-UninstallDisplayIcon={app}\tools\InkCraft.InstallerCli.exe
+SetupIconFile=..\shared\assets\inkcraft.ico
+UninstallDisplayIcon={app}\inkcraft.ico
 UninstallFilesDir={app}\uninstall
 
 [Languages]
@@ -52,14 +53,15 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.i
 [Files]
 Source: "..\src\InkCraft.Excel\bin\Release\net48\publish\InkCraft-AddIn.xll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\src\InkCraft.Excel\bin\Release\net48\publish\InkCraft-AddIn64.xll"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\shared\assets\inkcraft.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\src\InkCraft.Wps\dist\*"; DestDir: "{app}\wps"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "tools\InkCraft.InstallerCli\bin\Release\net48\InkCraft.InstallerCli.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "tools\InkCraft.InstallerCli\bin\Release\net48\InkCraft.Core.dll"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "tools\InkCraft.InstallerCli\bin\Release\net48\Newtonsoft.Json.dll"; DestDir: "{app}\tools"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\卸载 墨语 · InkCraft"; Filename: "{uninstallexe}"; Comment: "卸载 墨语 · InkCraft Excel & WPS 图表增强插件"
-Name: "{group}\打开 墨语 安装目录"; Filename: "{app}"; Comment: "打开 墨语 · InkCraft 本地程序与配置目录"
+Name: "{group}\卸载 墨语 · InkCraft"; Filename: "{uninstallexe}"; IconFilename: "{app}\inkcraft.ico"; Comment: "卸载 墨语 · InkCraft Excel & WPS 图表增强插件"
+Name: "{group}\打开 墨语 安装目录"; Filename: "{app}"; IconFilename: "{app}\inkcraft.ico"; Comment: "打开 墨语 · InkCraft 本地程序与配置目录"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\tools"

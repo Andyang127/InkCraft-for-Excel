@@ -49,6 +49,11 @@ function renderState(state: TaskPaneViewState, elapsedMs: number): void {
     const presetSel = document.getElementById('selPresetEdit') as HTMLSelectElement | null;
     if (themeSel && state.meta.themeId) themeSel.value = state.meta.themeId;
     if (presetSel && state.meta.canvasPreset) presetSel.value = state.meta.canvasPreset;
+    const banner = document.getElementById('dirtyBanner');
+    if (banner) {
+      banner.textContent = '点击「检测源数据变更」或直接一键刷新';
+      banner.className = 'banner ok';
+    }
   } else if (state.mode === 'native_chart' && state.auditReport) {
     if (modeTitle) modeTitle.textContent = `原生图表 · 通过 ${state.auditReport.passCount} / 6 项规范`;
     if (detail) detail.textContent = `图表名称：${state.chartName ?? '(未命名)'}`;

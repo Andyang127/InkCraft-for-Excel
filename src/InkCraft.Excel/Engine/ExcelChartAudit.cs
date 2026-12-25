@@ -137,6 +137,21 @@ public static class ExcelChartAudit
 
     public static void ApplyOneClickPolish(dynamic chartObject, string themeId = "ink_blue_orange", InkCraftMetadata? existingMeta = null)
     {
+        // Critical #1: Always auto-extract InkCraft metadata if caller omitted it so seriesRoles are NEVER violated!
+        if (existingMeta == null)
+        {
+            try
+            {
+                string alt = Convert.ToString(chartObject.ShapeRange.AlternativeText) ?? string.Empty;
+                existingMeta = MetadataEnvelope.TryExtract(alt);
+            }
+            catch { /* ignore */ }
+        }
+        if (existingMeta != null && string.Equals(existingMeta.ObjectModel, "RangeVisual", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
         var state = ExcelChartStatePreserver.Capture(chartObject);
         dynamic ch = chartObject.Chart;
 

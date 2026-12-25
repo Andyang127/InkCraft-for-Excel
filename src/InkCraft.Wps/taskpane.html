@@ -28,7 +28,7 @@
 </head>
 <body>
   <h1>墨语 · InkCraft</h1>
-  <div class="sub">出版级图表 · 实时联动 · 规范自检 (v0.1.0-poc3)</div>
+  <div class="sub">出版级图表 · 实时联动 · 规范自检 (v0.1.0-m1)</div>
 
   <div class="card">
     <div class="card-title" id="modeTitle">等待选区或图表切换...</div>
@@ -42,9 +42,16 @@
     <div class="row">
       <label for="selChartType">图表类型</label>
       <select id="selChartType">
-        <option value="bar_reverse">条形逆序排名图（数值轴置顶）</option>
+        <option value="pareto">排列图（80% 累计曲线）</option>
+        <option value="spc">控制图 (SPC · I-MR)</option>
         <option value="histogram">直方图（COUNTIFS 实时分箱）</option>
         <option value="boxplot">箱形图（支持负值偏移与离群点）</option>
+        <option value="gantt">甘特图（透明占位进度条）</option>
+        <option value="dumbbell">哑铃图（前期/后期差值连接）</option>
+        <option value="tornado">旋风图（左右对称正负去号）</option>
+        <option value="quadrant">四象限图（均值/中位数十字线）</option>
+        <option value="lollipop">棒棒糖图（0 基线垂直杆）</option>
+        <option value="bar_reverse">条形逆序排名图（数值轴置顶）</option>
         <option value="mekko">不等宽柱形图 Mekko（100 行）</option>
         <option value="rose">南丁格尔玫瑰图（360 点面积扇面）</option>
       </select>

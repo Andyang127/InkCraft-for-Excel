@@ -1,4 +1,4 @@
-import type { WpsMetadataPayload } from '../poc2/wpsAuxWriter';
+import { extractWpsMetadata, type WpsMetadataPayload } from '../poc2/wpsAuxWriter';
 import { getTheme } from '../styling/themeRegistry';
 import {
   GRIDLINE_COLOR,
@@ -129,6 +129,10 @@ export function applyWpsOneClickPolish(
   themeId = 'ink_blue_orange',
   existingMeta?: WpsMetadataPayload
 ): void {
+  // Critical #1: Always auto-extract metadata when omitted so transparentSpacer/referenceLine/outlier are strictly protected!
+  const resolvedMeta = existingMeta ?? extractWpsMetadata(String(chartObject?.ShapeRange?.AlternativeText ?? '')) ?? undefined;
+  if (resolvedMeta?.objectModel === 'RangeVisual') return;
+
   const state = captureWpsChartState(chartObject);
   const ch = chartObject.Chart;
   const title = state.titleText || '数据分析图表';
@@ -144,8 +148,8 @@ export function applyWpsOneClickPolish(
   styleWpsAxis(ch, XL_CATEGORY, XL_PRIMARY, { showMajorGridlines: false, showAxisLine: true });
   styleWpsAxis(ch, XL_VALUE, XL_PRIMARY, { showMajorGridlines: true, showAxisLine: false });
 
-  if (existingMeta) {
-    restyleWpsChart(chartObject, existingMeta, themeId);
+  if (resolvedMeta) {
+    restyleWpsChart(chartObject, resolvedMeta, themeId);
   } else {
     const theme = getTheme(themeId);
     for (let i = 1; i <= sCount; i++) {

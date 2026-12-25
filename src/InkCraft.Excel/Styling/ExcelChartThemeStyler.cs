@@ -282,6 +282,23 @@ public static class ExcelChartThemeStyler
                         catch { /* ignore */ }
                         break;
                     }
+                    if (string.Equals(meta.ChartType, "dumbbell", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Preserve hollow white ring fill on Pre series
+                        try
+                        {
+                            ser.MarkerForegroundColor = theme.SeriesRgb[0];
+                            ser.MarkerBackgroundColor = ExcelAuxAreaWriter.Rgb(0xFF, 0xFF, 0xFF);
+                        }
+                        catch { /* ignore */ }
+                        break;
+                    }
+                    if (string.Equals(meta.ChartType, "boxplot", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Keep unified primary box hue across lower & upper box halves
+                        ApplySeriesColor(ser, theme.SeriesRgb[0], isAccentOrMarkerOnly: false);
+                        break;
+                    }
                     var color = theme.SeriesRgb[primaryIdx % theme.SeriesRgb.Length];
                     primaryIdx++;
                     ApplySeriesColor(ser, color, isAccentOrMarkerOnly: false);

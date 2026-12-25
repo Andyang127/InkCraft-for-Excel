@@ -14,8 +14,9 @@ public sealed class ListObjectBinding
 
 public static class ExcelListObjectResolver
 {
-    public static ListObjectBinding? TryResolve(dynamic sheet, int row, int col)
+    public static ListObjectBinding? TryResolve(object sheetObj, int row, int col)
     {
+        dynamic sheet = sheetObj;
         try
         {
             var count = Convert.ToInt32(sheet.ListObjects.Count);
