@@ -29,6 +29,8 @@ for (const file of ['ribbon.xml', 'index.html', 'taskpane.html', 'wizard.html', 
   fs.copyFileSync(path.join(rootDir, file), path.join(distDir, file));
 }
 
+fs.copyFileSync(path.join(rootDir, 'src', 'ui', 'winui3.css'), path.join(distDir, 'winui3.css'));
+
 // Copy shared brand icons into dist/images/ (WPS JSAPI standard getImage relative folder)
 const srcIconsDir = path.join(repoRoot, 'shared', 'assets', 'icons');
 const dstIconsDir = path.join(distDir, 'images');

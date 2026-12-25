@@ -2,6 +2,7 @@ using System;
 using System.Windows;
 using System.Windows.Controls;
 using InkCraft.Core.Config;
+using InkCraft.Core.Styling;
 
 namespace InkCraft.Excel.Dialogs;
 
@@ -21,7 +22,7 @@ public partial class SettingsDialog : Window
     private void BindSettings(InkCraftSettings s)
     {
         SelectTag(CmbAuxMode, s.DefaultAuxMode);
-        SelectTag(CmbTheme, s.DefaultThemeId);
+        SelectTag(CmbTheme, ThemeRegistry.NormalizeThemeId(s.DefaultThemeId));
         SelectTag(CmbExportDpi, s.DefaultExportDpi.ToString());
         SelectTag(CmbLogLevel, s.LogLevel);
         ChkIncludeHidden.IsChecked = s.IncludeHiddenRows;
@@ -70,7 +71,7 @@ public partial class SettingsDialog : Window
         var updated = new InkCraftSettings
         {
             DefaultAuxMode = GetTag(CmbAuxMode, "sameSheetRight"),
-            DefaultThemeId = GetTag(CmbTheme, "ink_blue_orange"),
+            DefaultThemeId = GetTag(CmbTheme, "fluent_modern"),
             DefaultCanvasPreset = existing.DefaultCanvasPreset,
             DefaultExportDpi = dpi,
             LogLevel = GetTag(CmbLogLevel, "Warn"),

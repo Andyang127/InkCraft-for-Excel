@@ -1,0 +1,60 @@
+<Window x:Class="InkCraft.Excel.Dialogs.AboutDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="关于墨语 · InkCraft"
+        Width="520"
+        Height="430"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        Background="{DynamicResource WinUiCanvasBrush}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/InkCraft.Excel;component/UI/WinUI3Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource WinUiCardBorder}" Margin="0,0,0,12">
+            <StackPanel>
+                <DockPanel>
+                    <TextBlock Text="墨语 · InkCraft" Style="{StaticResource WinUiTitleText}" />
+                    <Border Background="{StaticResource WinUiAccentTintBrush}" CornerRadius="10" Padding="8,2" HorizontalAlignment="Right">
+                        <TextBlock x:Name="VersionBadgeText" Text="v0.1.0-m2" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource WinUiAccentPressedBrush}" />
+                    </Border>
+                </DockPanel>
+                <TextBlock Text="Excel / WPS 专业出版级图表增强插件" Style="{StaticResource WinUiLabelText}" Margin="0,4,0,8" />
+                <Border Background="{StaticResource WinUiSuccessBgBrush}" CornerRadius="5" Padding="10,6" Margin="0,0,0,8">
+                    <TextBlock Text="隐私与离线承诺：纯本地计算运行 · 零联网请求 · 零数据上传 · 零管理员提权"
+                               FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource WinUiSuccessTextBrush}" />
+                </Border>
+                <TextBlock Text="作者：【浅醉·墨语】Andy_127  |  MIT Open Source License" Style="{StaticResource WinUiCaptionText}" />
+                <TextBlock Text="邮箱：ypj127@163.com  |  GitHub：https://github.com/Andyang127/" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+            </StackPanel>
+        </Border>
+
+        <Border Grid.Row="1" Style="{StaticResource WinUiCardBorder}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="环境诊断信息（已自动脱敏用户路径）" Style="{StaticResource WinUiSectionText}" Margin="0,0,0,8" />
+                <TextBox x:Name="DiagnosticsBox" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         FontFamily="Consolas, Microsoft YaHei UI" FontSize="11.5" Background="{StaticResource WinUiSubtleBrush}"
+                         VerticalContentAlignment="Top" Padding="8" />
+            </DockPanel>
+        </Border>
+
+        <DockPanel Grid.Row="2" Margin="0,12,0,0">
+            <TextBlock x:Name="CopyStatusText" VerticalAlignment="Center" Style="{StaticResource WinUiCaptionText}" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="复制脱敏诊断" Style="{StaticResource WinUiSecondaryButton}" Margin="0,0,8,0" Click="OnCopyClick" />
+                <Button Content="关闭" Width="84" Style="{StaticResource WinUiPrimaryButton}" Click="OnCloseClick" />
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

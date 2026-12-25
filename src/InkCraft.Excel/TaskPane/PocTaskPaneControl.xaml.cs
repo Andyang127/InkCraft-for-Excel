@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using ExcelDna.Integration;
 using InkCraft.Core.Metadata;
+using InkCraft.Core.Styling;
 using InkCraft.Excel.Engine;
 using InkCraft.Excel.Styling;
 
@@ -48,12 +49,12 @@ public partial class PocTaskPaneControl : UserControl
 
         if (snap.Mode == "inkcraft_chart" && snap.Metadata != null)
         {
-            SelectComboByTag(EditThemeCombo, snap.Metadata.ThemeId);
+            SelectComboByTag(EditThemeCombo, ThemeRegistry.NormalizeThemeId(snap.Metadata.ThemeId));
             SelectComboByTag(EditPresetCombo, snap.Metadata.CanvasPreset);
             DirtyBannerText.Text = "源数据状态待检（点击检测或直接无损刷新）";
-            DirtyBanner.Background = new SolidColorBrush(Color.FromRgb(0xDA, 0xFB, 0xE1));
-            DirtyBanner.BorderBrush = new SolidColorBrush(Color.FromRgb(0x4A, 0xC2, 0x6B));
-            DirtyBannerText.Foreground = new SolidColorBrush(Color.FromRgb(0x11, 0x63, 0x29));
+            DirtyBanner.Background = new SolidColorBrush(Color.FromRgb(0xE7, 0xF6, 0xEF));
+            DirtyBanner.BorderBrush = new SolidColorBrush(Color.FromRgb(0xC4, 0xE8, 0xD8));
+            DirtyBannerText.Foreground = new SolidColorBrush(Color.FromRgb(0x1E, 0x7E, 0x57));
         }
         else if (snap.Mode == "native_chart")
         {
@@ -100,12 +101,12 @@ public partial class PocTaskPaneControl : UserControl
         if (!result.Success || result.Value == null)
         {
             ShowMessage($"[{result.ErrorCode}] {result.ErrorMessage}", isError: true);
-            LatencyText.Text = $"探活耗时：{sw.ElapsedMilliseconds} ms";
+            LatencyText.Text = $"同步耗时：{sw.ElapsedMilliseconds} ms";
             return;
         }
 
         ApplySnapshot(result.Value, sw.ElapsedMilliseconds);
-        ShowMessage("探活正常。", isError: false);
+        ShowMessage("当前选区状态已同步。", isError: false);
     }
 
     private static dynamic? TryGetEmbeddedChartObject(dynamic app)
