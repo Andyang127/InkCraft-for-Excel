@@ -60,6 +60,20 @@
       }
     }
   ],
+  "fingerprintParityCases": [
+    {
+      "id": "scientific_small_large_negzero",
+      "grid": [
+        ["指标", "值"],
+        ["p值", 0.00001],
+        ["极小", 1e-7],
+        ["极大", 1e20],
+        ["负零", -0.0],
+        ["中文Key", 12345.6789]
+      ],
+      "expectedFingerprint": "4189f39725ec28b1"
+    }
+  ],
   "expandCases": [
     {
       "id": "contiguous_expand_plus_3_skips_footer_after_blank",

@@ -47,16 +47,20 @@ export function isBlankCell(cell: unknown): boolean {
   return false;
 }
 
+const VALID_NUMBER_RE = /^[+-]?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?([eE][+-]?\d+)?$/;
+
 export function tryParseFiniteNumber(cell: unknown): number | null {
   if (cell === null || cell === undefined || isExcelError(cell)) return null;
   if (typeof cell === 'number') {
-    return Number.isFinite(cell) ? cell : null;
+    if (!Number.isFinite(cell)) return null;
+    return cell === 0 ? 0 : cell;
   }
   if (typeof cell === 'string') {
-    const trimmed = cell.trim().replace(/,/g, '');
-    if (!trimmed) return null;
-    const n = Number(trimmed);
-    return Number.isFinite(n) ? n : null;
+    const trimmed = cell.trim();
+    if (!trimmed || !VALID_NUMBER_RE.test(trimmed)) return null;
+    const n = Number(trimmed.replace(/,/g, ''));
+    if (!Number.isFinite(n)) return null;
+    return n === 0 ? 0 : n;
   }
   return null;
 }
@@ -66,9 +70,14 @@ function isRowBlank(row: unknown[]): boolean {
   return row.every((c) => isBlankCell(c));
 }
 
-function formatNumberCanonical(num: number): string {
-  if (Number.isInteger(num)) return String(num);
-  return num.toPrecision(15).replace(/\.?0+$/, '');
+export function formatCanonicalNumber(num: number): string {
+  if (num === 0) return '0';
+  const exp = num.toExponential(12);
+  const [mantissa, expPart] = exp.split('e');
+  const cleanMantissa = mantissa.replace(/\.?0+$/, '');
+  const sign = expPart[0] === '-' ? '-' : '+';
+  const digits = String(parseInt(expPart.slice(1), 10));
+  return `${cleanMantissa}E${sign}${digits}`;
 }
 
 export function computeGridFingerprint(rawGrid: unknown[][], maxRows?: number): string {
@@ -84,7 +93,7 @@ export function computeGridFingerprint(rawGrid: unknown[][], maxRows?: number): 
       if (isBlankCell(cell)) continue;
       const num = tryParseFiniteNumber(cell);
       if (num !== null) {
-        text += formatNumberCanonical(num);
+        text += formatCanonicalNumber(num);
       } else {
         text += String(cell).trim();
       }

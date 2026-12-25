@@ -12,6 +12,7 @@ export interface AuxResizeDecision {
   action: AuxResizeAction;
   targetRect: GridRect;
   tailClearRect?: GridRect;
+  tailColClearRect?: GridRect;
   oldClearRect?: GridRect;
 }
 
@@ -47,7 +48,16 @@ export function planAuxResize(
             cols: currentAux.cols
           }
         : undefined;
-    return { action: 'ShrinkAndClearTail', targetRect: target, tailClearRect };
+    const tailColClearRect: GridRect | undefined =
+      newCols < currentAux.cols
+        ? {
+            startRow: currentAux.startRow,
+            startCol: currentAux.startCol + newCols,
+            rows: newTotalRows,
+            cols: currentAux.cols - newCols
+          }
+        : undefined;
+    return { action: 'ShrinkAndClearTail', targetRect: target, tailClearRect, tailColClearRect };
   }
 
   if (newCols <= currentAux.cols && newTotalRows > currentAux.rows) {

@@ -30,6 +30,11 @@ describe('DataSanitizer & DynamicRangeExpander parity (TS)', () => {
     const fp2 = computeGridFingerprint([['A', 10], ['B', 20.5]]);
     expect(fp1).toMatch(/^[0-9a-f]{16}$/);
     expect(fp1).not.toBe(fp2);
+
+    // Cross-language canonical FNV-1a parity (exact hex match with C# InkCraft.Core.Data.DataSanitizer)
+    for (const fpCase of fixture.fingerprintParityCases) {
+      expect(computeGridFingerprint(fpCase.grid), `Fingerprint parity case ${fpCase.id}`).toBe(fpCase.expectedFingerprint);
+    }
   });
 
   it('matches all shared expandCases (contiguous expand, footer isolation, shrink, empty)', () => {

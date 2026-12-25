@@ -89,6 +89,20 @@ public class DataResilienceTests
         Assert.AreEqual(fp1a, fp1b);
         Assert.AreNotEqual(fp1a, fp2);
         Assert.AreEqual(16, fp1a.Length); // 64-bit hex FNV-1a
+
+        // Critical #4: strict canonical number formatting parity (-0 == 0, hex & bad commas rejected, cross-language pinned hex)
+        var negZeroGrid = new object?[,] { { "K", -0.0 } };
+        var posZeroGrid = new object?[,] { { "K", 0.0 } };
+        Assert.AreEqual(DataSanitizer.ComputeFingerprint(posZeroGrid), DataSanitizer.ComputeFingerprint(negZeroGrid));
+        Assert.IsFalse(DataSanitizer.TryParseFiniteNumber("0x10", out _));
+        Assert.IsFalse(DataSanitizer.TryParseFiniteNumber("1,2", out _));
+
+        foreach (var fpCase in (JArray)json["fingerprintParityCases"]!)
+        {
+            var fpGrid = ParseGrid((JArray)fpCase["grid"]!);
+            var actualFp = DataSanitizer.ComputeFingerprint(fpGrid);
+            Assert.AreEqual(fpCase["expectedFingerprint"]!.ToString(), actualFp, $"Fingerprint parity case {fpCase["id"]} mismatch");
+        }
     }
 
     [TestMethod]

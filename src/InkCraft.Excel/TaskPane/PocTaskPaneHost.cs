@@ -6,6 +6,7 @@ using System.Windows.Forms;
 using System.Windows.Forms.Integration;
 using ExcelDna.Integration;
 using ExcelDna.Integration.CustomUI;
+using InkCraft.Core.Host;
 using InkCraft.Core.Metadata;
 using InkCraft.Excel.Engine;
 
@@ -60,21 +61,26 @@ public static class PocTaskPaneHost
     public static ExcelPaneSnapshot CaptureCurrentSnapshot()
     {
         dynamic app = ExcelDnaUtil.Application;
+        // Important #10: Probe app.Ready first so COM busy (edit mode) bubbles cleanly to HostCallGuard instead of resetting pane to 'empty'
+        _ = app.Ready;
+
         dynamic? activeChart = null;
-        try { activeChart = app.ActiveChart; } catch { /* none */ }
+        try { activeChart = app.ActiveChart; } catch (Exception ex) when (!HostCallGuard.IsBusyException(ex)) { /* no active chart */ }
 
         if (activeChart != null)
         {
             string chartName = "(未命名图表)";
-            try { chartName = Convert.ToString(activeChart.Name) ?? chartName; } catch { /* ignore */ }
+            try { chartName = Convert.ToString(activeChart.Name) ?? chartName; } catch (Exception ex) when (!HostCallGuard.IsBusyException(ex)) { /* ignore */ }
 
+            // Guard standalone ChartSheet (Parent is Workbook, has no ShapeRange)
             InkCraftMetadata? meta = null;
             try
             {
-                var alt = Convert.ToString(activeChart.Parent.ShapeRange.AlternativeText) ?? string.Empty;
+                dynamic parent = activeChart.Parent;
+                var alt = Convert.ToString(parent.ShapeRange.AlternativeText) ?? string.Empty;
                 meta = MetadataEnvelope.TryExtract(alt);
             }
-            catch { /* ignore */ }
+            catch (Exception ex) when (!HostCallGuard.IsBusyException(ex)) { /* standalone chart sheet or no alt text */ }
 
             if (meta != null)
             {
@@ -101,7 +107,7 @@ public static class PocTaskPaneHost
         }
 
         dynamic? sel = null;
-        try { sel = app.Selection; } catch { /* none */ }
+        try { sel = app.Selection; } catch (Exception ex) when (!HostCallGuard.IsBusyException(ex)) { /* none */ }
         if (sel != null)
         {
             try
@@ -118,7 +124,7 @@ public static class PocTaskPaneHost
                     Signature = $"rng|{sheet}|{addr}|{rows}x{cols}"
                 };
             }
-            catch { /* non-range selection */ }
+            catch (Exception ex) when (!HostCallGuard.IsBusyException(ex)) { /* non-range selection */ }
         }
 
         return new ExcelPaneSnapshot

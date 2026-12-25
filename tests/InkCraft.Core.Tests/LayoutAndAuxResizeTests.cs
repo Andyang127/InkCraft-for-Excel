@@ -61,5 +61,12 @@ public class LayoutAndAuxResizeTests
         Assert.IsTrue(shrink.TailClearRect.HasValue);
         Assert.AreEqual(4, shrink.TailClearRect!.Value.StartRow);
         Assert.AreEqual(3, shrink.TailClearRect!.Value.Rows);
+
+        // 6. Column shrinkage (3 cols -> 2 cols) must emit TailColClearRect
+        var colShrink = AuxResizePlanner.Plan(current, 6, 2, _ => true);
+        Assert.AreEqual(AuxResizeAction.ShrinkAndClearTail, colShrink.Action);
+        Assert.IsTrue(colShrink.TailColClearRect.HasValue);
+        Assert.AreEqual(7, colShrink.TailColClearRect!.Value.StartCol);
+        Assert.AreEqual(1, colShrink.TailColClearRect!.Value.Cols);
     }
 }

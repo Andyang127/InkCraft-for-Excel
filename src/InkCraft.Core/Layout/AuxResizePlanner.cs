@@ -18,6 +18,7 @@ public sealed class AuxResizeDecision
     public AuxResizeAction Action { get; set; }
     public GridRect TargetRect { get; set; }
     public GridRect? TailClearRect { get; set; }
+    public GridRect? TailColClearRect { get; set; }
     public GridRect? OldClearRect { get; set; }
 }
 
@@ -50,7 +51,7 @@ public static class AuxResizePlanner
             };
         }
 
-        // Shrink rows (same or fewer cols): keep top-left, shrink series FIRST, then clear trailing rows/cols
+        // Shrink rows and/or cols: keep top-left, shrink series FIRST, then clear trailing rows/cols
         if (newTotalRows <= currentAux.Rows && newCols <= currentAux.Cols)
         {
             var target = new GridRect(currentAux.StartRow, currentAux.StartCol, newTotalRows, newCols);
@@ -63,11 +64,21 @@ public static class AuxResizePlanner
                     currentAux.Rows - newTotalRows,
                     currentAux.Cols);
             }
+            GridRect? tailCols = null;
+            if (newCols < currentAux.Cols)
+            {
+                tailCols = new GridRect(
+                    currentAux.StartRow,
+                    currentAux.StartCol + newCols,
+                    newTotalRows,
+                    currentAux.Cols - newCols);
+            }
             return new AuxResizeDecision
             {
                 Action = AuxResizeAction.ShrinkAndClearTail,
                 TargetRect = target,
-                TailClearRect = tail
+                TailClearRect = tail,
+                TailColClearRect = tailCols
             };
         }
 

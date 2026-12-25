@@ -107,7 +107,7 @@ public static class Poc2StatsBuilder
             bMatrix[i + 1, 3] = g.UpperBoxHeight;
             bMatrix[i + 1, 4] = g.LowerWhiskerError;
             bMatrix[i + 1, 5] = g.UpperWhiskerError;
-            bMatrix[i + 1, 6] = g.Mean;
+            bMatrix[i + 1, 6] = g.Mean - bPlan.BaselineOffset;
         }
 
         var boxAux = ExcelAuxAreaWriter.AllocateAndWrite(ws, 14, 1, bMatrix, "boxplot", "静态快照", "IC_POC2_BOX");
@@ -188,7 +188,7 @@ public static class Poc2StatsBuilder
             foreach (var ov in bPlan.Groups[i].Outliers)
             {
                 outX.Add((double)(i + 1));
-                outY.Add(ov);
+                outY.Add(ov - bPlan.BaselineOffset);
             }
         }
         if (outX.Count > 0)

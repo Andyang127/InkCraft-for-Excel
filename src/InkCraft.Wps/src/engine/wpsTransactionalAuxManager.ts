@@ -74,6 +74,24 @@ function isWpsRectFree(sheet: any, rect: GridRect): boolean {
   } catch {
     return false;
   }
+  try {
+    const listObjects = sheet.ListObjects;
+    if (listObjects && typeof listObjects.Count === 'number') {
+      for (let i = 1; i <= listObjects.Count; i++) {
+        const loRange = listObjects.Item(i)?.Range;
+        if (!loRange) continue;
+        const loR1 = Number(loRange.Row);
+        const loC1 = Number(loRange.Column);
+        const loR2 = loR1 + Number(loRange.Rows?.Count ?? 1) - 1;
+        const loC2 = loC1 + Number(loRange.Columns?.Count ?? 1) - 1;
+        if (rect.startRow <= loR2 && r2 >= loR1 && rect.startCol <= loC2 && c2 >= loC1) {
+          return false;
+        }
+      }
+    }
+  } catch {
+    // ignore if ListObjects not exposed
+  }
   const raw = probe.Value2;
   if (Array.isArray(raw)) {
     for (const row of raw) {
@@ -188,17 +206,50 @@ export function prepareTransactionalAuxUpdate(
     };
   }
 
+  let originalSnapshot: unknown = null;
+  if (
+    decision.action === 'InPlace' ||
+    decision.action === 'GrowInPlace' ||
+    decision.action === 'ShrinkAndClearTail'
+  ) {
+    try {
+      originalSnapshot = currentSheet.Range(
+        currentSheet.Cells.Item(currentFullAuxRect.startRow, currentFullAuxRect.startCol),
+        currentSheet.Cells.Item(
+          currentFullAuxRect.startRow + currentFullAuxRect.rows - 1,
+          currentFullAuxRect.startCol + currentFullAuxRect.cols - 1
+        )
+      ).Value2;
+    } catch {
+      originalSnapshot = null;
+    }
+  }
+
   const placement = writeAuxBlockAt(currentSheet, decision.targetRect, matrix, chartType, refreshMode, id);
   return {
     placement,
     decision,
     finalizeAfterRebind: () => {
       if (decision.tailClearRect) clearRect(currentSheet, decision.tailClearRect);
+      if (decision.tailColClearRect) clearRect(currentSheet, decision.tailColClearRect);
       if (decision.oldClearRect) clearRect(currentSheet, decision.oldClearRect);
     },
     rollbackOnRebindError: () => {
       if (decision.action === 'RelocateSameSheet') {
         clearRect(currentSheet, decision.targetRect);
+      } else if (originalSnapshot !== null) {
+        try {
+          if (decision.action === 'GrowInPlace') clearRect(currentSheet, decision.targetRect);
+          currentSheet.Range(
+            currentSheet.Cells.Item(currentFullAuxRect.startRow, currentFullAuxRect.startCol),
+            currentSheet.Cells.Item(
+              currentFullAuxRect.startRow + currentFullAuxRect.rows - 1,
+              currentFullAuxRect.startCol + currentFullAuxRect.cols - 1
+            )
+          ).Value2 = originalSnapshot;
+        } catch {
+          // ignore
+        }
       }
     }
   };

@@ -54,6 +54,9 @@ public static class DataSanitizer
         return false;
     }
 
+    private static readonly System.Text.RegularExpressions.Regex ValidNumberRegex =
+        new(@"^[+-]?(\d+|\d{1,3}(,\d{3})+)(\.\d+)?([eE][+-]?\d+)?$", System.Text.RegularExpressions.RegexOptions.Compiled);
+
     public static bool TryParseFiniteNumber(object? cell, out double value)
     {
         value = double.NaN;
@@ -61,13 +64,13 @@ public static class DataSanitizer
         if (cell is double d)
         {
             if (double.IsNaN(d) || double.IsInfinity(d)) return false;
-            value = d;
+            value = d == 0.0 ? 0.0 : d;
             return true;
         }
         if (cell is float f)
         {
             if (float.IsNaN(f) || float.IsInfinity(f)) return false;
-            value = f;
+            value = f == 0.0f ? 0.0 : f;
             return true;
         }
         if (cell is int i) { value = i; return true; }
@@ -75,14 +78,21 @@ public static class DataSanitizer
         if (cell is decimal m) { value = (double)m; return true; }
 
         var s = Convert.ToString(cell, CultureInfo.InvariantCulture)?.Trim();
-        if (string.IsNullOrEmpty(s)) return false;
-        if (double.TryParse(s, NumberStyles.Float | NumberStyles.AllowThousands, CultureInfo.InvariantCulture, out var parsed)
+        if (string.IsNullOrEmpty(s) || !ValidNumberRegex.IsMatch(s!)) return false;
+        var clean = s!.Replace(",", string.Empty);
+        if (double.TryParse(clean, NumberStyles.Float, CultureInfo.InvariantCulture, out var parsed)
             && !double.IsNaN(parsed) && !double.IsInfinity(parsed))
         {
-            value = parsed;
+            value = parsed == 0.0 ? 0.0 : parsed;
             return true;
         }
         return false;
+    }
+
+    public static string FormatCanonicalNumber(double num)
+    {
+        if (num == 0.0) return "0";
+        return num.ToString("0.############E+0", CultureInfo.InvariantCulture);
     }
 
     public static SanitizedTableResult Sanitize(object?[,]? rawGrid, SanitizeOptions? options = null)
@@ -233,7 +243,7 @@ public static class DataSanitizer
                 if (IsBlank(cell)) continue;
                 if (TryParseFiniteNumber(cell, out var num))
                 {
-                    sb.Append(num.ToString("G15", CultureInfo.InvariantCulture));
+                    sb.Append(FormatCanonicalNumber(num));
                 }
                 else
                 {

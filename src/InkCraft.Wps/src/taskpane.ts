@@ -94,6 +94,16 @@ function withWriteLock(fn: () => void): void {
   }
 }
 
+function getEmbeddedChartObject(app: any): any | null {
+  try {
+    const parent = app?.ActiveChart?.Parent;
+    if (!parent || !parent.ShapeRange) return null;
+    return parent;
+  } catch {
+    return null;
+  }
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnCreateChart')?.addEventListener('click', () =>
     withWriteLock(() => {
@@ -121,8 +131,11 @@ window.addEventListener('DOMContentLoaded', () => {
     withWriteLock(() => {
       const app = window.wps?.EtApplication?.() as any;
       const wb = app?.ActiveWorkbook;
-      const co = app?.ActiveChart?.Parent;
-      if (!wb || !co) return;
+      const co = getEmbeddedChartObject(app);
+      if (!wb || !co) {
+        setFeedback('[IC-E005] 请先选中工作表中的嵌入式墨语图表（暂不支持独立图表工作表）。', true);
+        return;
+      }
       const chk = checkWpsChartDirty(wb, co);
       const banner = document.getElementById('dirtyBanner');
       if (banner) {
@@ -136,9 +149,9 @@ window.addEventListener('DOMContentLoaded', () => {
     withWriteLock(() => {
       const app = window.wps?.EtApplication?.() as any;
       const wb = app?.ActiveWorkbook;
-      const co = app?.ActiveChart?.Parent;
+      const co = getEmbeddedChartObject(app);
       if (!wb || !co) {
-        setFeedback('[IC-E005] 请先选中墨语图表。', true);
+        setFeedback('[IC-E005] 请先选中工作表中的嵌入式墨语图表。', true);
         return;
       }
       const res = refreshWpsChart(wb, co);
@@ -155,9 +168,12 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnApplyTheme')?.addEventListener('click', () =>
     withWriteLock(() => {
       const app = window.wps?.EtApplication?.() as any;
-      const co = app?.ActiveChart?.Parent;
-      const meta = extractWpsMetadata(String(co?.ShapeRange?.AlternativeText ?? ''));
-      if (!co || !meta) return;
+      const co = getEmbeddedChartObject(app);
+      const meta = co ? extractWpsMetadata(String(co?.ShapeRange?.AlternativeText ?? '')) : null;
+      if (!co || !meta) {
+        setFeedback('[IC-E005] 请先选中嵌入式墨语图表。', true);
+        return;
+      }
       const themeId = (document.getElementById('selThemeEdit') as HTMLSelectElement)?.value ?? 'ink_blue_orange';
       const preset = (document.getElementById('selPresetEdit') as HTMLSelectElement)?.value ?? 'standard_report';
       restyleWpsChart(co, meta, themeId, preset);
@@ -170,8 +186,11 @@ window.addEventListener('DOMContentLoaded', () => {
   document.getElementById('btnPolishNative')?.addEventListener('click', () =>
     withWriteLock(() => {
       const app = window.wps?.EtApplication?.() as any;
-      const co = app?.ActiveChart?.Parent;
-      if (!co) return;
+      const co = getEmbeddedChartObject(app);
+      if (!co) {
+        setFeedback('[IC-E005] 请先选中工作表中的嵌入式图表（暂不支持独立图表工作表）。', true);
+        return;
+      }
       const themeId = (document.getElementById('selThemeNative') as HTMLSelectElement)?.value ?? 'ink_blue_orange';
       applyWpsOneClickPolish(co, themeId);
       setFeedback('已完成原生图表 6 项出版级精修。');

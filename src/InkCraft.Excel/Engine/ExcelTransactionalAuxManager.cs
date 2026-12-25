@@ -111,6 +111,21 @@ public static class ExcelTransactionalAuxManager
             };
         }
 
+        // Snapshot original block before in-place overwrite so RollbackOnRebindError can restore cleanly
+        object? originalSnapshot = null;
+        if (decision.Action == AuxResizeAction.InPlace ||
+            decision.Action == AuxResizeAction.GrowInPlace ||
+            decision.Action == AuxResizeAction.ShrinkAndClearTail)
+        {
+            try
+            {
+                originalSnapshot = currentSheet.Range[
+                    currentSheet.Cells[currentFullAuxRect.StartRow, currentFullAuxRect.StartCol],
+                    currentSheet.Cells[currentFullAuxRect.EndRow, currentFullAuxRect.EndCol]].Value2;
+            }
+            catch { /* ignore */ }
+        }
+
         var written = WriteAuxBlockAt(currentSheet, decision.TargetRect, matrix, chartType, refreshMode, id);
         return new ExcelAuxTransaction
         {
@@ -119,11 +134,26 @@ public static class ExcelTransactionalAuxManager
             FinalizeAfterRebind = () =>
             {
                 if (decision.TailClearRect.HasValue) ClearRect(currentSheet, decision.TailClearRect.Value);
+                if (decision.TailColClearRect.HasValue) ClearRect(currentSheet, decision.TailColClearRect.Value);
                 if (decision.OldClearRect.HasValue) ClearRect(currentSheet, decision.OldClearRect.Value);
             },
             RollbackOnRebindError = () =>
             {
-                if (decision.Action == AuxResizeAction.RelocateSameSheet) ClearRect(currentSheet, decision.TargetRect);
+                if (decision.Action == AuxResizeAction.RelocateSameSheet)
+                {
+                    ClearRect(currentSheet, decision.TargetRect);
+                }
+                else if (originalSnapshot != null)
+                {
+                    try
+                    {
+                        if (decision.Action == AuxResizeAction.GrowInPlace) ClearRect(currentSheet, decision.TargetRect);
+                        currentSheet.Range[
+                            currentSheet.Cells[currentFullAuxRect.StartRow, currentFullAuxRect.StartCol],
+                            currentSheet.Cells[currentFullAuxRect.EndRow, currentFullAuxRect.EndCol]].Value2 = originalSnapshot;
+                    }
+                    catch { /* ignore */ }
+                }
             }
         };
     }

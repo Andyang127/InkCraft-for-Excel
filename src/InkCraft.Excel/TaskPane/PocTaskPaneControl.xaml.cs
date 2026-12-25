@@ -104,6 +104,23 @@ public partial class PocTaskPaneControl : UserControl
         ShowMessage("探活正常。", isError: false);
     }
 
+    private static dynamic? TryGetEmbeddedChartObject(dynamic app)
+    {
+        dynamic? ch = null;
+        try { ch = app.ActiveChart; } catch { return null; }
+        if (ch is null) return null;
+        try
+        {
+            dynamic parent = ch.Parent;
+            _ = parent.ShapeRange; // fails cleanly on standalone ChartSheet
+            return parent;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private void OnCreateFromSelectionClick(object sender, RoutedEventArgs e)
     {
         var req = new CreateChartRequest
@@ -117,9 +134,13 @@ public partial class PocTaskPaneControl : UserControl
         var guardRes = AddInEntry.Guard.Execute<EngineActionResult>(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
-            dynamic wb = app.ActiveWorkbook;
-            dynamic ws = app.ActiveSheet;
-            dynamic sel = app.Selection;
+            dynamic? wb = app.ActiveWorkbook;
+            dynamic? ws = app.ActiveSheet;
+            dynamic? sel = app.Selection;
+            if (wb is null || ws is null || sel is null)
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E001", Message = "请先打开工作簿并选中数据区域。" };
+            }
             return (EngineActionResult)ExcelChartRefreshEngine.CreateFromSelection(wb, ws, sel, req);
         }, suspendHostUi: true);
 
@@ -139,8 +160,12 @@ public partial class PocTaskPaneControl : UserControl
         var guardRes = AddInEntry.Guard.Execute<DirtyCheckResult>(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
-            dynamic wb = app.ActiveWorkbook;
-            dynamic co = app.ActiveChart.Parent;
+            dynamic? wb = app.ActiveWorkbook;
+            dynamic? co = TryGetEmbeddedChartObject(app);
+            if (wb is null || co is null)
+            {
+                return new DirtyCheckResult { IsInkCraftChart = false, IsDirty = false, Summary = "请先选中工作表中的嵌入式墨语图表。" };
+            }
             return (DirtyCheckResult)ExcelChartRefreshEngine.CheckDirty(wb, co);
         });
 
@@ -168,8 +193,12 @@ public partial class PocTaskPaneControl : UserControl
         var guardRes = AddInEntry.Guard.Execute<EngineActionResult>(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
-            dynamic wb = app.ActiveWorkbook;
-            dynamic co = app.ActiveChart.Parent;
+            dynamic? wb = app.ActiveWorkbook;
+            dynamic? co = TryGetEmbeddedChartObject(app);
+            if (wb is null || co is null)
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中嵌入式墨语图表（不支持独立图表工作表）。" };
+            }
             return (EngineActionResult)ExcelChartRefreshEngine.RefreshChart(wb, co);
         }, suspendHostUi: true);
 
@@ -197,7 +226,8 @@ public partial class PocTaskPaneControl : UserControl
         var guardRes = AddInEntry.Guard.Execute(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
-            dynamic co = app.ActiveChart.Parent;
+            dynamic? co = TryGetEmbeddedChartObject(app);
+            if (co is null) return "请先选中嵌入式墨语图表。";
             var alt = Convert.ToString(co.ShapeRange.AlternativeText) ?? string.Empty;
             var meta = MetadataEnvelope.TryExtract(alt);
             if (meta == null) return "未检测到墨语元数据。";
@@ -218,7 +248,8 @@ public partial class PocTaskPaneControl : UserControl
         var guardRes = AddInEntry.Guard.Execute(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
-            dynamic co = app.ActiveChart.Parent;
+            dynamic? co = TryGetEmbeddedChartObject(app);
+            if (co is null) return "请先选中嵌入式图表。";
             ExcelChartAudit.ApplyOneClickPolish(co, themeId);
             return "已完成原生图表 6 项出版级精修。";
         }, suspendHostUi: true);

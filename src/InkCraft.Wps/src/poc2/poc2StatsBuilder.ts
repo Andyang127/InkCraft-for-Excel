@@ -122,7 +122,7 @@ export function buildWpsPoc2DemoSheet(wb: WpsWorkbookLike): string {
       g.upperBoxHeight,
       g.lowerWhiskerError,
       g.upperWhiskerError,
-      g.mean
+      g.mean - bPlan.baselineOffset
     ])
   ];
 
@@ -215,7 +215,7 @@ export function buildWpsPoc2DemoSheet(wb: WpsWorkbookLike): string {
   bPlan.groups.forEach((g, idx) => {
     g.outliers.forEach((ov) => {
       outX.push(idx + 1);
-      outY.push(ov);
+      outY.push(ov - bPlan.baselineOffset);
     });
   });
 

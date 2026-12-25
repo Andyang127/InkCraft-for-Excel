@@ -257,6 +257,20 @@ export function restyleWpsChart(
         break;
 
       case 'primary': {
+        if (meta.chartType.toLowerCase() === 'gauge') {
+          // Gauge pointer pie series: color ONLY needle slice Points(2) and keep Points(1) & Points(3) invisible
+          try {
+            ser.Points(1).Format.Fill.Visible = 0;
+            ser.Points(1).Format.Line.Visible = 0;
+            ser.Points(2).Format.Fill.ForeColor.RGB = TITLE_COLOR;
+            ser.Points(2).Format.Line.Visible = 0;
+            ser.Points(3).Format.Fill.Visible = 0;
+            ser.Points(3).Format.Line.Visible = 0;
+          } catch {
+            // ignore
+          }
+          break;
+        }
         const color = theme.seriesRgb[primaryIdx % theme.seriesRgb.length];
         primaryIdx++;
         applyWpsSeriesColor(ser, color, false);

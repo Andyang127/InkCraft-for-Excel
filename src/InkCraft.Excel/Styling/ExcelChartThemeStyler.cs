@@ -267,6 +267,21 @@ public static class ExcelChartThemeStyler
 
                 case "primary":
                 {
+                    if (string.Equals(meta.ChartType, "gauge", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Gauge pointer pie series: color ONLY needle slice Points(2); NEVER touch series-level fill/line (keeps Points 1 & 3 invisible!)
+                        try
+                        {
+                            ser.Points(1).Format.Fill.Visible = 0;
+                            ser.Points(1).Format.Line.Visible = 0;
+                            ser.Points(2).Format.Fill.ForeColor.RGB = TitleColor;
+                            ser.Points(2).Format.Line.Visible = 0;
+                            ser.Points(3).Format.Fill.Visible = 0;
+                            ser.Points(3).Format.Line.Visible = 0;
+                        }
+                        catch { /* ignore */ }
+                        break;
+                    }
                     var color = theme.SeriesRgb[primaryIdx % theme.SeriesRgb.Length];
                     primaryIdx++;
                     ApplySeriesColor(ser, color, isAccentOrMarkerOnly: false);
