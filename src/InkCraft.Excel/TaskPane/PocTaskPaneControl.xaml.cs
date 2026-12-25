@@ -1,10 +1,25 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using ExcelDna.Integration;
+using InkCraft.Core.Metadata;
+using InkCraft.Excel.Engine;
+using InkCraft.Excel.Styling;
 
 namespace InkCraft.Excel.TaskPane;
+
+public sealed class ExcelPaneSnapshot
+{
+    public string Mode { get; set; } = "empty"; // empty | range | inkcraft_chart | native_chart
+    public string Title { get; set; } = string.Empty;
+    public string Summary { get; set; } = string.Empty;
+    public string Signature { get; set; } = string.Empty;
+    public InkCraftMetadata? Metadata { get; set; }
+    public string AuditText { get; set; } = string.Empty;
+}
 
 public partial class PocTaskPaneControl : UserControl
 {
@@ -14,18 +29,32 @@ public partial class PocTaskPaneControl : UserControl
         Loaded += (_, _) => UpdateDpiInfo();
     }
 
-    public void UpdateContext(string summary, long elapsedMs)
+    public void ApplySnapshot(ExcelPaneSnapshot snap, long elapsedMs)
     {
         if (!Dispatcher.CheckAccess())
         {
-            Dispatcher.BeginInvoke(new Action(() => UpdateContext(summary, elapsedMs)));
+            Dispatcher.BeginInvoke(new Action(() => ApplySnapshot(snap, elapsedMs)));
             return;
         }
 
-        StatusText.Text = summary;
+        ModeTitleText.Text = snap.Title;
+        StatusText.Text = snap.Summary;
         LatencyText.Text = $"同步耗时：{elapsedMs} ms";
-        GuardResultText.Text = string.Empty;
         UpdateDpiInfo();
+
+        RangePanel.Visibility = snap.Mode == "range" ? Visibility.Visible : Visibility.Collapsed;
+        InkCraftChartPanel.Visibility = snap.Mode == "inkcraft_chart" ? Visibility.Visible : Visibility.Collapsed;
+        NativeChartPanel.Visibility = snap.Mode == "native_chart" ? Visibility.Visible : Visibility.Collapsed;
+
+        if (snap.Mode == "inkcraft_chart" && snap.Metadata != null)
+        {
+            SelectComboByTag(EditThemeCombo, snap.Metadata.ThemeId);
+            SelectComboByTag(EditPresetCombo, snap.Metadata.CanvasPreset);
+        }
+        else if (snap.Mode == "native_chart")
+        {
+            AuditSummaryText.Text = snap.AuditText;
+        }
     }
 
     private void UpdateDpiInfo()
@@ -34,19 +63,167 @@ public partial class PocTaskPaneControl : UserControl
         DpiText.Text = $"DPI 缩放：{Math.Round(dpi.DpiScaleX * 100)}% ({dpi.PixelsPerInchX:0} DPI)";
     }
 
+    private static string GetSelectedTag(ComboBox combo, string fallback) =>
+        (combo.SelectedItem as ComboBoxItem)?.Tag as string ?? fallback;
+
+    private static void SelectComboByTag(ComboBox combo, string? tag)
+    {
+        if (string.IsNullOrWhiteSpace(tag)) return;
+        foreach (ComboBoxItem item in combo.Items)
+        {
+            if (string.Equals(item.Tag as string, tag, StringComparison.OrdinalIgnoreCase))
+            {
+                combo.SelectedItem = item;
+                return;
+            }
+        }
+    }
+
+    private void ShowMessage(string text, bool isError)
+    {
+        GuardResultText.Foreground = isError
+            ? new SolidColorBrush(Color.FromRgb(0xD6, 0x27, 0x28))
+            : new SolidColorBrush(Color.FromRgb(0x1F, 0x77, 0xB4));
+        GuardResultText.Text = text;
+    }
+
     private void OnRefreshClick(object sender, RoutedEventArgs e)
     {
         var sw = Stopwatch.StartNew();
-        var result = AddInEntry.Guard.Execute(() => AddInEntry.InspectActiveContext());
+        var result = AddInEntry.Guard.Execute(() => PocTaskPaneHost.CaptureCurrentSnapshot());
         sw.Stop();
 
-        if (!result.Success)
+        if (!result.Success || result.Value == null)
         {
-            GuardResultText.Text = $"[{result.ErrorCode}] {result.ErrorMessage}";
+            ShowMessage($"[{result.ErrorCode}] {result.ErrorMessage}", isError: true);
             LatencyText.Text = $"探活耗时：{sw.ElapsedMilliseconds} ms";
             return;
         }
 
-        UpdateContext(result.Value ?? string.Empty, sw.ElapsedMilliseconds);
+        ApplySnapshot(result.Value, sw.ElapsedMilliseconds);
+        ShowMessage("探活正常。", isError: false);
+    }
+
+    private void OnCreateFromSelectionClick(object sender, RoutedEventArgs e)
+    {
+        var req = new CreateChartRequest
+        {
+            ChartType = GetSelectedTag(ChartTypeCombo, "bar_reverse"),
+            ThemeId = GetSelectedTag(CreateThemeCombo, "ink_blue_orange"),
+            CanvasPreset = GetSelectedTag(CreatePresetCombo, "standard_report"),
+            AuxMode = GetSelectedTag(CreateAuxModeCombo, "dedicatedSheet")
+        };
+
+        var guardRes = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            dynamic wb = app.ActiveWorkbook;
+            dynamic ws = app.ActiveSheet;
+            dynamic sel = app.Selection;
+            return (EngineActionResult)ExcelChartRefreshEngine.CreateFromSelection(wb, ws, sel, req);
+        }, suspendHostUi: true);
+
+        if (!guardRes.Success || guardRes.Value == null)
+        {
+            ShowMessage($"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: true);
+            return;
+        }
+
+        var action = guardRes.Value;
+        ShowMessage(action.Success ? action.Message : $"[{action.ErrorCode}] {action.Message}", isError: !action.Success);
+        PocTaskPaneHost.RefreshPassive(force: true);
+    }
+
+    private void OnCheckDirtyClick(object sender, RoutedEventArgs e)
+    {
+        var guardRes = AddInEntry.Guard.Execute<DirtyCheckResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            dynamic wb = app.ActiveWorkbook;
+            dynamic co = app.ActiveChart.Parent;
+            return (DirtyCheckResult)ExcelChartRefreshEngine.CheckDirty(wb, co);
+        });
+
+        if (!guardRes.Success || guardRes.Value == null)
+        {
+            ShowMessage($"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: true);
+            return;
+        }
+
+        var chk = guardRes.Value;
+        DirtyBannerText.Text = chk.Summary;
+        DirtyBanner.Background = chk.IsDirty
+            ? new SolidColorBrush(Color.FromRgb(0xFF, 0xF8, 0xC5))
+            : new SolidColorBrush(Color.FromRgb(0xDA, 0xFB, 0xE1));
+        DirtyBanner.BorderBrush = chk.IsDirty
+            ? new SolidColorBrush(Color.FromRgb(0xD4, 0xA7, 0x2C))
+            : new SolidColorBrush(Color.FromRgb(0x4A, 0xC2, 0x6B));
+        DirtyBannerText.Foreground = chk.IsDirty
+            ? new SolidColorBrush(Color.FromRgb(0x4D, 0x2D, 0x00))
+            : new SolidColorBrush(Color.FromRgb(0x11, 0x63, 0x29));
+    }
+
+    private void OnRefreshInkCraftChartClick(object sender, RoutedEventArgs e)
+    {
+        var guardRes = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            dynamic wb = app.ActiveWorkbook;
+            dynamic co = app.ActiveChart.Parent;
+            return (EngineActionResult)ExcelChartRefreshEngine.RefreshChart(wb, co);
+        }, suspendHostUi: true);
+
+        if (!guardRes.Success || guardRes.Value == null)
+        {
+            ShowMessage($"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: true);
+            return;
+        }
+
+        var action = guardRes.Value;
+        ShowMessage(action.Success ? action.Message : $"[{action.ErrorCode}] {action.Message}", isError: !action.Success);
+        if (action.Success)
+        {
+            DirtyBannerText.Text = "源数据已同步最新";
+            DirtyBanner.Background = new SolidColorBrush(Color.FromRgb(0xDA, 0xFB, 0xE1));
+        }
+        PocTaskPaneHost.RefreshPassive(force: true);
+    }
+
+    private void OnRestyleInkCraftChartClick(object sender, RoutedEventArgs e)
+    {
+        var themeId = GetSelectedTag(EditThemeCombo, "ink_blue_orange");
+        var presetId = GetSelectedTag(EditPresetCombo, "standard_report");
+
+        var guardRes = AddInEntry.Guard.Execute(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            dynamic co = app.ActiveChart.Parent;
+            var alt = Convert.ToString(co.ShapeRange.AlternativeText) ?? string.Empty;
+            var meta = MetadataEnvelope.TryExtract(alt);
+            if (meta == null) return "未检测到墨语元数据。";
+            ExcelChartThemeStyler.RestyleChart(co, meta, themeId, presetId);
+            meta.ThemeId = themeId;
+            meta.CanvasPreset = presetId;
+            co.ShapeRange.AlternativeText = MetadataEnvelope.AppendOrReplace(alt, meta);
+            return $"已应用主题「{themeId}」与尺寸「{presetId}」（辅助系列已保护）。";
+        }, suspendHostUi: true);
+
+        ShowMessage(guardRes.Success ? (guardRes.Value ?? "完成") : $"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: !guardRes.Success);
+        PocTaskPaneHost.RefreshPassive(force: true);
+    }
+
+    private void OnPolishNativeChartClick(object sender, RoutedEventArgs e)
+    {
+        var themeId = GetSelectedTag(NativeThemeCombo, "ink_blue_orange");
+        var guardRes = AddInEntry.Guard.Execute(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            dynamic co = app.ActiveChart.Parent;
+            ExcelChartAudit.ApplyOneClickPolish(co, themeId);
+            return "已完成原生图表 6 项出版级精修。";
+        }, suspendHostUi: true);
+
+        ShowMessage(guardRes.Success ? (guardRes.Value ?? "完成") : $"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: !guardRes.Success);
+        PocTaskPaneHost.RefreshPassive(force: true);
     }
 }

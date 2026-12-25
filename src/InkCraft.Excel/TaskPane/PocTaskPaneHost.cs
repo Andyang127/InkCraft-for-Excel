@@ -1,9 +1,13 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using System.Windows.Forms.Integration;
+using ExcelDna.Integration;
 using ExcelDna.Integration.CustomUI;
+using InkCraft.Core.Metadata;
+using InkCraft.Excel.Engine;
 
 namespace InkCraft.Excel.TaskPane;
 
@@ -36,45 +40,118 @@ public static class PocTaskPaneHost
         if (_pane == null)
         {
             _host = new PocTaskPaneWinFormsHost();
-            _pane = CustomTaskPaneFactory.CreateCustomTaskPane(_host, "墨语 · PoC 自检窗格");
+            _pane = CustomTaskPaneFactory.CreateCustomTaskPane(_host, "墨语 · 专业图表助手");
             _pane.DockPosition = MsoCTPDockPosition.msoCTPDockPositionRight;
-            _pane.Width = 320;
+            _pane.Width = 340;
             _pane.Visible = true;
             StartSyncTimer();
-            RefreshPassive();
+            RefreshPassive(force: true);
         }
         else
         {
             _pane.Visible = !_pane.Visible;
             if (_pane.Visible)
             {
-                RefreshPassive();
+                RefreshPassive(force: true);
             }
         }
     }
 
-    public static void RefreshPassive()
+    public static ExcelPaneSnapshot CaptureCurrentSnapshot()
+    {
+        dynamic app = ExcelDnaUtil.Application;
+        dynamic? activeChart = null;
+        try { activeChart = app.ActiveChart; } catch { /* none */ }
+
+        if (activeChart != null)
+        {
+            string chartName = "(未命名图表)";
+            try { chartName = Convert.ToString(activeChart.Name) ?? chartName; } catch { /* ignore */ }
+
+            InkCraftMetadata? meta = null;
+            try
+            {
+                var alt = Convert.ToString(activeChart.Parent.ShapeRange.AlternativeText) ?? string.Empty;
+                meta = MetadataEnvelope.TryExtract(alt);
+            }
+            catch { /* ignore */ }
+
+            if (meta != null)
+            {
+                return new ExcelPaneSnapshot
+                {
+                    Mode = "inkcraft_chart",
+                    Title = $"墨语图表 · {meta.ChartType}",
+                    Summary = $"源区：{meta.SourceSheet?.Name}!{meta.SourceRange}\n模式：{meta.RefreshMode}",
+                    Metadata = meta,
+                    Signature = $"ic|{meta.Id}|{meta.ThemeId}|{meta.CanvasPreset}|{meta.SourceFingerprint}"
+                };
+            }
+
+            ChartAuditReport report = ExcelChartAudit.Audit(activeChart);
+            var lines = string.Join("\n", report.Items.Select(i => $"{(i.Passed ? "✔" : "✘")} {i.Label}"));
+            return new ExcelPaneSnapshot
+            {
+                Mode = "native_chart",
+                Title = $"原生图表 · 通过 {report.PassCount} / 6 项规范",
+                Summary = $"名称：{chartName}",
+                AuditText = lines,
+                Signature = $"nat|{chartName}|{report.PassCount}"
+            };
+        }
+
+        dynamic? sel = null;
+        try { sel = app.Selection; } catch { /* none */ }
+        if (sel != null)
+        {
+            try
+            {
+                string addr = Convert.ToString(sel.Address) ?? string.Empty;
+                string sheet = Convert.ToString(sel.Worksheet.Name) ?? string.Empty;
+                int rows = Convert.ToInt32(sel.Rows.Count);
+                int cols = Convert.ToInt32(sel.Columns.Count);
+                return new ExcelPaneSnapshot
+                {
+                    Mode = "range",
+                    Title = $"数据选区 · {sheet}",
+                    Summary = $"区域：{addr}（{rows} 行 × {cols} 列）",
+                    Signature = $"rng|{sheet}|{addr}|{rows}x{cols}"
+                };
+            }
+            catch { /* non-range selection */ }
+        }
+
+        return new ExcelPaneSnapshot
+        {
+            Mode = "empty",
+            Title = "等待选区或图表切换...",
+            Summary = "请选中数据区域或任意图表对象",
+            Signature = "empty"
+        };
+    }
+
+    public static void RefreshPassive(bool force = false)
     {
         if (_pane == null || !_pane.Visible || _host == null)
         {
             return;
         }
 
-        // Passive sync MUST be non-blocking (0 retries / 0 ms sleep) so cell-edit mode never freezes Excel UI
+        // Non-blocking passive sync (0 retries / 0 ms sleep) so cell-edit mode never freezes Excel UI
         var sw = Stopwatch.StartNew();
-        var res = AddInEntry.Guard.TryExecuteNonBlocking(() => AddInEntry.InspectActiveContext());
+        var res = AddInEntry.Guard.TryExecuteNonBlocking(() => CaptureCurrentSnapshot());
         sw.Stop();
-        if (res.Success && res.Value != null && !string.Equals(res.Value, _lastSignature, StringComparison.Ordinal))
+        if (res.Success && res.Value != null && (force || !string.Equals(res.Value.Signature, _lastSignature, StringComparison.Ordinal)))
         {
-            _lastSignature = res.Value;
-            _host.WpfControl.UpdateContext(res.Value, sw.ElapsedMilliseconds);
+            _lastSignature = res.Value.Signature;
+            _host.WpfControl.ApplySnapshot(res.Value, sw.ElapsedMilliseconds);
         }
     }
 
     private static void StartSyncTimer()
     {
         if (_pollTimer != null) return;
-        _pollTimer = new Timer { Interval = 250 };
+        _pollTimer = new Timer { Interval = 300 };
         _pollTimer.Tick += (_, _) =>
         {
             if (_pane != null && _pane.Visible)
@@ -95,7 +172,7 @@ public static class PocTaskPaneHost
         }
         if (_pane != null)
         {
-            try { _pane.Delete(); } catch { /* ignore on shutdown */ }
+            try { _pane.Delete(); } catch { /* ignore */ }
             _pane = null;
         }
         _host = null;

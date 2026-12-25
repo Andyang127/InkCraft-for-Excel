@@ -2,27 +2,122 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <title>墨语 · PoC 自检窗格</title>
+  <title>墨语 · 专业图表助手</title>
   <style>
-    body { margin: 0; padding: 14px; font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; font-size: 12px; color: #1F2328; background: #fff; }
-    h1 { margin: 0 0 2px; font-size: 15px; }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 14px; font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; font-size: 12px; color: #1F2328; background: #FFFFFF; }
+    h1 { margin: 0 0 2px; font-size: 15px; font-weight: 700; }
     .sub { color: #656D76; font-size: 11px; margin-bottom: 12px; }
-    .card { background: #F6F8FA; border: 1px solid #D0D7DE; border-radius: 4px; padding: 10px; margin-bottom: 10px; }
-    pre { margin: 6px 0; white-space: pre-wrap; font-family: inherit; color: #424A53; }
-    .meta { color: #656D76; font-size: 11px; margin-top: 4px; }
-    button { width: 100%; height: 32px; background: #1F77B4; color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+    .card { background: #F6F8FA; border: 1px solid #D0D7DE; border-radius: 6px; padding: 10px; margin-bottom: 10px; }
+    .card-title { font-weight: 700; font-size: 12px; margin-bottom: 6px; color: #1F2328; }
+    .row { margin-bottom: 8px; }
+    label { display: block; font-size: 11px; color: #424A53; margin-bottom: 3px; }
+    select { width: 100%; height: 28px; border: 1px solid #D0D7DE; border-radius: 4px; padding: 0 6px; font-family: inherit; font-size: 12px; background: #fff; }
+    button { width: 100%; height: 32px; background: #1F77B4; color: #fff; border: 0; border-radius: 5px; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
+    button.secondary { background: #FFFFFF; color: #1F2328; border: 1px solid #D0D7DE; }
+    button.warn { background: #D55E00; }
+    .hidden { display: none; }
+    .meta { color: #656D76; font-size: 11px; margin-top: 3px; }
+    .banner { padding: 8px; border-radius: 4px; font-size: 11px; margin-bottom: 8px; background: #FFF8C5; border: 1px solid #D4A72C; color: #4D2D00; }
+    .banner.ok { background: #DAFBE1; border-color: #4AC26B; color: #116329; }
+    .audit-list { list-style: none; margin: 4px 0 8px; padding: 0; }
+    .audit-list li { font-size: 11px; padding: 3px 0; color: #424A53; }
+    .msg { font-size: 11px; color: #1F77B4; margin-top: 4px; white-space: pre-wrap; }
+    .msg.err { color: #D62728; }
   </style>
 </head>
 <body>
   <h1>墨语 · InkCraft</h1>
-  <div class="sub">PoC-1 / PoC-6 WPS 侧边任务窗格验证</div>
+  <div class="sub">出版级图表 · 实时联动 · 规范自检 (v0.1.0-poc3)</div>
+
   <div class="card">
-    <strong>当前选中对象状态</strong>
-    <pre id="status">等待选区或图表切换...</pre>
-    <div id="latency" class="meta">同步耗时：-</div>
-    <div id="dpi" class="meta">DPI 缩放：-</div>
+    <div class="card-title" id="modeTitle">等待选区或图表切换...</div>
+    <div id="statusDetail" class="meta">请选择数据区域或图表对象</div>
+    <div id="latency" class="meta">同步耗时：- | DPI：-</div>
   </div>
-  <button id="refreshBtn" type="button">立即批量读取选区</button>
+
+  <!-- Mode 1: Data Selection -->
+  <div id="panelRange" class="card hidden">
+    <div class="card-title">基于当前选区生成出版级图表</div>
+    <div class="row">
+      <label for="selChartType">图表类型</label>
+      <select id="selChartType">
+        <option value="bar_reverse">条形逆序排名图（数值轴置顶）</option>
+        <option value="histogram">直方图（COUNTIFS 实时分箱）</option>
+        <option value="boxplot">箱形图（支持负值偏移与离群点）</option>
+        <option value="mekko">不等宽柱形图 Mekko（100 行）</option>
+        <option value="rose">南丁格尔玫瑰图（360 点面积扇面）</option>
+      </select>
+    </div>
+    <div class="row">
+      <label for="selThemeCreate">色盲友好配色主题</label>
+      <select id="selThemeCreate">
+        <option value="ink_blue_orange">墨语蓝橙（默认）</option>
+        <option value="academic_okabe">学术色盲友好 (Okabe-Ito)</option>
+        <option value="business_slate">商业灰阶高亮</option>
+      </select>
+    </div>
+    <div class="row">
+      <label for="selPresetCreate">画布尺寸预设（零遮挡自动落位）</label>
+      <select id="selPresetCreate">
+        <option value="standard_report">标准报告 (480×300)</option>
+        <option value="ppt_widescreen">PPT 16:9 宽屏 (560×315)</option>
+        <option value="word_a4_half">Word A4 双栏 (360×240)</option>
+        <option value="dashboard_card">仪表板紧凑卡 (440×272)</option>
+      </select>
+    </div>
+    <div class="row">
+      <label for="selAuxMode">辅助区托管模式</label>
+      <select id="selAuxMode">
+        <option value="dedicatedSheet">独立 _InkCraft_Data 表（推荐，原表零污染）</option>
+        <option value="sameSheetRight">当前表安全右侧（防覆盖探测）</option>
+      </select>
+    </div>
+    <button id="btnCreateChart" type="button">基于选区一键生成</button>
+  </div>
+
+  <!-- Mode 2: InkCraft Managed Chart -->
+  <div id="panelInkCraft" class="card hidden">
+    <div class="card-title">墨语受控图表 · 联动与精修</div>
+    <div id="dirtyBanner" class="banner ok">点击「检测源数据变更」或直接一键刷新</div>
+    <div class="row">
+      <label for="selThemeEdit">角色保护一键换肤</label>
+      <select id="selThemeEdit">
+        <option value="ink_blue_orange">墨语蓝橙（默认）</option>
+        <option value="academic_okabe">学术色盲友好 (Okabe-Ito)</option>
+        <option value="business_slate">商业灰阶高亮</option>
+      </select>
+    </div>
+    <div class="row">
+      <label for="selPresetEdit">画布尺寸预设</label>
+      <select id="selPresetEdit">
+        <option value="standard_report">标准报告 (480×300)</option>
+        <option value="ppt_widescreen">PPT 16:9 宽屏 (560×315)</option>
+        <option value="word_a4_half">Word A4 双栏 (360×240)</option>
+        <option value="dashboard_card">仪表板紧凑卡 (440×272)</option>
+      </select>
+    </div>
+    <button id="btnRefreshChart" type="button">一键无损刷新（自动适配增删行）</button>
+    <button id="btnApplyTheme" type="button" class="secondary">应用主题与尺寸（保护辅助系列）</button>
+    <button id="btnCheckDirty" type="button" class="secondary">检测源数据是否变更</button>
+  </div>
+
+  <!-- Mode 3: Native Chart 6-Rule Audit -->
+  <div id="panelNative" class="card hidden">
+    <div class="card-title">原生图表 6 项规范自检</div>
+    <ul id="auditList" class="audit-list"></ul>
+    <div class="row">
+      <label for="selThemeNative">精修配色主题</label>
+      <select id="selThemeNative">
+        <option value="ink_blue_orange">墨语蓝橙（默认）</option>
+        <option value="academic_okabe">学术色盲友好 (Okabe-Ito)</option>
+        <option value="business_slate">商业灰阶高亮</option>
+      </select>
+    </div>
+    <button id="btnPolishNative" type="button">一键出版级精修</button>
+  </div>
+
+  <div id="feedback" class="msg"></div>
   <script src="./taskpane.js"></script>
 </body>
 </html>
