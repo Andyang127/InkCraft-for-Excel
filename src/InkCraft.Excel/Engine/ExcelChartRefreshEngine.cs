@@ -109,7 +109,8 @@ public static class ExcelChartRefreshEngine
         }
 
         var sheetName = Convert.ToString(sheet.Name) ?? string.Empty;
-        var srcRect = ExcelTransactionalAuxManager.ParseA1Rect(Convert.ToString(selectionRange.Address))
+        string? rawAddr = Convert.ToString(selectionRange.Address);
+        GridRect srcRect = ExcelTransactionalAuxManager.ParseA1Rect(rawAddr)
             ?? new GridRect(Convert.ToInt32(selectionRange.Row), Convert.ToInt32(selectionRange.Column), rawGrid.GetLength(0), totalCols);
 
         // Wire ExcelListObjectResolver: if selection is inside an Excel Table, record live table bounds
