@@ -8,6 +8,7 @@ using ExcelDna.Integration;
 using ExcelDna.Integration.CustomUI;
 using InkCraft.Core.Diagnostics;
 using InkCraft.Core.Ribbon;
+using InkCraft.Excel.Poc2;
 using InkCraft.Excel.TaskPane;
 
 namespace InkCraft.Excel.Ribbon;
@@ -70,6 +71,41 @@ public sealed class InkCraftRibbon : ExcelRibbon
         MessageBox.Show(
             result.Value,
             "墨语 · InkCraft (PoC-9 探活结果)",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Information);
+    }
+
+    public void OnRunPoc2Stats(IRibbonControl control) =>
+        RunPocBuilder("PoC-2 统计图验证", wb => Poc2StatsBuilder.BuildPoc2DemoSheet(wb));
+
+    public void OnRunPoc3Primitives(IRibbonControl control) =>
+        RunPocBuilder("PoC-3 原语与格式验证", wb => Poc3PrimitivesBuilder.BuildPoc3DemoSheet(wb));
+
+    public void OnRunPoc8Derived(IRibbonControl control) =>
+        RunPocBuilder("PoC-8 高风险衍生图门禁", wb => Poc8DerivedBuilder.BuildPoc8DemoSheets(wb));
+
+    private static void RunPocBuilder(string title, Func<dynamic, string> runner)
+    {
+        var result = AddInEntry.Guard.Execute(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            dynamic wb = app.ActiveWorkbook ?? app.Workbooks.Add();
+            return runner(wb);
+        }, suspendHostUi: true);
+
+        if (!result.Success)
+        {
+            MessageBox.Show(
+                $"[{result.ErrorCode}] {result.ErrorMessage}",
+                $"墨语 · {title}",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+            return;
+        }
+
+        MessageBox.Show(
+            result.Value,
+            $"墨语 · {title}",
             MessageBoxButtons.OK,
             MessageBoxIcon.Information);
     }
