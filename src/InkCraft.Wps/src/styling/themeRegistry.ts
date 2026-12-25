@@ -37,13 +37,25 @@ const CACHED_THEMES: ThemeDefinition[] = themesConfig.themes.map((t) => ({
   alertRgb: hexToBgr(t.alert)
 }));
 
+const THEME_ALIASES: Record<string, string> = {
+  ink_blue_orange: 'fluent_modern',
+  business_slate: 'editorial_slate'
+};
+
+export function normalizeThemeId(themeId?: string): string {
+  if (!themeId) return CACHED_THEMES[0].id;
+  const clean = themeId.trim().toLowerCase();
+  return THEME_ALIASES[clean] ?? clean;
+}
+
 export function getThemes(): ThemeDefinition[] {
   return CACHED_THEMES;
 }
 
 export function getTheme(themeId?: string): ThemeDefinition {
   if (themeId) {
-    const found = CACHED_THEMES.find((t) => t.id.toLowerCase() === themeId.toLowerCase());
+    const resolved = normalizeThemeId(themeId);
+    const found = CACHED_THEMES.find((t) => t.id.toLowerCase() === resolved.toLowerCase());
     if (found) return found;
   }
   return CACHED_THEMES[0];
