@@ -49,6 +49,15 @@ export function buildWpsPoc3DemoSheet(wb: WpsWorkbookLike): string {
     ['华南', 3, 95000, 140000, 45000, 0, 0]
   ];
   const aux1 = allocateAndWriteWpsAux(ws, 1, 1, dumbMatrix, 'dumbbell_poc3', '实时公式', 'IC_POC3_DUMB');
+  // Live L2 batched 2D Formula write for positive & negative dumbbell deltas
+  const deltaFormulas: string[][] = [0, 1, 2].map((i) => {
+    const r = aux1.startRow + 1 + i;
+    return [`=MAX(0,D${r}-C${r})`, `=MAX(0,C${r}-D${r})`];
+  });
+  ws.Range(
+    ws.Cells.Item(aux1.startRow + 1, aux1.startCol + 4),
+    ws.Cells.Item(aux1.startRow + 3, aux1.startCol + 5)
+  ).Formula = deltaFormulas;
 
   const dumbObj = ws.ChartObjects().Add(520, 16, DEFAULT_WIDTH_PT, DEFAULT_HEIGHT_PT);
   const dumbChart = dumbObj.Chart;
