@@ -1,0 +1,706 @@
+import { calculateBoxplot } from '../charts/boxplot';
+import { calculateHistogram } from '../charts/histogram';
+import { calculateMekko } from '../charts/mekko';
+import { calculateRose } from '../charts/rose';
+import { ErrorCodes, type SeriesRoleEntry } from '../charts/types';
+import { sanitizeTable, type SanitizedTableResult } from '../data/dataSanitizer';
+import { detectRangeChange, type GridRect } from '../data/dynamicRangeExpander';
+import { findCanvasSlot, type CanvasRect } from '../layout/canvasLayoutEngine';
+import {
+  allocateAndWriteWpsAux,
+  attachWpsChartMetadata,
+  buildSheetRangeRef,
+  extractWpsMetadata,
+  getOrCreateWpsSheet,
+  type WpsAuxPlacement,
+  type WpsMetadataPayload,
+  type WpsWorkbookLike
+} from '../poc2/wpsAuxWriter';
+import { getTheme } from '../styling/themeRegistry';
+import {
+  applyWpsChartBaseStyle,
+  restyleWpsChart,
+  styleWpsAxis,
+  styleWpsDataLabels
+} from '../styling/wpsChartThemeStyler';
+import { captureWpsChartState, restoreWpsChartState } from './wpsChartStatePreserver';
+import { formatA1Rect, parseA1Rect, prepareTransactionalAuxUpdate } from './wpsTransactionalAuxManager';
+
+export interface CreateChartRequest {
+  chartType: 'bar_reverse' | 'histogram' | 'boxplot' | 'mekko' | 'rose';
+  themeId?: string;
+  canvasPreset?: string;
+  auxMode?: 'dedicatedSheet' | 'sameSheetRight';
+  title?: string;
+}
+
+export interface DirtyCheckResult {
+  isInkCraftChart: boolean;
+  isDirty: boolean;
+  addedRows: number;
+  removedRows: number;
+  summary: string;
+  proposedSourceRange?: string;
+}
+
+export interface EngineActionResult {
+  success: boolean;
+  errorCode?: string;
+  message: string;
+  warnings?: string[];
+}
+
+const SUPPORTED_REFRESH_TYPES = new Set(['bar_reverse', 'histogram', 'boxplot', 'mekko', 'rose']);
+const XL_COLUMN_CLUSTERED = 51;
+const XL_COLUMN_STACKED = 52;
+const XL_BAR_CLUSTERED = 57;
+const XL_AREA_STACKED = 76;
+const XL_RADAR_FILLED = 82;
+const XL_XY_SCATTER = -4169;
+const XL_CATEGORY = 1;
+const XL_VALUE = 2;
+const XL_PRIMARY = 1;
+const XL_COLUMNS = 2;
+const XL_ERROR_BAR_DIR_Y = 1;
+const XL_ERROR_BAR_INCLUDE_PLUS = 2;
+const XL_ERROR_BAR_INCLUDE_MINUS = 3;
+const XL_ERROR_BAR_TYPE_CUSTOM = -4114;
+
+function getMinColsForChart(chartType: string): number {
+  if (chartType === 'histogram' || chartType === 'boxplot') return 1;
+  return 2;
+}
+
+function probeContiguousSource(srcSheet: any, prevRect: GridRect): { change: ReturnType<typeof detectRangeChange>; probeMatrix: unknown[][] } {
+  const MAX_ROW = 1048576;
+  const MAX_EXTRA = 5000;
+  let chunkExtra = 200;
+  let lastChange = detectRangeChange(prevRect, [], prevRect.startRow, prevRect.startCol);
+  let lastMatrix: unknown[][] = [];
+
+  while (chunkExtra <= MAX_EXTRA) {
+    const endRow = Math.min(MAX_ROW, prevRect.startRow + prevRect.rows + chunkExtra - 1);
+    const rng = srcSheet.Range(
+      srcSheet.Cells.Item(prevRect.startRow, prevRect.startCol),
+      srcSheet.Cells.Item(endRow, prevRect.startCol + prevRect.cols - 1)
+    );
+    lastMatrix = normalize2D(rng.Value2);
+    lastChange = detectRangeChange(prevRect, lastMatrix, prevRect.startRow, prevRect.startCol);
+    // Stop if we hit a blank row before the bottom of this probe chunk or reached sheet bottom
+    if (lastChange.newRect.rows < lastMatrix.length || endRow >= MAX_ROW) {
+      break;
+    }
+    chunkExtra *= 2;
+  }
+  return { change: lastChange, probeMatrix: lastMatrix };
+}
+
+function normalize2D(raw: unknown): unknown[][] {
+  if (raw === null || raw === undefined) return [];
+  if (Array.isArray(raw)) {
+    if (raw.length === 0) return [];
+    return Array.isArray(raw[0]) ? (raw as unknown[][]) : [raw];
+  }
+  return [[raw]];
+}
+
+function findSheetByName(wb: WpsWorkbookLike, name: string): any {
+  const count = wb.Worksheets.Count;
+  for (let i = 1; i <= count; i++) {
+    const ws = wb.Worksheets.Item(i);
+    if (ws && String(ws.Name).toLowerCase() === name.toLowerCase()) return ws;
+  }
+  return null;
+}
+
+function collectOccupiedRects(ws: any): CanvasRect[] {
+  const rects: CanvasRect[] = [];
+  try {
+    const used = ws.UsedRange;
+    if (used && typeof used.Width === 'number' && typeof used.Height === 'number') {
+      rects.push({ leftPt: Number(used.Left ?? 0), topPt: Number(used.Top ?? 0), widthPt: used.Width, heightPt: used.Height });
+    }
+  } catch { /* ignore */ }
+  try {
+    const count = Number(ws.ChartObjects().Count ?? 0);
+    for (let i = 1; i <= count; i++) {
+      const co = ws.ChartObjects(i);
+      rects.push({
+        leftPt: Number(co.Left ?? 0),
+        topPt: Number(co.Top ?? 0),
+        widthPt: Number(co.Width ?? 0),
+        heightPt: Number(co.Height ?? 0)
+      });
+    }
+  } catch { /* ignore */ }
+  return rects;
+}
+
+function getNumericColsForChart(chartType: string, totalCols: number): number[] {
+  if (chartType === 'histogram') return [0];
+  if (chartType === 'mekko') return totalCols >= 3 ? [1, 2] : [1];
+  if (chartType === 'boxplot') {
+    const cols: number[] = [];
+    for (let c = 0; c < totalCols; c++) cols.push(c);
+    return cols;
+  }
+  return totalCols >= 2 ? [1] : [0];
+}
+
+function buildAuxPayloadForChart(
+  chartType: string,
+  sanitized: SanitizedTableResult,
+  sourceSheetName: string,
+  sourceRangeA1: string
+): {
+  matrix: unknown[][];
+  roles: SeriesRoleEntry[];
+  refreshMode: 'liveFormula' | 'staticSnapshot';
+  formulas?: string[][];
+  boxPlan?: ReturnType<typeof calculateBoxplot>['value'];
+  calcWarnings: string[];
+} {
+  if (chartType === 'histogram') {
+    const vals = sanitized.cleanRows.map((r) => Number(r[0]));
+    const res = calculateHistogram(vals, { sourceRangeRef: buildSheetRangeRef(sourceSheetName, sourceRangeA1) });
+    if (!res.success || !res.value) throw new Error(`[${res.errorCode ?? ErrorCodes.InsufficientSampleOrStat}] ${res.errorMessage ?? 'Histogram failed'}`);
+    const matrix: unknown[][] = [
+      ['分箱区间', '频数(COUNTIFS)'],
+      ...res.value.bins.map((b) => [b.label, b.count])
+    ];
+    return {
+      matrix,
+      roles: res.seriesRoles,
+      refreshMode: 'liveFormula',
+      formulas: res.value.bins.map((b) => [b.countIfsFormula]),
+      calcWarnings: res.warnings.map((w) => w.message)
+    };
+  }
+
+  if (chartType === 'mekko') {
+    const items = sanitized.cleanRows.map((r) => ({
+      name: String(r[0] ?? ''),
+      width: Number(r[1]),
+      height: Number(r[2] ?? r[1])
+    }));
+    const res = calculateMekko(items);
+    if (!res.success || !res.value) throw new Error(`[${res.errorCode ?? ErrorCodes.InvalidNumericOrDomainValue}] ${res.errorMessage ?? 'Mekko failed'}`);
+    const matrix: unknown[][] = [
+      ['', ...res.value.categories.map((c) => c.name)],
+      ...res.value.matrixRows.map((row, idx) => [`${idx + 1}%`, ...row])
+    ];
+    return { matrix, roles: res.seriesRoles, refreshMode: 'staticSnapshot', calcWarnings: res.warnings.map((w) => w.message) };
+  }
+
+  if (chartType === 'rose') {
+    const items = sanitized.cleanRows.map((r) => ({
+      name: String(r[0] ?? ''),
+      value: Number(r[1])
+    }));
+    const res = calculateRose(items, { scaling: 'area', totalVertices: 360 });
+    if (!res.success || !res.value) throw new Error(`[${res.errorCode ?? ErrorCodes.InvalidNumericOrDomainValue}] ${res.errorMessage ?? 'Rose failed'}`);
+    const matrix: unknown[][] = [
+      ['', ...res.value.sectors.map((s) => s.name)],
+      ...res.value.vertices.map((v) => [
+        v.label,
+        ...res.value!.sectors.map((_, sIdx) => (sIdx === v.sectorIndex ? v.radius : 0))
+      ])
+    ];
+    return { matrix, roles: res.seriesRoles, refreshMode: 'staticSnapshot', calcWarnings: res.warnings.map((w) => w.message) };
+  }
+
+  if (chartType === 'boxplot') {
+    const groups = sanitized.headers.map((h, c) => ({
+      name: h,
+      values: sanitized.cleanRows.map((r) => Number(r[c]))
+    }));
+    const res = calculateBoxplot(groups);
+    if (!res.success || !res.value) throw new Error(`[${res.errorCode ?? ErrorCodes.InsufficientSampleOrStat}] ${res.errorMessage ?? 'Boxplot failed'}`);
+    const bPlan = res.value;
+    const matrix: unknown[][] = [
+      ['分组', '底座(Q1)', '下箱体', '上箱体', '下须误差', '上须误差', '均值'],
+      ...bPlan.groups.map((g) => [
+        g.name,
+        g.baseSpacer,
+        g.lowerBoxHeight,
+        g.upperBoxHeight,
+        g.lowerWhiskerError,
+        g.upperWhiskerError,
+        g.mean - bPlan.baselineOffset
+      ])
+    ];
+    return { matrix, roles: res.seriesRoles, refreshMode: 'staticSnapshot', boxPlan: bPlan, calcWarnings: res.warnings.map((w) => w.message) };
+  }
+
+  if (chartType !== 'bar_reverse') {
+    throw new Error(`[${ErrorCodes.UnsupportedObjectType}] 当前图表类型「${chartType}」暂不支持自动刷新。`);
+  }
+
+  const sorted = [...sanitized.cleanRows].sort((a, b) => Number(b[1]) - Number(a[1]));
+  const matrix: unknown[][] = [
+    [sanitized.headers[0] ?? '类别', sanitized.headers[1] ?? '数值'],
+    ...sorted.map((r) => [String(r[0] ?? ''), Number(r[1])])
+  ];
+  return {
+    matrix,
+    roles: [{ index: 1, role: 'primary' }],
+    refreshMode: 'staticSnapshot',
+    calcWarnings: []
+  };
+}
+
+function bindSeriesToAux(
+  chartObj: any,
+  chartType: string,
+  aux: WpsAuxPlacement,
+  themeId: string,
+  title: string,
+  boxPlan?: ReturnType<typeof calculateBoxplot>['value']
+): string[] {
+  const ch = chartObj.Chart;
+  const theme = getTheme(themeId);
+  const ws = aux.sheet;
+  const degradedFlags: string[] = [];
+
+  if (chartType === 'rose') {
+    ch.ChartType = XL_RADAR_FILLED;
+    while (Number(ch.SeriesCollection().Count ?? 0) > 0) {
+      ch.SeriesCollection(1).Delete();
+    }
+    const labelRange = ws.Range(ws.Cells.Item(aux.startRow + 1, aux.startCol), ws.Cells.Item(aux.startRow + aux.rows - 1, aux.startCol));
+    for (let s = 0; s < aux.cols - 1; s++) {
+      const ser = ch.SeriesCollection().NewSeries();
+      ser.Name = ws.Cells.Item(aux.startRow, aux.startCol + 1 + s);
+      ser.XValues = labelRange;
+      ser.Values = ws.Range(
+        ws.Cells.Item(aux.startRow + 1, aux.startCol + 1 + s),
+        ws.Cells.Item(aux.startRow + aux.rows - 1, aux.startCol + 1 + s)
+      );
+      ser.Format.Fill.ForeColor.RGB = theme.seriesRgb[s % theme.seriesRgb.length];
+      ser.Format.Line.Visible = 0;
+    }
+    applyWpsChartBaseStyle(ch, title, 13.5, true);
+    styleWpsAxis(ch, XL_VALUE, XL_PRIMARY, { showMajorGridlines: true, showAxisLine: false });
+    try { ch.Axes(XL_VALUE).TickLabelPosition = -4142; } catch { /* ignore */ }
+    return degradedFlags;
+  }
+
+  if (chartType === 'boxplot' && boxPlan) {
+    while (Number(ch.SeriesCollection().Count ?? 0) > 0) {
+      ch.SeriesCollection(1).Delete();
+    }
+    ch.ChartType = XL_COLUMN_STACKED;
+    ch.SetSourceData(
+      ws.Range(ws.Cells.Item(aux.startRow, aux.startCol), ws.Cells.Item(aux.startRow + boxPlan.groups.length, aux.startCol + 3)),
+      XL_COLUMNS
+    );
+    ch.ChartGroups(1).GapWidth = 110;
+    applyWpsChartBaseStyle(ch, title, 13.5, false);
+    const yAxisTitle = boxPlan.baselineOffset !== 0 ? `观测值（已偏移 +${Math.abs(boxPlan.baselineOffset)}）` : '观测值';
+    styleWpsAxis(ch, XL_CATEGORY, XL_PRIMARY, { showMajorGridlines: false, showAxisLine: true });
+    styleWpsAxis(ch, XL_VALUE, XL_PRIMARY, { showMajorGridlines: true, showAxisLine: false, axisTitle: yAxisTitle });
+
+    const sBase = ch.SeriesCollection(1);
+    sBase.Format.Fill.Visible = 0;
+    sBase.Format.Line.Visible = 0;
+    try {
+      sBase.ErrorBar(
+        XL_ERROR_BAR_DIR_Y,
+        XL_ERROR_BAR_INCLUDE_MINUS,
+        XL_ERROR_BAR_TYPE_CUSTOM,
+        0,
+        ws.Range(ws.Cells.Item(aux.startRow + 1, aux.startCol + 4), ws.Cells.Item(aux.startRow + boxPlan.groups.length, aux.startCol + 4))
+      );
+    } catch {
+      degradedFlags.push('wpsStaticOrHelperErrorBar');
+    }
+
+    const sLow = ch.SeriesCollection(2);
+    sLow.Format.Fill.ForeColor.RGB = theme.seriesRgb[0];
+    const sHigh = ch.SeriesCollection(3);
+    sHigh.Format.Fill.ForeColor.RGB = theme.seriesRgb[0];
+    try {
+      sHigh.ErrorBar(
+        XL_ERROR_BAR_DIR_Y,
+        XL_ERROR_BAR_INCLUDE_PLUS,
+        XL_ERROR_BAR_TYPE_CUSTOM,
+        ws.Range(ws.Cells.Item(aux.startRow + 1, aux.startCol + 5), ws.Cells.Item(aux.startRow + boxPlan.groups.length, aux.startCol + 5)),
+        0
+      );
+    } catch {
+      if (!degradedFlags.includes('wpsStaticOrHelperErrorBar')) degradedFlags.push('wpsStaticOrHelperErrorBar');
+    }
+
+    const sMean = ch.SeriesCollection().NewSeries();
+    sMean.ChartType = XL_XY_SCATTER;
+    sMean.Name = '均值';
+    sMean.XValues = boxPlan.groups.map((_, idx) => idx + 1);
+    sMean.Values = ws.Range(ws.Cells.Item(aux.startRow + 1, aux.startCol + 6), ws.Cells.Item(aux.startRow + boxPlan.groups.length, aux.startCol + 6));
+    try { sMean.MarkerStyle = 2; sMean.MarkerSize = 7; } catch { /* ignore */ }
+
+    const outX: number[] = [];
+    const outY: number[] = [];
+    boxPlan.groups.forEach((g, idx) => {
+      g.outliers.forEach((ov) => {
+        outX.push(idx + 1);
+        outY.push(ov - boxPlan.baselineOffset);
+      });
+    });
+    if (outX.length > 0) {
+      const sOut = ch.SeriesCollection().NewSeries();
+      sOut.ChartType = XL_XY_SCATTER;
+      sOut.Name = '离群点';
+      sOut.XValues = outX;
+      sOut.Values = outY;
+      try {
+        sOut.MarkerStyle = 8;
+        sOut.MarkerSize = 7;
+        sOut.MarkerForegroundColor = theme.alertRgb;
+        sOut.MarkerBackgroundColor = theme.alertRgb;
+      } catch { /* ignore */ }
+    }
+    return degradedFlags;
+  }
+
+  const dataRng = ws.Range(
+    ws.Cells.Item(aux.startRow, aux.startCol),
+    ws.Cells.Item(aux.startRow + aux.rows - 1, aux.startCol + aux.cols - 1)
+  );
+  if (chartType === 'histogram') {
+    ch.ChartType = XL_COLUMN_CLUSTERED;
+    ch.SetSourceData(dataRng, XL_COLUMNS);
+    ch.ChartGroups(1).GapWidth = 0;
+    applyWpsChartBaseStyle(ch, title, 13.5, false);
+    styleWpsAxis(ch, XL_CATEGORY, XL_PRIMARY, { showMajorGridlines: false, showAxisLine: true });
+    styleWpsAxis(ch, XL_VALUE, XL_PRIMARY, { showMajorGridlines: true, showAxisLine: false, numberFormat: '0' });
+    ch.SeriesCollection(1).Format.Fill.ForeColor.RGB = theme.seriesRgb[0];
+    styleWpsDataLabels(ch.SeriesCollection(1), { numberFormat: '0', position: 2 });
+  } else if (chartType === 'mekko') {
+    ch.ChartType = XL_AREA_STACKED;
+    ch.SetSourceData(dataRng, XL_COLUMNS);
+    applyWpsChartBaseStyle(ch, title, 13.5, true);
+    styleWpsAxis(ch, XL_CATEGORY, XL_PRIMARY, { showMajorGridlines: false, showAxisLine: true });
+    styleWpsAxis(ch, XL_VALUE, XL_PRIMARY, { showMajorGridlines: true, showAxisLine: false });
+  } else {
+    ch.ChartType = XL_BAR_CLUSTERED;
+    ch.SetSourceData(dataRng, XL_COLUMNS);
+    ch.ChartGroups(1).GapWidth = 65;
+    applyWpsChartBaseStyle(ch, title, 13.5, false);
+    styleWpsAxis(ch, XL_CATEGORY, XL_PRIMARY, { showMajorGridlines: false, showAxisLine: true });
+    styleWpsAxis(ch, XL_VALUE, XL_PRIMARY, { showMajorGridlines: true, showAxisLine: false });
+    ch.Axes(XL_CATEGORY).ReversePlotOrder = true;
+    ch.Axes(XL_VALUE).TickLabelPosition = 4;
+    ch.SeriesCollection(1).Format.Fill.ForeColor.RGB = theme.seriesRgb[0];
+    styleWpsDataLabels(ch.SeriesCollection(1), { position: 2 });
+  }
+  return degradedFlags;
+}
+
+export function createWpsChartFromSelection(
+  wb: WpsWorkbookLike,
+  sheet: any,
+  selectionRange: any,
+  req: CreateChartRequest
+): EngineActionResult {
+  if (!selectionRange) {
+    return { success: false, errorCode: ErrorCodes.EmptyOrInvalidSelection, message: '请先选中有效数据区域。' };
+  }
+  try {
+    if (selectionRange.MergeCells === true || selectionRange.MergeCells === null) {
+      return { success: false, errorCode: ErrorCodes.MergedCellsNotSupported, message: '选区包含合并单元格，请取消合并后重试。' };
+    }
+  } catch { /* ignore */ }
+
+  const raw = normalize2D(selectionRange.Value2);
+  const totalCols = raw.length > 0 ? raw[0].length : 0;
+  const minCols = getMinColsForChart(req.chartType);
+  if (totalCols < minCols) {
+    return {
+      success: false,
+      errorCode: ErrorCodes.EmptyOrInvalidSelection,
+      message: `图表类型「${req.chartType}」至少需要 ${minCols} 列数据，当前仅选中 ${totalCols} 列。`
+    };
+  }
+  const sanitized = sanitizeTable(raw, {
+    hasHeader: true,
+    numericColumns: getNumericColsForChart(req.chartType, totalCols),
+    minCleanRows: 2
+  });
+  if (!sanitized.success) {
+    return { success: false, errorCode: sanitized.errorCode, message: sanitized.errorMessage ?? '数据校验失败。' };
+  }
+
+  const sheetName = String(sheet.Name ?? '');
+  const srcRect = parseA1Rect(String(selectionRange.Address ?? '')) ?? {
+    startRow: Number(selectionRange.Row ?? 1),
+    startCol: Number(selectionRange.Column ?? 1),
+    rows: raw.length,
+    cols: totalCols
+  };
+  const srcA1 = formatA1Rect(srcRect);
+  const id = `IC_${req.chartType.toUpperCase()}_${Date.now()}`;
+  const themeId = req.themeId ?? 'ink_blue_orange';
+  const presetId = req.canvasPreset ?? 'standard_report';
+
+  let payload;
+  try {
+    payload = buildAuxPayloadForChart(req.chartType, sanitized, sheetName, srcA1);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const codeMatch = /^\[(IC-[A-Z]\d+)\]/.exec(msg);
+    return { success: false, errorCode: codeMatch ? codeMatch[1] : ErrorCodes.InvalidNumericOrDomainValue, message: msg };
+  }
+
+  const auxSheet = req.auxMode === 'dedicatedSheet' ? getOrCreateWpsSheet(wb, '_InkCraft_Data') : sheet;
+  const preferredCol = req.auxMode === 'dedicatedSheet' ? 1 : srcRect.startCol + srcRect.cols + 2;
+  const aux = allocateAndWriteWpsAux(
+    auxSheet,
+    1,
+    preferredCol,
+    payload.matrix,
+    req.chartType,
+    payload.refreshMode === 'liveFormula' ? '实时公式' : '静态快照',
+    id,
+    req.auxMode === 'dedicatedSheet'
+  );
+  if (payload.formulas) {
+    auxSheet.Range(
+      auxSheet.Cells.Item(aux.startRow + 1, aux.startCol + 1),
+      auxSheet.Cells.Item(aux.startRow + payload.formulas.length, aux.startCol + 1)
+    ).Formula = payload.formulas;
+  }
+
+  const occupied = collectOccupiedRects(sheet);
+  const slot = findCanvasSlot({ leftPt: 340, topPt: 16, widthPt: 480, heightPt: 300 }, occupied, presetId);
+  const chartObj = sheet.ChartObjects().Add(slot.leftPt, slot.topPt, slot.widthPt, slot.heightPt);
+  let degradedFlags: string[] = [];
+  try {
+    degradedFlags = bindSeriesToAux(
+      chartObj,
+      req.chartType,
+      aux,
+      themeId,
+      req.title ?? `${sanitized.headers[1] ?? sanitized.headers[0] ?? '数据分析'}（墨语）`,
+      payload.boxPlan
+    );
+  } catch (err) {
+    try { chartObj.Delete(); } catch { /* ignore */ }
+    const writtenRect = parseA1Rect(aux.address);
+    if (writtenRect) {
+      try {
+        auxSheet.Range(
+          auxSheet.Cells.Item(writtenRect.startRow, writtenRect.startCol),
+          auxSheet.Cells.Item(writtenRect.startRow + writtenRect.rows - 1, writtenRect.startCol + writtenRect.cols - 1)
+        ).Clear();
+      } catch { /* ignore */ }
+    }
+    return { success: false, errorCode: ErrorCodes.AuxWriteFailed, message: `建图失败已清理：${err instanceof Error ? err.message : String(err)}` };
+  }
+
+  const meta: WpsMetadataPayload = {
+    schemaVersion: 1,
+    id,
+    objectModel: 'Chart',
+    chartType: req.chartType,
+    sourceSheet: { name: sheetName },
+    sourceRange: srcA1,
+    auxMode: req.auxMode ?? 'sameSheetRight',
+    auxSheet: { name: aux.sheetName },
+    auxRange: aux.address,
+    refreshMode: payload.refreshMode,
+    seriesRoles: payload.roles,
+    degradedFlags,
+    sourceFingerprint: sanitized.fingerprint,
+    sourceRows: srcRect.rows,
+    sourceCols: srcRect.cols,
+    themeId,
+    canvasPreset: presetId
+  };
+  attachWpsChartMetadata(chartObj, meta);
+
+  return {
+    success: true,
+    message: `已生成「${req.chartType}」（${sanitized.cleanRows.length} 条有效数据，零遮挡落位）。`,
+    warnings: [...sanitized.warnings.map((w) => w.message), ...payload.calcWarnings]
+  };
+}
+
+export function checkWpsChartDirty(wb: WpsWorkbookLike, chartObj: any): DirtyCheckResult {
+  const meta = extractWpsMetadata(String(chartObj?.ShapeRange?.AlternativeText ?? ''));
+  if (!meta || !meta.sourceSheet?.name || !meta.sourceRange) {
+    return { isInkCraftChart: false, isDirty: false, addedRows: 0, removedRows: 0, summary: '非墨语受控图表' };
+  }
+
+  const srcSheet = findSheetByName(wb, meta.sourceSheet.name);
+  const prevRect = parseA1Rect(meta.sourceRange);
+  if (!srcSheet || !prevRect) {
+    return { isInkCraftChart: true, isDirty: false, addedRows: 0, removedRows: 0, summary: '源工作表或区域不可用' };
+  }
+
+  const { change, probeMatrix } = probeContiguousSource(srcSheet, prevRect);
+
+  if (change.status === 'EmptyDegenerate') {
+    return { isInkCraftChart: true, isDirty: true, addedRows: 0, removedRows: change.removedRows, summary: '源数据区已清空' };
+  }
+
+  const activeSlice = probeMatrix.slice(0, change.newRect.rows);
+  const sanitized = sanitizeTable(activeSlice, {
+    hasHeader: true,
+    numericColumns: getNumericColsForChart(meta.chartType, prevRect.cols),
+    minCleanRows: 1
+  });
+  const fpChanged = Boolean(meta.sourceFingerprint) && sanitized.fingerprint !== meta.sourceFingerprint;
+  const isDirty = change.status !== 'Unchanged' || fpChanged;
+
+  let summary = '源数据同步最新';
+  if (change.status === 'Expanded') summary = `源数据新增 +${change.addedRows} 行，建议刷新`;
+  else if (change.status === 'Shrunk') summary = `源数据减少 -${change.removedRows} 行，建议刷新`;
+  else if (fpChanged) summary = '源数据数值已变更，点击一键刷新';
+
+  return {
+    isInkCraftChart: true,
+    isDirty,
+    addedRows: change.addedRows,
+    removedRows: change.removedRows,
+    summary,
+    proposedSourceRange: formatA1Rect(change.newRect)
+  };
+}
+
+export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActionResult {
+  const meta = extractWpsMetadata(String(chartObj?.ShapeRange?.AlternativeText ?? ''));
+  if (!meta || !meta.sourceSheet?.name || !meta.sourceRange) {
+    return { success: false, errorCode: ErrorCodes.UnsupportedObjectType, message: '未检测到墨语图表元数据。' };
+  }
+
+  // Critical #1: Reject unsupported chart types & self-referential demo aux blocks before any mutation
+  if (!SUPPORTED_REFRESH_TYPES.has(meta.chartType.toLowerCase())) {
+    return {
+      success: false,
+      errorCode: ErrorCodes.UnsupportedObjectType,
+      message: `图表类型「${meta.chartType}」当前为门禁样板/非单源表联动图，不支持自动刷新，已保持原图不变。`
+    };
+  }
+  if (
+    meta.auxSheet?.name &&
+    meta.sourceSheet.name.toLowerCase() === meta.auxSheet.name.toLowerCase() &&
+    meta.sourceRange.replace(/\$/g, '').toUpperCase() === meta.auxRange.replace(/\$/g, '').toUpperCase()
+  ) {
+    return {
+      success: false,
+      errorCode: ErrorCodes.UnsupportedObjectType,
+      message: '该样板图无独立源数据区（源区与辅助区重合），已跳过刷新以保护图表结构。'
+    };
+  }
+
+  const srcSheet = findSheetByName(wb, meta.sourceSheet.name);
+  const auxSheet = findSheetByName(wb, meta.auxSheet?.name ?? meta.sourceSheet.name);
+  const prevRect = parseA1Rect(meta.sourceRange);
+  const curAuxRect = parseA1Rect(meta.auxRange);
+  if (!srcSheet || !auxSheet || !prevRect || !curAuxRect) {
+    return { success: false, errorCode: ErrorCodes.AuxWriteFailed, message: '源区域或辅助区域定位失败。' };
+  }
+
+  // 1. Chunked contiguous expansion/shrinkage probe + MergeCells guard BEFORE mutating anything!
+  const { change, probeMatrix } = probeContiguousSource(srcSheet, prevRect);
+  if (change.status === 'EmptyDegenerate') {
+    return { success: false, errorCode: ErrorCodes.InsufficientSampleOrStat, message: '源数据区为空，已中止刷新并保留原图表完好。' };
+  }
+
+  try {
+    const newRng = srcSheet.Range(
+      srcSheet.Cells.Item(change.newRect.startRow, change.newRect.startCol),
+      srcSheet.Cells.Item(change.newRect.startRow + change.newRect.rows - 1, change.newRect.startCol + change.newRect.cols - 1)
+    );
+    if (newRng.MergeCells === true || newRng.MergeCells === null) {
+      return { success: false, errorCode: ErrorCodes.MergedCellsNotSupported, message: '源数据区包含合并单元格，已中止刷新并保留原图表完好。' };
+    }
+  } catch { /* ignore */ }
+
+  const activeSlice = probeMatrix.slice(0, change.newRect.rows);
+  const sanitized = sanitizeTable(activeSlice, {
+    hasHeader: true,
+    numericColumns: getNumericColsForChart(meta.chartType, prevRect.cols),
+    minCleanRows: 2
+  });
+  if (!sanitized.success) {
+    return { success: false, errorCode: sanitized.errorCode, message: `${sanitized.errorMessage} 已保留原图表不受影响。` };
+  }
+
+  // 2. Capture user visual state (position, size, custom title, non-InkCraft AltText)
+  const savedState = captureWpsChartState(chartObj);
+  const newSrcA1 = formatA1Rect(change.newRect);
+  let payload;
+  try {
+    payload = buildAuxPayloadForChart(meta.chartType, sanitized, meta.sourceSheet.name, newSrcA1);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const codeMatch = /^\[(IC-[A-Z]\d+)\]/.exec(msg);
+    return { success: false, errorCode: codeMatch ? codeMatch[1] : ErrorCodes.InvalidNumericOrDomainValue, message: `${msg} 已保留原图表不受影响。` };
+  }
+
+  // 3. Transactional aux resize / relocate
+  const tx = prepareTransactionalAuxUpdate(
+    wb,
+    auxSheet,
+    curAuxRect,
+    payload.matrix,
+    meta.chartType,
+    payload.refreshMode === 'liveFormula' ? '实时公式' : '静态快照',
+    meta.id
+  );
+
+  try {
+    if (payload.formulas) {
+      tx.placement.sheet.Range(
+        tx.placement.sheet.Cells.Item(tx.placement.startRow + 1, tx.placement.startCol + 1),
+        tx.placement.sheet.Cells.Item(tx.placement.startRow + payload.formulas.length, tx.placement.startCol + 1)
+      ).Formula = payload.formulas;
+    }
+
+    // 4. Rebind series BEFORE clearing tail / old aux block!
+    const themeId = meta.themeId ?? 'ink_blue_orange';
+    const degradedFlags = bindSeriesToAux(
+      chartObj,
+      meta.chartType,
+      tx.placement,
+      themeId,
+      savedState.titleText || '数据分析图表',
+      payload.boxPlan
+    );
+    restyleWpsChart(chartObj, { ...meta, seriesRoles: payload.roles }, themeId);
+
+    // 5. Commit cleanup AFTER rebind succeeds
+    tx.finalizeAfterRebind();
+
+    // 6. Restore user bounds & title and persist updated metadata fingerprint
+    restoreWpsChartState(chartObj, savedState);
+    const updatedMeta: WpsMetadataPayload = {
+      ...meta,
+      sourceRange: newSrcA1,
+      auxMode: tx.placement.sheetName.toLowerCase() === '_inkcraft_data' ? 'dedicatedSheet' : meta.auxMode,
+      auxSheet: { name: tx.placement.sheetName },
+      auxRange: tx.placement.address,
+      refreshMode: payload.refreshMode,
+      seriesRoles: payload.roles,
+      degradedFlags,
+      sourceFingerprint: sanitized.fingerprint,
+      sourceRows: change.newRect.rows,
+      sourceCols: change.newRect.cols
+    };
+    attachWpsChartMetadata(chartObj, updatedMeta);
+
+    return {
+      success: true,
+      message: `图表已无损刷新（当前有效数据 ${sanitized.cleanRows.length} 行，范围 ${newSrcA1}）。`,
+      warnings: [...sanitized.warnings.map((w) => w.message), ...payload.calcWarnings]
+    };
+  } catch (err) {
+    tx.rollbackOnRebindError();
+    return {
+      success: false,
+      errorCode: ErrorCodes.AuxWriteFailed,
+      message: `刷新回滚：${err instanceof Error ? err.message : String(err)}`
+    };
+  }
+}

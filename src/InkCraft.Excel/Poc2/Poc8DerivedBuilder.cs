@@ -157,13 +157,21 @@ public static class Poc8DerivedBuilder
             new BulletItemInput { Name = "毛利达成", Actual = 92, Target = 88, Poor = 60, Medium = 80, Good = 100 }
         });
         var plan = res.Value!;
-        var matrix = new object[plan.Rows.Count + 1, 6];
+        var matrix = new object[plan.Rows.Count + 1, 9];
         matrix[0, 0] = "KPI";
         matrix[0, 1] = "差";
         matrix[0, 2] = "中";
         matrix[0, 3] = "优";
         matrix[0, 4] = "实际值";
         matrix[0, 5] = "目标值";
+        matrix[0, 6] = "上限_差";
+        matrix[0, 7] = "上限_中";
+        matrix[0, 8] = "上限_优";
+        var rawKpis = new[]
+        {
+            (poor: 60.0, medium: 80.0, good: 100.0),
+            (poor: 60.0, medium: 80.0, good: 100.0)
+        };
         for (var i = 0; i < plan.Rows.Count; i++)
         {
             var r = plan.Rows[i];
@@ -173,9 +181,25 @@ public static class Poc8DerivedBuilder
             matrix[i + 1, 3] = r.Band3Width;
             matrix[i + 1, 4] = r.Actual;
             matrix[i + 1, 5] = r.Target;
+            matrix[i + 1, 6] = rawKpis[i].poor;
+            matrix[i + 1, 7] = rawKpis[i].medium;
+            matrix[i + 1, 8] = rawKpis[i].good;
         }
 
         var aux = ExcelAuxAreaWriter.AllocateAndWrite(dataSheet, 1, 18, matrix, "bullet", "实时公式", "IC_POC8_BULLET");
+        // Live L2 formulas computing incremental band widths from cumulative thresholds
+        var bandFormulas = new object[plan.Rows.Count, 3];
+        var colPoor = ColumnIndexToLetter(aux.StartCol + 6);
+        var colMed = ColumnIndexToLetter(aux.StartCol + 7);
+        var colGood = ColumnIndexToLetter(aux.StartCol + 8);
+        for (var i = 0; i < plan.Rows.Count; i++)
+        {
+            var rr = aux.StartRow + 1 + i;
+            bandFormulas[i, 0] = $"={colPoor}{rr}";
+            bandFormulas[i, 1] = $"=MAX(0,{colMed}{rr}-{colPoor}{rr})";
+            bandFormulas[i, 2] = $"=MAX(0,{colGood}{rr}-{colMed}{rr})";
+        }
+        dataSheet.Range[dataSheet.Cells[aux.StartRow + 1, aux.StartCol + 1], dataSheet.Cells[aux.StartRow + plan.Rows.Count, aux.StartCol + 3]].Formula = bandFormulas;
         dynamic obj = ws.ChartObjects().Add(476, 36, 440, 272);
         dynamic ch = obj.Chart;
         ch.ChartType = XlBarStacked;
@@ -445,5 +469,18 @@ public static class Poc8DerivedBuilder
         // Register named range _InkCraft_Range_<id>
         wb.Names.Add(Name: "_InkCraft_Range_IC_POC8_WAFFLE", RefersTo: gridRange);
         return $"华夫饼 12.5% → {plan.HighlightCount} 格于 _InkCraft_Data";
+    }
+
+    private static string ColumnIndexToLetter(int colIndex)
+    {
+        var result = string.Empty;
+        var n = colIndex;
+        while (n > 0)
+        {
+            n--;
+            result = (char)('A' + (n % 26)) + result;
+            n /= 26;
+        }
+        return result;
     }
 }

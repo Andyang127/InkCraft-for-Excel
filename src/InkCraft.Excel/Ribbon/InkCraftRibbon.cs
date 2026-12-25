@@ -114,7 +114,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
     {
         var diag = BuildRedactedDiagnostics();
         var msg =
-            "墨语 · InkCraft  v0.1.0-poc2\n" +
+            "墨语 · InkCraft  v0.1.0-poc3\n" +
             "Excel / WPS 专业图表增强插件\n" +
             "核心功能：原生图表增强、统计与高阶衍生图表、动态交互辅助、制图规范自检、高清矢量导出\n" +
             "隐私承诺：纯本地离线运行 · 零联网请求 · 零数据上传\n" +
@@ -157,7 +157,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
         catch { /* ignore */ }
 
         var raw =
-            $"Plugin: InkCraft v0.1.0-poc2\n" +
+            $"Plugin: InkCraft v0.1.0-poc3\n" +
             $"OS: {Environment.OSVersion}\n" +
             $"Host: Microsoft Excel {excelVersion} ({(Environment.Is64BitProcess ? "x64" : "x86")})\n" +
             $"XllPath: {ExcelDnaUtil.XllPath}\n" +

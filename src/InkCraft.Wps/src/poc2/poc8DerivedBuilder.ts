@@ -149,12 +149,26 @@ function buildWpsBullet(ws: any, dataSheet: any, sheetName: string): void {
     { name: '毛利达成', actual: 92, target: 88, poor: 60, medium: 80, good: 100 }
   ]);
   const plan = res.value!;
+  const rawKpis = [
+    { poor: 60, medium: 80, good: 100 },
+    { poor: 60, medium: 80, good: 100 }
+  ];
   const matrix: unknown[][] = [
-    ['KPI', '差', '中', '优', '实际值', '目标值'],
-    ...plan.rows.map((r) => [r.name, r.band1Width, r.band2Width, r.band3Width, r.actual, r.target])
+    ['KPI', '差', '中', '优', '实际值', '目标值', '上限_差', '上限_中', '上限_优'],
+    ...plan.rows.map((r, i) => [r.name, r.band1Width, r.band2Width, r.band3Width, r.actual, r.target, rawKpis[i].poor, rawKpis[i].medium, rawKpis[i].good])
   ];
 
   const aux = allocateAndWriteWpsAux(dataSheet, 1, 18, matrix, 'bullet', '实时公式', 'IC_POC8_BULLET');
+  const colPoor = colIndexToLetter(aux.startCol + 6);
+  const colMed = colIndexToLetter(aux.startCol + 7);
+  const colGood = colIndexToLetter(aux.startCol + 8);
+  dataSheet.Range(
+    dataSheet.Cells.Item(aux.startRow + 1, aux.startCol + 1),
+    dataSheet.Cells.Item(aux.startRow + plan.rows.length, aux.startCol + 3)
+  ).Formula = plan.rows.map((_, i) => {
+    const rr = aux.startRow + 1 + i;
+    return [`=${colPoor}${rr}`, `=MAX(0,${colMed}${rr}-${colPoor}${rr})`, `=MAX(0,${colGood}${rr}-${colMed}${rr})`];
+  });
   const obj = ws.ChartObjects().Add(476, 36, 440, 272);
   const ch = obj.Chart;
   ch.ChartType = XL_BAR_STACKED;
@@ -429,4 +443,15 @@ function buildWpsWaffle(wb: WpsWorkbookLike, dataSheet: any): string {
 
   wb.Names.Add('_InkCraft_Range_IC_POC8_WAFFLE', gridRange);
   return `华夫饼 12.5% → ${plan.highlightCount} 格于 _InkCraft_Data`;
+}
+
+function colIndexToLetter(colIndex: number): string {
+  let result = '';
+  let n = colIndex;
+  while (n > 0) {
+    n--;
+    result = String.fromCharCode(65 + (n % 26)) + result;
+    n = Math.floor(n / 26);
+  }
+  return result;
 }

@@ -39,6 +39,15 @@ public static class Poc3PrimitivesBuilder
             { "华南", 3, 95000, 140000, 45000, 0, 0 }
         };
         var aux1 = ExcelAuxAreaWriter.AllocateAndWrite(ws, 1, 1, dumbMatrix, "dumbbell_poc3", "实时公式", "IC_POC3_DUMB");
+        // Live L2 formulas: positive & negative horizontal deltas update automatically when Pre/Post values change!
+        var deltaFormulas = new object[3, 2];
+        for (var i = 0; i < 3; i++)
+        {
+            var r = aux1.StartRow + 1 + i;
+            deltaFormulas[i, 0] = $"=MAX(0,D{r}-C{r})";
+            deltaFormulas[i, 1] = $"=MAX(0,C{r}-D{r})";
+        }
+        ws.Range[ws.Cells[aux1.StartRow + 1, aux1.StartCol + 4], ws.Cells[aux1.StartRow + 3, aux1.StartCol + 5]].Formula = deltaFormulas;
         try
         {
             ws.Range[ws.Cells[aux1.StartRow + 1, aux1.StartCol + 2], ws.Cells[aux1.StartRow + 3, aux1.StartCol + 5]].NumberFormat = "#,##0";

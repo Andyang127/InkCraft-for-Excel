@@ -1,4 +1,6 @@
-import { rgb } from '../poc2/wpsAuxWriter';
+import { getCanvasPreset } from '../layout/canvasLayoutEngine';
+import { rgb, type WpsMetadataPayload } from '../poc2/wpsAuxWriter';
+import { getTheme } from './themeRegistry';
 
 export const PRIMARY_ZH_FONT = '微软雅黑';
 export const DEFAULT_WIDTH_PT = 460;
@@ -183,6 +185,119 @@ export function styleWpsDataLabels(
     f.Name = PRIMARY_ZH_FONT;
     f.Size = 9;
     f.Fill.ForeColor.RGB = options.textColor ?? AXIS_TEXT_COLOR;
+  } catch {
+    // ignore
+  }
+}
+
+export function restyleWpsChart(
+  chartObject: any,
+  meta: WpsMetadataPayload,
+  themeId: string,
+  canvasPresetId?: string
+): void {
+  const theme = getTheme(themeId);
+  const ch = chartObject.Chart;
+
+  if (canvasPresetId) {
+    const preset = getCanvasPreset(canvasPresetId);
+    try {
+      chartObject.Width = preset.widthPt;
+      chartObject.Height = preset.heightPt;
+    } catch {
+      // ignore
+    }
+  }
+
+  let existingTitle = '';
+  try {
+    if (ch.HasTitle) {
+      existingTitle = String(ch.ChartTitle?.Text ?? '');
+    }
+  } catch {
+    // ignore
+  }
+
+  if (existingTitle) {
+    applyWpsChartBaseStyle(ch, existingTitle, 13.5, Boolean(ch.HasLegend));
+  }
+
+  let seriesCount = 0;
+  try {
+    seriesCount = Number(ch.SeriesCollection().Count ?? 0);
+  } catch {
+    // ignore
+  }
+
+  let primaryIdx = 0;
+  for (const roleEntry of meta.seriesRoles ?? []) {
+    if (roleEntry.index < 1 || roleEntry.index > seriesCount) continue;
+    const ser = ch.SeriesCollection(roleEntry.index);
+
+    switch (roleEntry.role) {
+      case 'transparentSpacer':
+        try {
+          ser.Format.Fill.Visible = 0;
+          ser.Format.Line.Visible = 0;
+        } catch {
+          // ignore
+        }
+        break;
+
+      case 'thresholdBand':
+      case 'referenceLine':
+        break;
+
+      case 'labelHelper':
+        try {
+          ser.MarkerStyle = -4142;
+        } catch {
+          // ignore
+        }
+        break;
+
+      case 'primary': {
+        if (meta.chartType.toLowerCase() === 'gauge') {
+          // Gauge pointer pie series: color ONLY needle slice Points(2) and keep Points(1) & Points(3) invisible
+          try {
+            ser.Points(1).Format.Fill.Visible = 0;
+            ser.Points(1).Format.Line.Visible = 0;
+            ser.Points(2).Format.Fill.ForeColor.RGB = TITLE_COLOR;
+            ser.Points(2).Format.Line.Visible = 0;
+            ser.Points(3).Format.Fill.Visible = 0;
+            ser.Points(3).Format.Line.Visible = 0;
+          } catch {
+            // ignore
+          }
+          break;
+        }
+        const color = theme.seriesRgb[primaryIdx % theme.seriesRgb.length];
+        primaryIdx++;
+        applyWpsSeriesColor(ser, color, false);
+        break;
+      }
+
+      case 'accent': {
+        const color = theme.accentRgb.length > 1 ? theme.accentRgb[1] : theme.seriesRgb[0];
+        applyWpsSeriesColor(ser, color, false);
+        break;
+      }
+
+      case 'outlier':
+        applyWpsSeriesColor(ser, theme.alertRgb, true);
+        break;
+    }
+  }
+}
+
+function applyWpsSeriesColor(ser: any, bgrColor: number, markerOnly: boolean): void {
+  try {
+    if (!markerOnly) {
+      ser.Format.Fill.ForeColor.RGB = bgrColor;
+      ser.Format.Line.ForeColor.RGB = bgrColor;
+    }
+    ser.MarkerForegroundColor = bgrColor;
+    ser.MarkerBackgroundColor = bgrColor;
   } catch {
     // ignore
   }

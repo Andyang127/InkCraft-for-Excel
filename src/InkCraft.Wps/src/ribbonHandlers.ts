@@ -127,7 +127,7 @@ window.OnRunPoc8Derived = (): void => runWpsPocBuilder('PoC-8 高风险衍生图
 window.OnAbout = (): void => {
   const version = window.wps?.EtApplication?.()?.Version ?? 'unknown';
   alert(
-    `墨语 · InkCraft  v0.1.0-poc2\n` +
+    `墨语 · InkCraft  v0.1.0-poc3\n` +
       `Excel / WPS 专业图表增强插件\n` +
       `隐私承诺：纯本地离线运行 · 零联网请求 · 零数据上传\n` +
       `By：【浅醉·墨语】Andy_127 | MIT License\n` +

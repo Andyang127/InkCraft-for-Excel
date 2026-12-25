@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "defaultPresetId": "standard_report",
+  "gutterPt": 18,
+  "presets": [
+    { "id": "standard_report", "label": "标准报告 (480×300)", "widthPt": 480, "heightPt": 300 },
+    { "id": "ppt_widescreen", "label": "PPT 16:9 宽屏 (560×315)", "widthPt": 560, "heightPt": 315 },
+    { "id": "word_a4_half", "label": "Word A4 双栏 (360×240)", "widthPt": 360, "heightPt": 240 },
+    { "id": "dashboard_card", "label": "仪表板紧凑卡 (440×272)", "widthPt": 440, "heightPt": 272 }
+  ]
+}

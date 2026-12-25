@@ -30,6 +30,7 @@ export interface BoxplotGroupSummary {
 
 export interface BoxplotPlan {
   quartileMode: QuartileMode;
+  baselineOffset: number;
   groups: BoxplotGroupSummary[];
 }
 
@@ -113,11 +114,18 @@ export function calculateBoxplot(
 
   const warnings: ChartWarning[] = [];
   const hasOutliers = summaries.some((g) => g.outliers.length > 0);
-  if (summaries.some((g) => g.q1 < 0)) {
+  const minQ1 = Math.min(...summaries.map((g) => g.q1));
+  const minWhisker = Math.min(...summaries.map((g) => g.whiskerLow));
+  let baselineOffset = 0;
+  if (minQ1 < 0) {
+    baselineOffset = Math.floor(Math.min(minQ1, minWhisker) - 1);
     warnings.push({
       code: ErrorCodes.BoundaryDegradationWarning,
-      message: '存在负值下四分位数（Q1 < 0），堆积柱形底座跨越 0 轴时可能偏移，将在 M1 生产渲染器中提供偏移基线适配。'
+      message: `存在负值下四分位数（Q1 < 0），已自动启用统一基线偏移（BaselineOffset = ${baselineOffset}）确保箱体对齐不跨 0 轴错位。`
     });
+  }
+  for (const g of summaries) {
+    g.baseSpacer = g.q1 - baselineOffset;
   }
 
   const roles: SeriesRoleEntry[] = [
@@ -130,5 +138,5 @@ export function calculateBoxplot(
     roles.push({ index: 5, role: 'outlier' });
   }
 
-  return calcOk({ quartileMode: mode, groups: summaries }, roles, warnings);
+  return calcOk({ quartileMode: mode, baselineOffset, groups: summaries }, roles, warnings);
 }

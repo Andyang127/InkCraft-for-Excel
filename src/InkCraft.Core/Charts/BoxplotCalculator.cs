@@ -33,7 +33,7 @@ public sealed class BoxplotGroupSummary
     public double Iqr { get; set; }
     public double WhiskerLow { get; set; }
     public double WhiskerHigh { get; set; }
-    public double BaseSpacer => Q1;
+    public double BaseSpacer { get; set; }
     public double LowerBoxHeight => Median - Q1;
     public double UpperBoxHeight => Q3 - Median;
     public double LowerWhiskerError => Q1 - WhiskerLow;
@@ -44,6 +44,7 @@ public sealed class BoxplotGroupSummary
 public sealed class BoxplotPlan
 {
     public QuartileMode QuartileMode { get; set; }
+    public double BaselineOffset { get; set; }
     public List<BoxplotGroupSummary> Groups { get; } = new();
 }
 
@@ -126,13 +127,25 @@ public static class BoxplotCalculator
 
         var warnings = new List<ChartWarning>();
         var hasOutliers = plan.Groups.Any(g => g.Outliers.Count > 0);
-        if (plan.Groups.Any(g => g.Q1 < 0))
+        var minQ1 = plan.Groups.Min(g => g.Q1);
+        var minWhisker = plan.Groups.Min(g => g.WhiskerLow);
+        if (minQ1 < 0)
         {
+            plan.BaselineOffset = Math.Floor(Math.Min(minQ1, minWhisker) - 1.0);
             warnings.Add(new ChartWarning
             {
                 Code = ErrorCodes.BoundaryDegradationWarning,
-                Message = "存在负值下四分位数（Q1 < 0），堆积柱形底座跨越 0 轴时可能偏移，将在 M1 生产渲染器中提供偏移基线适配。"
+                Message = $"存在负值下四分位数（Q1 < 0），已自动启用统一基线偏移（BaselineOffset = {plan.BaselineOffset}）确保箱体对齐不跨 0 轴错位。"
             });
+        }
+        else
+        {
+            plan.BaselineOffset = 0.0;
+        }
+
+        foreach (var g in plan.Groups)
+        {
+            g.BaseSpacer = g.Q1 - plan.BaselineOffset;
         }
 
         var roles = new List<SeriesRoleEntry>

@@ -37,6 +37,11 @@ export interface WpsMetadataPayload {
   degradedFlags: string[];
   memberIds?: string[];
   params?: Record<string, unknown>;
+  sourceFingerprint?: string;
+  sourceRows?: number;
+  sourceCols?: number;
+  themeId?: string;
+  canvasPreset?: string;
 }
 
 export function rgb(r: number, g: number, b: number): number {
@@ -237,6 +242,17 @@ export function allocateAndWriteWpsAux(
     cols: dataCols,
     address: String(fullRange.Address ?? '')
   };
+}
+
+export function extractWpsMetadata(altText: string): WpsMetadataPayload | null {
+  if (!altText) return null;
+  const m = /<!--INKCRAFT:([\s\S]*?)-->/.exec(altText);
+  if (!m) return null;
+  try {
+    return JSON.parse(m[1]) as WpsMetadataPayload;
+  } catch {
+    return null;
+  }
 }
 
 export function attachWpsChartMetadata(
