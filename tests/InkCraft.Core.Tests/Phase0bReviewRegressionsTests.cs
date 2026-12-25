@@ -143,6 +143,13 @@ public class Phase0bReviewRegressionsTests
             var xml = ReadEntryText(zip, $"xl/charts/chart{i}.xml");
             Assert.IsTrue(xml.Contains("微软雅黑"), $"chart{i}.xml must apply 微软雅黑 publication typography");
         }
+
+        // 6. Live L2 formulas emitted in PoC-3 Dumbbell & PoC-8 Bullet worksheets
+        var allSheetXml = string.Join("\n", zip.Entries
+            .Where(e => e.FullName.StartsWith("xl/worksheets/sheet", StringComparison.OrdinalIgnoreCase) && e.FullName.EndsWith(".xml"))
+            .Select(e => ReadEntryText(zip, e.FullName)));
+        Assert.IsTrue(allSheetXml.Contains("MAX(0,"), "Live L2 MAX(0,...) formulas must exist in benchmark workbook");
+        Assert.IsTrue(allSheetXml.Contains("COUNTIFS("), "Live L2 COUNTIFS formulas must exist in benchmark workbook");
     }
 
     private static string ReadEntryText(ZipArchive zip, string entryPath)
