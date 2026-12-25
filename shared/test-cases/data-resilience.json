@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "sanitizeCases": [
+    {
+      "id": "clean_with_trailing_blanks",
+      "hasHeader": true,
+      "numericCols": [1, 2],
+      "minCleanRows": 2,
+      "grid": [
+        ["项目", "前期值", "后期值"],
+        ["华东", 120, 165],
+        ["华北", 180, 145],
+        ["华南", 95, 140],
+        [null, null, null],
+        ["", "", ""]
+      ],
+      "expected": {
+        "success": true,
+        "cleanRowCount": 3,
+        "errorCellCount": 0,
+        "textInNumericCount": 0,
+        "warningCodes": []
+      }
+    },
+    {
+      "id": "mid_blank_and_dirty_error_rows",
+      "hasHeader": true,
+      "numericCols": [1],
+      "minCleanRows": 2,
+      "grid": [
+        ["区域", "销售额"],
+        ["华东", 100],
+        ["", ""],
+        ["华北", "#DIV/0!"],
+        ["华南", "N/A_TEXT"],
+        ["西南", 250]
+      ],
+      "expected": {
+        "success": true,
+        "cleanRowCount": 2,
+        "errorCellCount": 1,
+        "textInNumericCount": 1,
+        "warningCodes": ["IC-W001"]
+      }
+    },
+    {
+      "id": "degenerate_all_dirty_fails_E011",
+      "hasHeader": true,
+      "numericCols": [1],
+      "minCleanRows": 2,
+      "grid": [
+        ["区域", "销售额"],
+        ["华东", 100],
+        ["华北", "#N/A"],
+        ["华南", "错误"]
+      ],
+      "expected": {
+        "success": false,
+        "errorCode": "IC-E011"
+      }
+    }
+  ],
+  "expandCases": [
+    {
+      "id": "contiguous_expand_plus_3_skips_footer_after_blank",
+      "previous": { "startRow": 1, "startCol": 1, "rows": 4, "cols": 2 },
+      "probeTopRow": 1,
+      "probeLeftCol": 1,
+      "probeWindow": [
+        ["区域", "销量"],
+        ["华东", 100],
+        ["华北", 200],
+        ["华南", 300],
+        ["西南", 150],
+        ["西北", 120],
+        ["东北", 180],
+        [null, null],
+        ["注：统计口径含税", null]
+      ],
+      "expected": {
+        "status": "Expanded",
+        "newRows": 7,
+        "addedRows": 3,
+        "removedRows": 0
+      }
+    },
+    {
+      "id": "tail_shrink_minus_2",
+      "previous": { "startRow": 1, "startCol": 1, "rows": 6, "cols": 2 },
+      "probeTopRow": 1,
+      "probeLeftCol": 1,
+      "probeWindow": [
+        ["区域", "销量"],
+        ["华东", 100],
+        ["华北", 200],
+        ["华南", 300],
+        [null, null],
+        ["", ""]
+      ],
+      "expected": {
+        "status": "Shrunk",
+        "newRows": 4,
+        "addedRows": 0,
+        "removedRows": 2
+      }
+    },
+    {
+      "id": "all_cleared_empty_degenerate",
+      "previous": { "startRow": 1, "startCol": 1, "rows": 4, "cols": 2 },
+      "probeTopRow": 1,
+      "probeLeftCol": 1,
+      "probeWindow": [
+        [null, null],
+        [null, null],
+        [null, null],
+        [null, null]
+      ],
+      "expected": {
+        "status": "EmptyDegenerate",
+        "newRows": 0,
+        "addedRows": 0,
+        "removedRows": 4
+      }
+    }
+  ]
+}

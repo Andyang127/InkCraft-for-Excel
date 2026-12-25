@@ -37,6 +37,11 @@ export interface WpsMetadataPayload {
   degradedFlags: string[];
   memberIds?: string[];
   params?: Record<string, unknown>;
+  sourceFingerprint?: string;
+  sourceRows?: number;
+  sourceCols?: number;
+  themeId?: string;
+  canvasPreset?: string;
 }
 
 export function rgb(r: number, g: number, b: number): number {

@@ -68,4 +68,19 @@ public sealed class InkCraftMetadata
 
     [JsonProperty("degradedFlags")]
     public List<string> DegradedFlags { get; set; } = new();
+
+    [JsonProperty("sourceFingerprint", NullValueHandling = NullValueHandling.Ignore)]
+    public string? SourceFingerprint { get; set; }
+
+    [JsonProperty("sourceRows", NullValueHandling = NullValueHandling.Ignore)]
+    public int? SourceRows { get; set; }
+
+    [JsonProperty("sourceCols", NullValueHandling = NullValueHandling.Ignore)]
+    public int? SourceCols { get; set; }
+
+    [JsonProperty("themeId", NullValueHandling = NullValueHandling.Ignore)]
+    public string? ThemeId { get; set; }
+
+    [JsonProperty("canvasPreset", NullValueHandling = NullValueHandling.Ignore)]
+    public string? CanvasPreset { get; set; }
 }
