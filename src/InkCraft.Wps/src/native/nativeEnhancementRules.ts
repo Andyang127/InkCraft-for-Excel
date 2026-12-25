@@ -57,7 +57,7 @@ export interface NativeGuardEvaluation {
 const CHART_TYPES_3D = new Set([
   -4100, -4101, -4102, -4098,
   54, 55, 56, 60, 61, 62, 70, 78, 79,
-  83, 84, 85, 86,
+  83, 84, 85, 86, 87,
   92, 93, 94, 95, 96, 97, 98,
   99, 100, 101, 102, 103, 104, 105,
   106, 107, 108, 109, 110, 111, 112
@@ -66,7 +66,7 @@ const CHART_TYPES_3D = new Set([
 const STACKED_100_TYPES = new Set([53, 59, 64, 67, 77]);
 const ALL_2D_STACKED_TYPES = new Set([52, 53, 58, 59, 63, 64, 66, 67, 76, 77]);
 const NO_VALUE_AXIS_TYPES = new Set([5, -4120, 68, 69, 71, 80, 117, 120, 123, 140]);
-const RADAR_OR_NON_TREND_TYPES = new Set([-4151, 81, 82, 5, -4120, 68, 69, 71, 80, 117, 120, 123, 140]);
+const RADAR_OR_NON_TREND_TYPES = new Set([-4151, 81, 82, 5, -4120, 68, 69, 71, 80, 117, 118, 119, 120, 121, 122, 123, 140]);
 const BAR_2D_TYPES = new Set([57, 58, 59]);
 
 export function evaluateYAxisZeroing(

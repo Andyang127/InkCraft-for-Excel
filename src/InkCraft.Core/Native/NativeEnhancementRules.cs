@@ -61,7 +61,7 @@ public static class NativeEnhancementRules
     {
         -4100, -4101, -4102, -4098,
         54, 55, 56, 60, 61, 62, 70, 78, 79,
-        83, 84, 85, 86,
+        83, 84, 85, 86, 87,
         92, 93, 94, 95, 96, 97, 98,
         99, 100, 101, 102, 103, 104, 105,
         106, 107, 108, 109, 110, 111, 112
@@ -84,7 +84,7 @@ public static class NativeEnhancementRules
 
     private static readonly HashSet<int> RadarOrNonTrendTypes = new()
     {
-        -4151, 81, 82, 5, -4120, 68, 69, 71, 80, 117, 120, 123, 140
+        -4151, 81, 82, 5, -4120, 68, 69, 71, 80, 117, 118, 119, 120, 121, 122, 123, 140
     };
 
     private static readonly HashSet<int> Bar2DTypes = new()

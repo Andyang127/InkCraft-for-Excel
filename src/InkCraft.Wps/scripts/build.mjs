@@ -15,7 +15,8 @@ await esbuild.build({
   entryPoints: [
     path.join(rootDir, 'src', 'ribbonHandlers.ts'),
     path.join(rootDir, 'src', 'taskpane.ts'),
-    path.join(rootDir, 'src', 'wizard.ts')
+    path.join(rootDir, 'src', 'wizard.ts'),
+    path.join(rootDir, 'src', 'trendError.ts')
   ],
   outdir: distDir,
   bundle: true,
@@ -24,7 +25,7 @@ await esbuild.build({
   sourcemap: false
 });
 
-for (const file of ['ribbon.xml', 'index.html', 'taskpane.html', 'wizard.html']) {
+for (const file of ['ribbon.xml', 'index.html', 'taskpane.html', 'wizard.html', 'trend-error.html']) {
   fs.copyFileSync(path.join(rootDir, file), path.join(distDir, file));
 }
 

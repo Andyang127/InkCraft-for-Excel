@@ -60,6 +60,39 @@ function extractNumbers(raw: unknown): number[] {
   return out;
 }
 
+function collectPrimarySeriesValues(ch: any, altText: string): number[] {
+  const out: number[] = [];
+  const meta = extractWpsMetadata(altText);
+  const skipIdx = new Set<number>();
+  for (const r of meta?.seriesRoles ?? []) {
+    if (r.role === 'transparentSpacer' || r.role === 'labelHelper') skipIdx.add(r.index);
+  }
+  const count = Number(ch.SeriesCollection?.()?.Count ?? 0);
+  for (let i = 1; i <= count; i++) {
+    if (skipIdx.has(i)) continue;
+    try {
+      const s = ch.SeriesCollection(i);
+      const grp = Number(s.AxisGroup ?? XL_PRIMARY);
+      if (grp !== XL_PRIMARY) continue;
+      out.push(...extractNumbers(s.Values));
+    } catch { /* ignore */ }
+  }
+  return out;
+}
+
+function findFirstBusinessSeriesIndex(ch: any, altText: string): number {
+  const meta = extractWpsMetadata(altText);
+  const auxSet = new Set<number>();
+  for (const r of meta?.seriesRoles ?? []) {
+    if (AUX_ROLES.has(r.role)) auxSet.add(r.index);
+  }
+  const count = Number(ch.SeriesCollection?.()?.Count ?? 0);
+  for (let i = 1; i <= count; i++) {
+    if (!auxSet.has(i)) return i;
+  }
+  return count > 0 ? 1 : 0;
+}
+
 function collectChartSeriesValues(ch: any): number[] {
   const out: number[] = [];
   const count = Number(ch.SeriesCollection?.()?.Count ?? 0);
@@ -90,7 +123,7 @@ export function zeroWpsYAxis(
   const chartType = Number(ch.ChartType ?? 0);
   let isLog = false;
   try { isLog = Number(ch.Axes(XL_VALUE, XL_PRIMARY).ScaleType) === XL_SCALE_LOG; } catch { isLog = false; }
-  const values = collectChartSeriesValues(ch);
+  const values = collectPrimarySeriesValues(ch, String(chartObj?.ShapeRange?.AlternativeText ?? ''));
   const evalRes = evaluateYAxisZeroing(chartType, isLog, values);
   if (!evalRes.allowed) {
     return { success: false, errorCode: evalRes.errorCode, message: evalRes.message };
@@ -118,7 +151,7 @@ export function reverseWpsBarCategories(wb: any, sheet: any, chartObj: any): Wps
   }
   const ch = chartObj.Chart;
   const chartType = Number(ch.ChartType ?? 0);
-  const values = collectChartSeriesValues(ch);
+  const values = collectPrimarySeriesValues(ch, String(chartObj?.ShapeRange?.AlternativeText ?? ''));
   const evalRes = evaluateBarReverse(chartType, values);
   if (!evalRes.allowed) {
     return { success: false, errorCode: evalRes.errorCode, message: evalRes.message };
@@ -150,6 +183,11 @@ export function applyWpsTrendlineOrErrorBar(
     return { success: false, errorCode: ErrorCodes.InsufficientSampleOrStat, message: '当前图表不含数据序列。' };
   }
 
+  const targetIdx = findFirstBusinessSeriesIndex(ch, String(chartObj?.ShapeRange?.AlternativeText ?? ''));
+  if (targetIdx <= 0) {
+    return { success: false, errorCode: ErrorCodes.InsufficientSampleOrStat, message: '当前图表不含有效业务数据序列。' };
+  }
+
   if (req.mode === 'errorBar') {
     const ebEval = evaluateErrorBar(chartType);
     if (!ebEval.allowed) {
@@ -158,7 +196,7 @@ export function applyWpsTrendlineOrErrorBar(
     captureSnapshot(wb, sheet, chartObj);
     const kind: ErrorBarKind = req.errorBarKind ?? 'stdDev';
     const xlType = ERROR_BAR_XL_TYPE[kind];
-    const s = ch.SeriesCollection(1);
+    const s = ch.SeriesCollection(targetIdx);
     if (kind === 'stdError') {
       s.ErrorBar(XL_ERROR_BAR_DIR_Y, XL_ERROR_BAR_BOTH, xlType);
     } else {
@@ -167,7 +205,7 @@ export function applyWpsTrendlineOrErrorBar(
     return { success: true, message: `已为主序列添加误差线（${kind}）。` };
   }
 
-  const s = ch.SeriesCollection(1);
+  const s = ch.SeriesCollection(targetIdx);
   const kind: TrendlineKind = req.trendlineKind ?? 'linear';
   const order = Math.max(2, req.polynomialOrder ?? 2);
   const xVals = extractNumbers(s.XValues);

@@ -216,14 +216,20 @@ public static class ExcelM2ChartBinder
                     f[i, 4] = $"={cTgt}";
                 }
 
+                var expectedDataRows = Math.Max(0, sourceRect.Rows - (hasHeader ? 1 : 0));
+                var hasSkippedRows = sanitized.CleanRows.Count != expectedDataRows;
                 var bp = new M2BuiltPayload
                 {
                     Matrix = m,
                     Roles = res.SeriesRoles,
-                    RefreshMode = "liveFormula",
+                    RefreshMode = hasSkippedRows ? "staticSnapshot" : "liveFormula",
                     BulletPlan = p,
-                    FormulaBlock = new M2FormulaBlock { StartColOffset = 1, Formulas = f }
+                    FormulaBlock = hasSkippedRows ? null : new M2FormulaBlock { StartColOffset = 1, Formulas = f }
                 };
+                if (hasSkippedRows)
+                {
+                    bp.Warnings.Add("源选区包含空行或无效行，子弹图已安全降级为静态快照模式以避免公式行号错位。");
+                }
                 foreach (var w in res.Warnings) bp.Warnings.Add(w.Message);
                 return bp;
             }
@@ -510,7 +516,11 @@ public static class ExcelM2ChartBinder
                 catch { /* ignore */ }
 
                 var pctText = $"{Math.Round(p.ClampedPct * 1000.0) / 10.0:0.#}%";
-                ExcelChartThemeStyler.ApplyBaseStyle(ch, $"{title}（{pctText}）", 13.5f, showLegend: false);
+                var dispText = p.DisplayValue.ToString("0.##", CultureInfo.InvariantCulture);
+                var gaugeTitle = payload.Warnings.Count > 0
+                    ? $"{title}（实测 {dispText} · 指针钳位 {pctText}）"
+                    : $"{title}（{dispText} / {pctText}）";
+                ExcelChartThemeStyler.ApplyBaseStyle(ch, gaugeTitle, 13.5f, showLegend: false);
                 break;
             }
         }
@@ -548,16 +558,20 @@ public static class ExcelM2ChartBinder
         dynamic targetSheet = useDedicatedSheet ? ExcelAuxAreaWriter.GetOrCreateSheet(wb, "_InkCraft_Data") : sheet;
 
         var usedLastRow = 0;
+        var usedLastCol = 0;
         try
         {
             dynamic ur = targetSheet.UsedRange;
             usedLastRow = Convert.ToInt32(ur.Row) + Convert.ToInt32(ur.Rows.Count) - 1;
+            usedLastCol = Convert.ToInt32(ur.Column) + Convert.ToInt32(ur.Columns.Count) - 1;
         }
         catch { /* ignore */ }
 
-        // Review Focus #4: Same-sheet placement MUST be >= 2 blank rows below UsedRange to protect user row heights!
+        // Review Focus #4 & Important #2:
+        // - Same-sheet: place >= 2 blank rows below UsedRange AND strictly right of UsedRange columns so NEITHER row heights NOR column widths of user tables are ever altered!
+        // - Dedicated sheet: place strictly right of any existing aux columns (or col 1 if empty) to avoid narrowing existing aux tables.
         var startRow = useDedicatedSheet ? (usedLastRow > 0 ? usedLastRow + 2 : 1) : usedLastRow + 3;
-        const int startCol = 1;
+        var startCol = usedLastCol > 0 ? usedLastCol + 2 : 1;
 
         var label = !string.IsNullOrWhiteSpace(titleOverride)
             ? titleOverride!
@@ -569,8 +583,8 @@ public static class ExcelM2ChartBinder
 
         var gridTop = startRow + 1;
         var gridBottom = gridTop + 9;
-        const int gridLeft = startCol;
-        const int gridRight = startCol + 9;
+        var gridLeft = startCol;
+        var gridRight = startCol + 9;
 
         var boxGrid = new object[10, 10];
         for (var r = 0; r < 10; r++)

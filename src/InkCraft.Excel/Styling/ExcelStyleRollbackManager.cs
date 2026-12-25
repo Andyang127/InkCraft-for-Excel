@@ -10,8 +10,10 @@ namespace InkCraft.Excel.Styling;
 
 public static class ExcelStyleRollbackManager
 {
+    private const int XlCategory = 1;
     private const int XlValue = 2;
     private const int XlPrimary = 1;
+    private const int XlSecondary = 2;
     private static readonly StyleSnapshotStore Store = new(capacity: 20);
 
     public static void ClearWorkbook(string workbookId) => Store.RemoveByWorkbook(workbookId);
@@ -79,6 +81,35 @@ public static class ExcelStyleRollbackManager
         try { if (snap.HasLegend) snap.LegendPosition = Convert.ToInt32(ch.Legend.Position); } catch { /* ignore */ }
         try { snap.HasMajorGridlines = Convert.ToBoolean(ch.Axes(XlValue, XlPrimary).HasMajorGridlines); } catch { /* ignore */ }
         try { snap.ValueAxisNumberFormat = Convert.ToString(ch.Axes(XlValue, XlPrimary).TickLabels.NumberFormat); } catch { /* ignore */ }
+        try
+        {
+            dynamic vAx = ch.Axes(XlValue, XlPrimary);
+            try { snap.ValueAxisMinScale = Convert.ToDouble(vAx.MinimumScale); } catch { /* ignore */ }
+            try { snap.ValueAxisMinIsAuto = Convert.ToBoolean(vAx.MinimumScaleIsAuto); } catch { /* ignore */ }
+            try { snap.ValueAxisMaxScale = Convert.ToDouble(vAx.MaximumScale); } catch { /* ignore */ }
+            try { snap.ValueAxisMaxIsAuto = Convert.ToBoolean(vAx.MaximumScaleIsAuto); } catch { /* ignore */ }
+            try { snap.PrimaryValueAxisTickRgb = Convert.ToInt32(vAx.TickLabels.Font.Color); } catch { /* ignore */ }
+            try { snap.PrimaryValueAxisLineRgb = Convert.ToInt32(vAx.Format.Line.ForeColor.RGB); } catch { /* ignore */ }
+            try { if (Convert.ToBoolean(vAx.HasTitle)) snap.PrimaryValueAxisTitleRgb = Convert.ToInt32(vAx.AxisTitle.Format.TextFrame2.TextRange.Font.Fill.ForeColor.RGB); } catch { /* ignore */ }
+        }
+        catch { /* ignore */ }
+
+        try
+        {
+            dynamic cAx = ch.Axes(XlCategory, XlPrimary);
+            try { snap.CategoryReversePlotOrder = Convert.ToBoolean(cAx.ReversePlotOrder); } catch { /* ignore */ }
+            try { snap.CategoryTickLabelPosition = Convert.ToInt32(cAx.TickLabelPosition); } catch { /* ignore */ }
+        }
+        catch { /* ignore */ }
+
+        try
+        {
+            dynamic sAx = ch.Axes(XlValue, XlSecondary);
+            try { snap.SecondaryValueAxisTickRgb = Convert.ToInt32(sAx.TickLabels.Font.Color); } catch { /* ignore */ }
+            try { snap.SecondaryValueAxisLineRgb = Convert.ToInt32(sAx.Format.Line.ForeColor.RGB); } catch { /* ignore */ }
+            try { if (Convert.ToBoolean(sAx.HasTitle)) snap.SecondaryValueAxisTitleRgb = Convert.ToInt32(sAx.AxisTitle.Format.TextFrame2.TextRange.Font.Fill.ForeColor.RGB); } catch { /* ignore */ }
+        }
+        catch { /* secondary axis optional */ }
 
         var protectedIndices = GetProtectedIndices(meta);
         var count = 0;
@@ -96,6 +127,8 @@ public static class ExcelStyleRollbackManager
                 if (ss.HasDataLabels) ss.DataLabelNumberFormat = Convert.ToString(s.DataLabels.NumberFormat);
             }
             catch { /* ignore */ }
+            try { ss.TrendlineCount = Convert.ToInt32(s.Trendlines().Count); } catch { /* ignore */ }
+            try { ss.HasErrorBars = Convert.ToBoolean(s.HasErrorBars); } catch { /* ignore */ }
             snap.Series.Add(ss);
         }
         return snap;
@@ -114,12 +147,40 @@ public static class ExcelStyleRollbackManager
         try { ch.Axes(XlValue, XlPrimary).HasMajorGridlines = snap.HasMajorGridlines; } catch { /* ignore */ }
         try
         {
+            dynamic vAx = ch.Axes(XlValue, XlPrimary);
             if (!string.IsNullOrEmpty(snap.ValueAxisNumberFormat))
             {
-                ch.Axes(XlValue, XlPrimary).TickLabels.NumberFormat = snap.ValueAxisNumberFormat;
+                vAx.TickLabels.NumberFormat = snap.ValueAxisNumberFormat;
             }
+            if (snap.ValueAxisMinScale.HasValue) try { vAx.MinimumScale = snap.ValueAxisMinScale.Value; } catch { /* ignore */ }
+            if (snap.ValueAxisMinIsAuto.HasValue) try { vAx.MinimumScaleIsAuto = snap.ValueAxisMinIsAuto.Value; } catch { /* ignore */ }
+            if (snap.ValueAxisMaxScale.HasValue) try { vAx.MaximumScale = snap.ValueAxisMaxScale.Value; } catch { /* ignore */ }
+            if (snap.ValueAxisMaxIsAuto.HasValue) try { vAx.MaximumScaleIsAuto = snap.ValueAxisMaxIsAuto.Value; } catch { /* ignore */ }
+            if (snap.PrimaryValueAxisTickRgb.HasValue) try { vAx.TickLabels.Font.Color = snap.PrimaryValueAxisTickRgb.Value; } catch { /* ignore */ }
+            if (snap.PrimaryValueAxisLineRgb.HasValue) try { vAx.Format.Line.ForeColor.RGB = snap.PrimaryValueAxisLineRgb.Value; } catch { /* ignore */ }
+            if (snap.PrimaryValueAxisTitleRgb.HasValue) try { if (Convert.ToBoolean(vAx.HasTitle)) vAx.AxisTitle.Format.TextFrame2.TextRange.Font.Fill.ForeColor.RGB = snap.PrimaryValueAxisTitleRgb.Value; } catch { /* ignore */ }
         }
         catch { /* ignore */ }
+
+        try
+        {
+            dynamic cAx = ch.Axes(XlCategory, XlPrimary);
+            if (snap.CategoryReversePlotOrder.HasValue) try { cAx.ReversePlotOrder = snap.CategoryReversePlotOrder.Value; } catch { /* ignore */ }
+            if (snap.CategoryTickLabelPosition.HasValue) try { cAx.TickLabelPosition = snap.CategoryTickLabelPosition.Value; } catch { /* ignore */ }
+        }
+        catch { /* ignore */ }
+
+        if (snap.SecondaryValueAxisTickRgb.HasValue || snap.SecondaryValueAxisLineRgb.HasValue || snap.SecondaryValueAxisTitleRgb.HasValue)
+        {
+            try
+            {
+                dynamic sAx = ch.Axes(XlValue, XlSecondary);
+                if (snap.SecondaryValueAxisTickRgb.HasValue) try { sAx.TickLabels.Font.Color = snap.SecondaryValueAxisTickRgb.Value; } catch { /* ignore */ }
+                if (snap.SecondaryValueAxisLineRgb.HasValue) try { sAx.Format.Line.ForeColor.RGB = snap.SecondaryValueAxisLineRgb.Value; } catch { /* ignore */ }
+                if (snap.SecondaryValueAxisTitleRgb.HasValue) try { if (Convert.ToBoolean(sAx.HasTitle)) sAx.AxisTitle.Format.TextFrame2.TextRange.Font.Fill.ForeColor.RGB = snap.SecondaryValueAxisTitleRgb.Value; } catch { /* ignore */ }
+            }
+            catch { /* ignore */ }
+        }
 
         var protectedIndices = GetProtectedIndices(meta);
         var count = 0;
@@ -139,6 +200,29 @@ public static class ExcelStyleRollbackManager
                 }
             }
             catch { /* ignore */ }
+            if (ss.TrendlineCount.HasValue)
+            {
+                try
+                {
+                    var curTl = Convert.ToInt32(s.Trendlines().Count);
+                    for (var ti = curTl; ti > ss.TrendlineCount.Value; ti--)
+                    {
+                        s.Trendlines(ti).Delete();
+                    }
+                }
+                catch { /* ignore */ }
+            }
+            if (ss.HasErrorBars.HasValue && !ss.HasErrorBars.Value)
+            {
+                try
+                {
+                    if (Convert.ToBoolean(s.HasErrorBars))
+                    {
+                        try { s.ErrorBars.Delete(); } catch { s.HasErrorBars = false; }
+                    }
+                }
+                catch { /* ignore */ }
+            }
         }
     }
 

@@ -11,6 +11,8 @@ public sealed class SeriesStyleSnapshot
     public int? LineRgb { get; set; }
     public bool HasDataLabels { get; set; }
     public string? DataLabelNumberFormat { get; set; }
+    public int? TrendlineCount { get; set; }
+    public bool? HasErrorBars { get; set; }
 }
 
 public sealed class ChartStyleSnapshot
@@ -20,6 +22,18 @@ public sealed class ChartStyleSnapshot
     public int LegendPosition { get; set; }
     public bool HasMajorGridlines { get; set; }
     public string? ValueAxisNumberFormat { get; set; }
+    public double? ValueAxisMinScale { get; set; }
+    public bool? ValueAxisMinIsAuto { get; set; }
+    public double? ValueAxisMaxScale { get; set; }
+    public bool? ValueAxisMaxIsAuto { get; set; }
+    public bool? CategoryReversePlotOrder { get; set; }
+    public int? CategoryTickLabelPosition { get; set; }
+    public int? PrimaryValueAxisLineRgb { get; set; }
+    public int? PrimaryValueAxisTickRgb { get; set; }
+    public int? PrimaryValueAxisTitleRgb { get; set; }
+    public int? SecondaryValueAxisLineRgb { get; set; }
+    public int? SecondaryValueAxisTickRgb { get; set; }
+    public int? SecondaryValueAxisTitleRgb { get; set; }
     public List<SeriesStyleSnapshot> Series { get; } = new();
     public Dictionary<string, ChartStyleSnapshot> GroupMembers { get; } = new(StringComparer.OrdinalIgnoreCase);
 }

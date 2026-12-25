@@ -255,13 +255,20 @@ export function buildM2WpsPayload(
         ];
       });
 
+      const expectedDataRows = Math.max(0, sourceRect.rows - (hasHeader ? 1 : 0));
+      const hasSkippedRows = sanitized.cleanRows.length !== expectedDataRows;
+      const warnings = res.warnings.map((w) => w.message);
+      if (hasSkippedRows) {
+        warnings.push('源选区包含空行或无效行，子弹图已安全降级为静态快照模式以避免公式行号错位。');
+      }
+
       return {
         matrix,
         roles: res.seriesRoles,
-        refreshMode: 'liveFormula',
+        refreshMode: hasSkippedRows ? 'staticSnapshot' : 'liveFormula',
         bulletPlan: p,
-        formulaBlock: { startColOffset: 1, formulas },
-        calcWarnings: res.warnings.map((w) => w.message)
+        formulaBlock: hasSkippedRows ? undefined : { startColOffset: 1, formulas },
+        calcWarnings: warnings
       };
     }
 
@@ -517,7 +524,12 @@ export function bindM2WpsChart(
       } catch { /* ignore */ }
 
       const pctLabel = `${Math.round(p.clampedPct * 1000) / 10}%`;
-      applyWpsChartBaseStyle(ch, `${title}（${pctLabel}）`, 13.5, false);
+      const dispLabel = Number.isInteger(p.displayValue) ? String(p.displayValue) : p.displayValue.toFixed(2);
+      const gaugeTitle =
+        payload.calcWarnings.length > 0
+          ? `${title}（实测 ${dispLabel} · 指针钳位 ${pctLabel}）`
+          : `${title}（${dispLabel} / ${pctLabel}）`;
+      applyWpsChartBaseStyle(ch, gaugeTitle, 13.5, false);
       return degradedFlags;
     }
 
@@ -551,16 +563,21 @@ export function createWpsWaffleRangeVisual(
   const targetSheet = useDedicated ? getOrCreateWpsSheet(wb, '_InkCraft_Data') : sheet;
 
   let usedLastRow = 0;
+  let usedLastCol = 0;
   try {
     const ur = targetSheet.UsedRange;
     if (ur && ur.Rows && typeof ur.Rows.Count === 'number') {
       usedLastRow = Number(ur.Row ?? 1) + Number(ur.Rows.Count) - 1;
     }
+    if (ur && ur.Columns && typeof ur.Columns.Count === 'number') {
+      usedLastCol = Number(ur.Column ?? 1) + Number(ur.Columns.Count) - 1;
+    }
   } catch { /* ignore */ }
 
-  // Review Focus #4: When same-sheet, ALWAYS place at least 2 blank rows below UsedRange (never beside user rows!)
+  // Review Focus #4 & Important #2: Place >= 2 blank rows below UsedRange AND strictly right of UsedRange columns
+  // so NEITHER row heights NOR column widths of user tables / existing aux blocks are ever altered!
   const startRow = useDedicated ? (usedLastRow > 0 ? usedLastRow + 2 : 1) : usedLastRow + 3;
-  const startCol = 1;
+  const startCol = usedLastCol > 0 ? usedLastCol + 2 : 1;
   const label = titleOverride || (row.length >= 2 ? String(row[0] ?? '完成率') : sanitized.headers[0] || '完成率');
   const titleCell = targetSheet.Cells.Item(startRow, startCol);
   titleCell.Value2 = `${label}（${plan.highlightCount}%）`;

@@ -1,0 +1,78 @@
+<Window x:Class="InkCraft.Excel.Dialogs.TrendErrorDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="墨语 · 趋势线与误差线"
+        Width="420"
+        Height="350"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize"
+        Background="#F8FAFC"
+        FontFamily="Microsoft YaHei UI">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,10">
+            <TextBlock Text="选择要添加到当前图表的统计辅助线" FontSize="14" FontWeight="SemiBold" Foreground="#1F2328" />
+            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                <RadioButton x:Name="RbTrendline" Content="趋势线（含定义域前置校验）" IsChecked="True" Margin="0,0,18,0" Checked="ModeChanged" />
+                <RadioButton x:Name="RbErrorBar" Content="误差线（支持 2D 堆积图）" Checked="ModeChanged" />
+            </StackPanel>
+            <TextBlock x:Name="StackedHintText" Visibility="Collapsed" FontSize="11" Foreground="#D62728" Margin="0,4,0,0"
+                       Text="当前选中为 2D 堆积图：已自动禁用趋势线，仅支持误差线。" />
+        </StackPanel>
+
+        <Border Grid.Row="1" Background="White" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="6" Padding="12">
+            <Grid>
+                <StackPanel x:Name="TrendPanel">
+                    <TextBlock Text="趋势线类型" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <ComboBox x:Name="TrendKindCombo" SelectedIndex="0" SelectionChanged="TrendKindCombo_SelectionChanged" Margin="0,0,0,10">
+                        <ComboBoxItem Tag="linear" Content="线性 (Linear)" />
+                        <ComboBoxItem Tag="logarithmic" Content="对数 (Logarithmic · 要求 X > 0)" />
+                        <ComboBoxItem Tag="exponential" Content="指数 (Exponential · 要求 Y > 0)" />
+                        <ComboBoxItem Tag="power" Content="幂函数 (Power · 要求 X > 0 且 Y > 0)" />
+                        <ComboBoxItem Tag="polynomial" Content="多项式 (Polynomial · 2–6 阶)" />
+                        <ComboBoxItem Tag="movingAvg" Content="移动平均 (Moving Average)" />
+                    </ComboBox>
+
+                    <StackPanel x:Name="PolyOrderRow" Orientation="Horizontal" Visibility="Collapsed" Margin="0,0,0,10">
+                        <TextBlock Text="多项式阶数 (2–6)：" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <ComboBox x:Name="PolyOrderCombo" Width="70" SelectedIndex="0">
+                            <ComboBoxItem Content="2" />
+                            <ComboBoxItem Content="3" />
+                            <ComboBoxItem Content="4" />
+                            <ComboBoxItem Content="5" />
+                            <ComboBoxItem Content="6" />
+                        </ComboBox>
+                    </StackPanel>
+
+                    <CheckBox x:Name="ChkEquation" Content="在图表上显示拟合公式" IsChecked="True" Margin="0,2,0,6" />
+                    <CheckBox x:Name="ChkRSquared" Content="在图表上显示 R² 决定系数" IsChecked="True" />
+                </StackPanel>
+
+                <StackPanel x:Name="ErrorPanel" Visibility="Collapsed">
+                    <TextBlock Text="误差线计算方式" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4" />
+                    <ComboBox x:Name="ErrorKindCombo" SelectedIndex="0" SelectionChanged="ErrorKindCombo_SelectionChanged" Margin="0,0,0,10">
+                        <ComboBoxItem Tag="stdDev" Content="标准差 (Standard Deviation)" />
+                        <ComboBoxItem Tag="stdError" Content="标准误差 (Standard Error)" />
+                        <ComboBoxItem Tag="percent" Content="百分比 (Percentage %)" />
+                        <ComboBoxItem Tag="fixedValue" Content="固定数值 (Fixed Value)" />
+                    </ComboBox>
+
+                    <StackPanel x:Name="ErrorAmountRow" Orientation="Horizontal" Margin="0,0,0,6">
+                        <TextBlock x:Name="ErrorAmountLabel" Text="倍数 / 数值：" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBox x:Name="ErrorAmountBox" Width="90" Text="1" Padding="4,2" />
+                    </StackPanel>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="取消" Width="82" Height="30" Margin="0,0,8,0" Background="White" BorderBrush="#CBD5E1" Click="Cancel_Click" />
+            <Button Content="确定应用" Width="96" Height="30" Background="#1F77B4" Foreground="White" FontWeight="SemiBold" BorderThickness="0" Click="Apply_Click" />
+        </StackPanel>
+    </Grid>
+</Window>

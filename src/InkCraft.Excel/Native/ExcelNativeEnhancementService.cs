@@ -50,7 +50,8 @@ public static class ExcelNativeEnhancementService
         dynamic ch = chartObj.Chart;
         var chartType = SafeChartType((object)ch);
         var isLog = IsValueAxisLogScale((object)ch);
-        var values = CollectAllSeriesValues((object)ch);
+        var meta = ExtractMetadata((object)chartObj);
+        var values = CollectPrimarySeriesValues((object)ch, meta);
         var eval = NativeEnhancementRules.EvaluateYAxisZeroing(chartType, isLog, values);
         if (!eval.Allowed)
         {
@@ -124,6 +125,14 @@ public static class ExcelNativeEnhancementService
             return new EngineActionResult { Success = false, ErrorCode = ErrorCodes.InsufficientSampleOrStat, Message = "当前图表不含数据序列。" };
         }
 
+        var meta = ExtractMetadata((object)chartObj);
+        var auxIndices = GetAuxiliarySeriesIndices(meta);
+        var targetIdx = FindFirstBusinessSeriesIndex((object)ch, auxIndices);
+        if (targetIdx <= 0)
+        {
+            return new EngineActionResult { Success = false, ErrorCode = ErrorCodes.InsufficientSampleOrStat, Message = "当前图表不含可添加趋势线/误差线的业务数据序列。" };
+        }
+
         if (string.Equals(request.Mode, "errorBar", StringComparison.OrdinalIgnoreCase))
         {
             var ebEval = NativeEnhancementRules.EvaluateErrorBar(chartType);
@@ -133,7 +142,7 @@ public static class ExcelNativeEnhancementService
             }
 
             ExcelStyleRollbackManager.CaptureBeforeMutation(wb, sheet, chartObj);
-            dynamic s = ch.SeriesCollection(1);
+            dynamic s = ch.SeriesCollection(targetIdx);
             if (request.ErrorBarKind == ErrorBarKind.StandardError)
             {
                 s.ErrorBar(XlErrorBarDirectionY, XlErrorBarIncludeBoth, (int)request.ErrorBarKind);
@@ -145,7 +154,7 @@ public static class ExcelNativeEnhancementService
             return new EngineActionResult { Success = true, Message = $"已为主序列添加误差线（{request.ErrorBarKind}）。" };
         }
 
-        dynamic targetSeries = ch.SeriesCollection(1);
+        dynamic targetSeries = ch.SeriesCollection(targetIdx);
         var xVals = ExtractNumericArray((object)targetSeries, isX: true);
         var yVals = ExtractNumericArray((object)targetSeries, isX: false);
         var trEval = NativeEnhancementRules.EvaluateTrendline(chartType, request.TrendlineKind, xVals, yVals, request.PolynomialOrder);
@@ -248,6 +257,49 @@ public static class ExcelNativeEnhancementService
             catch { /* ignore */ }
         }
         return false;
+    }
+
+    private static List<double> CollectPrimarySeriesValues(object chartObj, InkCraftMetadata? meta)
+    {
+        dynamic ch = chartObj;
+        var list = new List<double>();
+        var skipRoles = new HashSet<int>();
+        if (meta != null)
+        {
+            foreach (var r in meta.SeriesRoles)
+            {
+                if (string.Equals(r.Role, "transparentSpacer", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(r.Role, "labelHelper", StringComparison.OrdinalIgnoreCase))
+                {
+                    skipRoles.Add(r.Index);
+                }
+            }
+        }
+        var count = SafeSeriesCount(chartObj);
+        for (var i = 1; i <= count; i++)
+        {
+            if (skipRoles.Contains(i)) continue;
+            try
+            {
+                dynamic ser = ch.SeriesCollection(i);
+                var grp = XlPrimary;
+                try { grp = Convert.ToInt32(ser.AxisGroup); } catch { grp = XlPrimary; }
+                if (grp != XlPrimary) continue;
+                list.AddRange(ExtractNumericArray((object)ser, isX: false));
+            }
+            catch { /* ignore */ }
+        }
+        return list;
+    }
+
+    private static int FindFirstBusinessSeriesIndex(object chartObj, HashSet<int> auxIndices)
+    {
+        var count = SafeSeriesCount(chartObj);
+        for (var i = 1; i <= count; i++)
+        {
+            if (!auxIndices.Contains(i)) return i;
+        }
+        return count > 0 ? 1 : 0;
     }
 
     private static List<double> CollectAllSeriesValues(object chartObj)

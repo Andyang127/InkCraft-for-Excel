@@ -226,16 +226,18 @@ public sealed class InkCraftRibbon : ExcelRibbon
 
     public void OnTrendOrErrorBar(IRibbonControl control)
     {
-        var choice = MessageBox.Show(
-            "选择要添加的统计辅助线（含图表类型与定义域前置校验）：\n• 点击「是」：添加线性趋势线（含公式与 R²）\n• 点击「否」：添加 1 倍标准差误差线（支持 2D 堆积图）\n• 点击「取消」返回",
-            "墨语 · 趋势线 / 误差线",
-            MessageBoxButtons.YesNoCancel,
-            MessageBoxIcon.Question);
-        if (choice == DialogResult.Cancel) return;
+        dynamic checkApp = ExcelDnaUtil.Application;
+        if (!TryGetEmbeddedChart((object)checkApp, out _, out _, out dynamic checkCo))
+        {
+            MessageBox.Show("[IC-E005] 请先选中工作表中的嵌入式图表。", "墨语 · 趋势误差", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+        var isStacked2D = false;
+        try { isStacked2D = NativeEnhancementRules.Is2DStacked(Convert.ToInt32(checkCo.Chart.ChartType)); } catch { /* ignore */ }
 
-        var req = choice == DialogResult.Yes
-            ? new TrendlineOrErrorBarRequest { Mode = "trendline", TrendlineKind = TrendlineKind.Linear, DisplayEquation = true, DisplayRSquared = true }
-            : new TrendlineOrErrorBarRequest { Mode = "errorBar", ErrorBarKind = ErrorBarKind.StandardDeviation, ErrorBarAmount = 1.0 };
+        var dlg = new TrendErrorDialog(isStacked2D);
+        if (dlg.ShowDialog() != true || dlg.ResultRequest == null) return;
+        var req = dlg.ResultRequest;
 
         var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
         {

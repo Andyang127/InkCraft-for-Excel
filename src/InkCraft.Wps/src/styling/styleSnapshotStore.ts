@@ -4,6 +4,8 @@ export interface SeriesStyleSnapshot {
   lineRgb?: number;
   hasDataLabels?: boolean;
   dataLabelNumberFormat?: string;
+  trendlineCount?: number;
+  hasErrorBars?: boolean;
 }
 
 export interface ChartStyleSnapshot {
@@ -12,6 +14,18 @@ export interface ChartStyleSnapshot {
   legendPosition?: number;
   hasMajorGridlines?: boolean;
   valueAxisNumberFormat?: string;
+  valueAxisMinScale?: number;
+  valueAxisMinIsAuto?: boolean;
+  valueAxisMaxScale?: number;
+  valueAxisMaxIsAuto?: boolean;
+  categoryReversePlotOrder?: boolean;
+  categoryTickLabelPosition?: number;
+  primaryValueAxisLineRgb?: number;
+  primaryValueAxisTickRgb?: number;
+  primaryValueAxisTitleRgb?: number;
+  secondaryValueAxisLineRgb?: number;
+  secondaryValueAxisTickRgb?: number;
+  secondaryValueAxisTitleRgb?: number;
   seriesColors: SeriesStyleSnapshot[];
   groupMembers?: Record<string, ChartStyleSnapshot>;
 }

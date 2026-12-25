@@ -213,26 +213,33 @@ window.OnBarReverse = () =>
     alert(res.success ? res.message : `[${res.errorCode}] ${res.message}`);
   });
 
-window.OnTrendOrErrorBar = () =>
+window.OnTrendOrErrorBar = () => {
+  const url = `${getPluginBaseUrl()}trend-error.html`;
+  if (typeof window.wps?.ShowDialog === 'function') {
+    window.wps.ShowDialog(url, '墨语 · 趋势线与误差线', 440, 380, false);
+    return;
+  }
   runGuarded('趋势误差', (app) => {
     const co = getEmbeddedChart(app);
     if (!co) {
       alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
       return;
     }
-    const raw = prompt('请输入要添加的辅助线类型（trend = 线性趋势线，error = 1倍标准差误差线；取消返回）：', 'trend');
+    const raw = prompt('请输入辅助线类型（linear/logarithmic/exponential/power/polynomial/movingAvg 或 stdDev/stdError/percent/fixedValue）：', 'linear');
     if (raw === null || !raw.trim()) return;
-    const mode = raw.trim().toLowerCase().startsWith('e') ? 'errorBar' : 'trendline';
+    const key = raw.trim();
+    const isErr = key === 'stdDev' || key === 'stdError' || key === 'percent' || key === 'fixedValue';
     const res = applyWpsTrendlineOrErrorBar(app.ActiveWorkbook, app.ActiveSheet, co, {
-      mode,
-      trendlineKind: 'linear',
+      mode: isErr ? 'errorBar' : 'trendline',
+      trendlineKind: (isErr ? 'linear' : key) as any,
       displayEquation: true,
       displayRSquared: true,
-      errorBarKind: 'stdDev',
+      errorBarKind: (isErr ? key : 'stdDev') as any,
       errorBarAmount: 1
     });
     alert(res.success ? res.message : `[${res.errorCode}] ${res.message}`);
   });
+};
 
 window.OnSecondaryAxisColor = () =>
   runGuarded('次轴同色', (app) => {
