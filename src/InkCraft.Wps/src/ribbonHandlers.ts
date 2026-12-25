@@ -1,3 +1,5 @@
+import ribbonConfig from '../../../shared/rules/ribbon-config.json';
+import { isRibbonControlVisible } from './ribbonVisibility';
 import { readSelectionBatched, type WpsAppLike } from './wpsBatchAdapter';
 
 declare global {
@@ -30,7 +32,8 @@ window.OnAddinLoad = (ribbonUI: unknown): boolean => {
   return true;
 };
 
-window.GetVisible = (_control: { Id?: string }): boolean => true;
+window.GetVisible = (control: { Id?: string }): boolean =>
+  isRibbonControlVisible(ribbonConfig, control?.Id);
 
 window.OnToggleTaskPane = (): void => {
   const wps = window.wps;

@@ -31,19 +31,44 @@ public sealed class AddInEntry : IExcelAddIn
     public static string InspectActiveContext()
     {
         dynamic app = ExcelDnaUtil.Application;
+        // Probe lightweight host responsiveness first so edit-mode COM rejection propagates immediately
+        _ = app.Ready;
+
         dynamic? activeChart = null;
-        try { activeChart = app.ActiveChart; } catch { /* no active chart */ }
+        try
+        {
+            activeChart = app.ActiveChart;
+        }
+        catch (Exception ex) when (!HostCallGuard.IsBusyException(ex))
+        {
+            // No active chart
+        }
 
         if (activeChart != null)
         {
             string chartName = Convert.ToString(activeChart.Name) ?? "(未命名图表)";
             int chartType = 0;
-            try { chartType = Convert.ToInt32(activeChart.ChartType); } catch { /* ignore */ }
+            try
+            {
+                chartType = Convert.ToInt32(activeChart.ChartType);
+            }
+            catch (Exception ex) when (!HostCallGuard.IsBusyException(ex))
+            {
+                // Ignore non-busy chart type lookup failures
+            }
             return $"对象类型：Chart (ActiveChart)\n名称：{chartName}\nChartType：{chartType}";
         }
 
         dynamic? sel = null;
-        try { sel = app.Selection; } catch { /* ignore */ }
+        try
+        {
+            sel = app.Selection;
+        }
+        catch (Exception ex) when (!HostCallGuard.IsBusyException(ex))
+        {
+            // No valid selection
+        }
+
         if (sel == null)
         {
             return "对象类型：无有效选区";
@@ -57,7 +82,7 @@ public sealed class AddInEntry : IExcelAddIn
             string sheetName = Convert.ToString(sel.Worksheet.Name) ?? "";
             return $"对象类型：Range\n工作表：{sheetName}\n地址：{address} ({rows} 行 × {cols} 列)";
         }
-        catch
+        catch (Exception ex) when (!HostCallGuard.IsBusyException(ex))
         {
             return "对象类型：其他图形对象";
         }

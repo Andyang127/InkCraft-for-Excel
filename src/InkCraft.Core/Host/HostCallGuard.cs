@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -52,7 +53,13 @@ public sealed class HostCallGuard
         _retryDelayMs = Math.Max(0, retryDelayMs);
     }
 
-    public GuardResult<T> Execute<T>(Func<T> action, bool suspendHostUi = false)
+    public GuardResult<T> Execute<T>(Func<T> action, bool suspendHostUi = false) =>
+        ExecuteCore(action, suspendHostUi, _maxRetries);
+
+    public GuardResult<T> TryExecuteNonBlocking<T>(Func<T> action) =>
+        ExecuteCore(action, suspendHostUi: false, maxRetries: 0);
+
+    private GuardResult<T> ExecuteCore<T>(Func<T> action, bool suspendHostUi, int maxRetries)
     {
         if (action == null)
         {
@@ -66,25 +73,25 @@ public sealed class HostCallGuard
                 "上一项操作正在执行，请稍候再试。");
         }
 
-        var suspended = false;
+        var suspendAttempted = false;
         try
         {
-            for (var attempt = 0; attempt <= _maxRetries; attempt++)
+            for (var attempt = 0; attempt <= maxRetries; attempt++)
             {
                 try
                 {
-                    if (suspendHostUi && !suspended && _stateController != null)
+                    if (suspendHostUi && !suspendAttempted && _stateController != null)
                     {
+                        suspendAttempted = true;
                         _stateController.Suspend();
-                        suspended = true;
                     }
 
                     var value = action();
                     return GuardResult<T>.Ok(value);
                 }
-                catch (COMException comEx) when (IsBusyComError(comEx.ErrorCode))
+                catch (Exception ex) when (TryFindBusyComException(ex, out var comEx))
                 {
-                    if (attempt < _maxRetries)
+                    if (attempt < maxRetries)
                     {
                         _sleep(_retryDelayMs);
                         continue;
@@ -107,7 +114,7 @@ public sealed class HostCallGuard
         }
         finally
         {
-            if (suspended && _stateController != null)
+            if (suspendAttempted && _stateController != null)
             {
                 try { _stateController.Restore(); } catch { /* best-effort restore */ }
             }
@@ -117,4 +124,24 @@ public sealed class HostCallGuard
 
     public static bool IsBusyComError(int hresult) =>
         hresult == RpcECallRejected || hresult == RpcEServerCallRetryLater;
+
+    public static bool IsBusyException(Exception? ex) =>
+        TryFindBusyComException(ex, out _);
+
+    public static bool TryFindBusyComException(Exception? ex, out COMException? busyComException)
+    {
+        var current = ex;
+        while (current != null)
+        {
+            if (current is COMException comEx && IsBusyComError(comEx.ErrorCode))
+            {
+                busyComException = comEx;
+                return true;
+            }
+            current = current is TargetInvocationException tie ? tie.InnerException : current.InnerException;
+        }
+
+        busyComException = null;
+        return false;
+    }
 }

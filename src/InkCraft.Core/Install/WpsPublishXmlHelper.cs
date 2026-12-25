@@ -1,9 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Security;
 using System.Text;
 using System.Text.RegularExpressions;
+using System.Xml;
+using System.Xml.Linq;
 
 namespace InkCraft.Core.Install;
 
@@ -13,7 +14,8 @@ public static class WpsPublishXmlHelper
 
     public static string ToWpsFileUrl(string localDirPath)
     {
-        var normalized = localDirPath.Replace('\\', '/').TrimEnd('/');
+        var fullPath = Path.GetFullPath(localDirPath);
+        var normalized = fullPath.Replace('\\', '/').TrimEnd('/');
         var segments = normalized.Split('/');
         for (var i = 0; i < segments.Length; i++)
         {
@@ -28,26 +30,55 @@ public static class WpsPublishXmlHelper
 
     public static string Upsert(string? existingXml, string name, string type, string url, string version)
     {
-        var escapedName = SecurityElement.Escape(name) ?? name;
-        var escapedType = SecurityElement.Escape(type) ?? type;
-        var escapedUrl = SecurityElement.Escape(url) ?? url;
-        var escapedVersion = SecurityElement.Escape(version) ?? version;
-        var nodeLine = $"  <jsplugin name=\"{escapedName}\" type=\"{escapedType}\" url=\"{escapedUrl}\" version=\"{escapedVersion}\"/>";
+        var doc = ParseOrCreateDocument(existingXml);
+        var root = doc.Root!;
 
-        if (string.IsNullOrWhiteSpace(existingXml) || existingXml!.IndexOf("<jsplugins", StringComparison.OrdinalIgnoreCase) < 0)
-        {
-            return $"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<jsplugins>\n{nodeLine}\n</jsplugins>\n";
-        }
+        RemoveNodesByName(root, name);
+        root.Add(new XElement(
+            "jsplugin",
+            new XAttribute("name", name),
+            new XAttribute("type", type),
+            new XAttribute("url", url),
+            new XAttribute("version", version)));
 
-        var cleaned = Remove(existingXml, name);
-        return Regex.Replace(cleaned, @"</jsplugins>", nodeLine + "\n</jsplugins>", RegexOptions.IgnoreCase);
+        return SerializeUtf8(doc);
     }
 
     public static string Remove(string existingXml, string pluginName)
     {
-        var escapedName = Regex.Escape(SecurityElement.Escape(pluginName) ?? pluginName);
-        var pattern = $@"^[ \t]*<jsplugin\b[^>]*\bname=""{escapedName}""[^>]*/?>[ \t]*\r?\n?";
-        return Regex.Replace(existingXml, pattern, string.Empty, RegexOptions.IgnoreCase | RegexOptions.Multiline);
+        if (string.IsNullOrWhiteSpace(existingXml))
+        {
+            return existingXml ?? string.Empty;
+        }
+
+        var doc = ParseOrCreateDocument(existingXml);
+        var removedCount = RemoveNodesByName(doc.Root!, pluginName);
+        if (removedCount == 0)
+        {
+            return existingXml;
+        }
+
+        return SerializeUtf8(doc);
+    }
+
+    public static bool ContainsPlugin(string existingXml, string pluginName)
+    {
+        if (string.IsNullOrWhiteSpace(existingXml))
+        {
+            return false;
+        }
+
+        try
+        {
+            var doc = XDocument.Parse(existingXml);
+            return doc.Root?.Elements()
+                .Any(e => string.Equals(e.Name.LocalName, "jsplugin", StringComparison.OrdinalIgnoreCase) &&
+                          string.Equals((string?)e.Attribute("name"), pluginName, StringComparison.OrdinalIgnoreCase)) == true;
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public static void WriteAtomicUtf8NoBom(string xmlPath, string content)
@@ -74,5 +105,54 @@ public static class WpsPublishXmlHelper
         {
             File.Move(tmpPath, xmlPath);
         }
+    }
+
+    private static XDocument ParseOrCreateDocument(string? existingXml)
+    {
+        if (!string.IsNullOrWhiteSpace(existingXml))
+        {
+            var doc = XDocument.Parse(existingXml, LoadOptions.None);
+            if (doc.Root != null && string.Equals(doc.Root.Name.LocalName, "jsplugins", StringComparison.OrdinalIgnoreCase))
+            {
+                return doc;
+            }
+        }
+
+        return new XDocument(
+            new XDeclaration("1.0", "UTF-8", null),
+            new XElement("jsplugins"));
+    }
+
+    private static int RemoveNodesByName(XElement root, string pluginName)
+    {
+        var matches = root.Elements()
+            .Where(e => string.Equals(e.Name.LocalName, "jsplugin", StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals((string?)e.Attribute("name"), pluginName, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        foreach (var node in matches)
+        {
+            node.Remove();
+        }
+        return matches.Count;
+    }
+
+    private static string SerializeUtf8(XDocument doc)
+    {
+        var settings = new XmlWriterSettings
+        {
+            Encoding = Utf8NoBom,
+            Indent = true,
+            IndentChars = "  ",
+            NewLineChars = "\n",
+            OmitXmlDeclaration = false
+        };
+
+        using var ms = new MemoryStream();
+        using (var writer = XmlWriter.Create(ms, settings))
+        {
+            doc.Save(writer);
+        }
+        return Utf8NoBom.GetString(ms.ToArray()).TrimStart('\uFEFF') + "\n";
     }
 }

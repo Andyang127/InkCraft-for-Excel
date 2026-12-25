@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Reflection;
@@ -8,8 +7,8 @@ using System.Windows.Forms;
 using ExcelDna.Integration;
 using ExcelDna.Integration.CustomUI;
 using InkCraft.Core.Diagnostics;
+using InkCraft.Core.Ribbon;
 using InkCraft.Excel.TaskPane;
-using Newtonsoft.Json.Linq;
 
 namespace InkCraft.Excel.Ribbon;
 
@@ -17,11 +16,11 @@ namespace InkCraft.Excel.Ribbon;
 public sealed class InkCraftRibbon : ExcelRibbon
 {
     private IRibbonUI? _ribbonUi;
-    private readonly HashSet<string> _excludedIds = new(StringComparer.OrdinalIgnoreCase);
+    private readonly RibbonVisibilityEvaluator? _visibilityEvaluator;
 
     public InkCraftRibbon()
     {
-        LoadExcludedControlIds();
+        _visibilityEvaluator = LoadVisibilityEvaluator();
     }
 
     public override string GetCustomUI(string ribbonId)
@@ -47,7 +46,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
         {
             return true;
         }
-        return !_excludedIds.Contains(control.Id);
+        return _visibilityEvaluator?.IsVisible(control.Id) ?? true;
     }
 
     public void OnToggleTaskPane(IRibbonControl control)
@@ -95,30 +94,19 @@ public sealed class InkCraftRibbon : ExcelRibbon
         }
     }
 
-    private void LoadExcludedControlIds()
+    private static RibbonVisibilityEvaluator? LoadVisibilityEvaluator()
     {
         try
         {
             var asm = Assembly.GetExecutingAssembly();
             using var stream = asm.GetManifestResourceStream("InkCraft.Excel.Resources.ribbon-config.json");
-            if (stream == null) return;
+            if (stream == null) return null;
             using var reader = new StreamReader(stream);
-            var obj = JObject.Parse(reader.ReadToEnd());
-            if (obj["excludedControlIds"] is JArray arr)
-            {
-                foreach (var item in arr)
-                {
-                    var id = item.Value<string>();
-                    if (!string.IsNullOrWhiteSpace(id))
-                    {
-                        _excludedIds.Add(id!);
-                    }
-                }
-            }
+            return RibbonVisibilityEvaluator.FromJson(reader.ReadToEnd());
         }
         catch
         {
-            // Keep empty exclusion set on PoC fallback
+            return null;
         }
     }
 

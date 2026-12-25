@@ -1,8 +1,8 @@
-import { readSelectionBatched } from './wpsBatchAdapter';
+import { readSelectionBatched, readSelectionMetadata } from './wpsBatchAdapter';
 
 let lastKey = '';
 
-function updatePane(): void {
+function updatePane(includeValues: boolean): void {
   const statusEl = document.getElementById('status');
   const latencyEl = document.getElementById('latency');
   const dpiEl = document.getElementById('dpi');
@@ -17,7 +17,7 @@ function updatePane(): void {
   }
 
   const t0 = performance.now();
-  const snap = readSelectionBatched(app);
+  const snap = includeValues ? readSelectionBatched(app) : readSelectionMetadata(app);
   const elapsed = Math.round(performance.now() - t0);
 
   const summary =
@@ -27,10 +27,10 @@ function updatePane(): void {
       ? `对象类型：Range\n工作表：${snap.sheetName}\n地址：${snap.address} (${snap.rows} 行 × ${snap.cols} 列)`
       : '对象类型：无有效选区';
 
-  if (summary !== lastKey) {
+  if (summary !== lastKey || includeValues) {
     lastKey = summary;
     statusEl.textContent = summary;
-    latencyEl.textContent = `同步耗时：${elapsed} ms`;
+    latencyEl.textContent = `${includeValues ? '批读耗时' : '同步耗时'}：${elapsed} ms`;
   }
 }
 
@@ -38,8 +38,8 @@ window.addEventListener('DOMContentLoaded', () => {
   const btn = document.getElementById('refreshBtn');
   btn?.addEventListener('click', () => {
     lastKey = '';
-    updatePane();
+    updatePane(true);
   });
-  updatePane();
-  window.setInterval(updatePane, 250);
+  updatePane(false);
+  window.setInterval(() => updatePane(false), 250);
 });

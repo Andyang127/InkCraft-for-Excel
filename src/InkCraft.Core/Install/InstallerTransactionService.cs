@@ -55,13 +55,11 @@ public sealed class InstallerTransactionService
             return !string.IsNullOrWhiteSpace(val) && File.Exists(val) ? val : null;
         }
 
-        // Priority 1: App Paths\excel.exe
         var appPath =
             FromReg(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\excel.exe") ??
             FromReg(Registry.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\excel.exe");
         if (appPath != null) return appPath;
 
-        // Priority 2: ClickToRun Configuration
         using (var c2r = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Office\ClickToRun\Configuration"))
         {
             var clientFolder = c2r?.GetValue("ClientFolder") as string;
@@ -72,7 +70,6 @@ public sealed class InstallerTransactionService
             }
         }
 
-        // Priority 3: Standard Office 16.0 install roots
         var fallbacks = new[]
         {
             @"C:\Program Files\Microsoft Office\Root\Office16\EXCEL.EXE",
@@ -115,7 +112,29 @@ public sealed class InstallerTransactionService
         }
 
         var existing = ReadStringValues(optionsSubKey);
-        var plan = ExcelOpenRegistryPlanner.PlanRegister(existing, xllPath);
+        var normalizedNew = Path.GetFullPath(xllPath);
+        var previousRegistered = loadRes.Manifest?.Excel?.RegisteredXllPath;
+
+        OpenRegistryPlan plan;
+        if (!string.IsNullOrWhiteSpace(previousRegistered) &&
+            !string.Equals(Path.GetFullPath(previousRegistered!), normalizedNew, StringComparison.OrdinalIgnoreCase))
+        {
+            // Upgrade across bitness or directory: remove previous registered path & register new one in a single diff plan
+            var unregisterOld = ExcelOpenRegistryPlanner.PlanUnregister(existing, previousRegistered!);
+            var afterUnregister = new Dictionary<string, string>(existing, StringComparer.OrdinalIgnoreCase);
+            foreach (var kvp in unregisterOld.ValuesToSet) afterUnregister[kvp.Key] = kvp.Value;
+            foreach (var del in unregisterOld.KeysToDelete) afterUnregister.Remove(del);
+
+            var registerNew = ExcelOpenRegistryPlanner.PlanRegister(afterUnregister, normalizedNew);
+            var finalState = new Dictionary<string, string>(afterUnregister, StringComparer.OrdinalIgnoreCase);
+            foreach (var kvp in registerNew.ValuesToSet) finalState[kvp.Key] = kvp.Value;
+
+            plan = BuildDiffPlan(existing, finalState);
+        }
+        else
+        {
+            plan = ExcelOpenRegistryPlanner.PlanRegister(existing, normalizedNew);
+        }
 
         try
         {
@@ -138,7 +157,7 @@ public sealed class InstallerTransactionService
                 Bitness = detectedBitness,
                 ExePath = excelExePath,
                 OptionsRegPath = @"HKCU\" + optionsSubKey,
-                RegisteredXllPath = Path.GetFullPath(xllPath)
+                RegisteredXllPath = normalizedNew
             };
             InstallManifestStore.SaveAtomic(manifestPath, manifest);
             return InstallerOpResult.Ok($"Excel 加载项已注册（{detectedBitness}）：{string.Join(", ", plan.ValuesToSet.Keys)}");
@@ -213,24 +232,37 @@ public sealed class InstallerTransactionService
             : overrideUrl!;
         var usesLoopback = url.StartsWith("http://127.0.0.1", StringComparison.OrdinalIgnoreCase);
 
-        var existingXml = File.Exists(publishXmlPath)
-            ? File.ReadAllText(publishXmlPath, Encoding.UTF8)
-            : null;
+        var existedBefore = File.Exists(publishXmlPath);
+        byte[]? priorBytes = existedBefore ? File.ReadAllBytes(publishXmlPath) : null;
+        var existingXml = existedBefore ? Encoding.UTF8.GetString(priorBytes!) : null;
         var updatedXml = WpsPublishXmlHelper.Upsert(existingXml, "InkCraft", "et", url, appVersion);
         WpsPublishXmlHelper.WriteAtomicUtf8NoBom(publishXmlPath, updatedXml);
 
-        var manifest = loadRes.Manifest ?? new InstallManifest { ManifestVersion = 1 };
-        manifest.AppVersion = appVersion;
-        manifest.InstalledAt = DateTimeOffset.Now.ToString("O");
-        manifest.Wps = new WpsInstallRecord
+        try
         {
-            PublishXmlPath = publishXmlPath,
-            PluginName = "InkCraft",
-            PluginUrl = url,
-            UsesLoopback = usesLoopback
-        };
-        InstallManifestStore.SaveAtomic(manifestPath, manifest);
-        return InstallerOpResult.Ok($"WPS publish.xml 已注册：{url}");
+            var manifest = loadRes.Manifest ?? new InstallManifest { ManifestVersion = 1 };
+            manifest.AppVersion = appVersion;
+            manifest.InstalledAt = DateTimeOffset.Now.ToString("O");
+            manifest.Wps = new WpsInstallRecord
+            {
+                PublishXmlPath = publishXmlPath,
+                PluginName = "InkCraft",
+                PluginUrl = url,
+                UsesLoopback = usesLoopback
+            };
+            InstallManifestStore.SaveAtomic(manifestPath, manifest);
+            return InstallerOpResult.Ok($"WPS publish.xml 已注册：{url}");
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                if (existedBefore && priorBytes != null) File.WriteAllBytes(publishXmlPath, priorBytes);
+                else if (!existedBefore && File.Exists(publishXmlPath)) File.Delete(publishXmlPath);
+            }
+            catch { /* best-effort rollback */ }
+            return InstallerOpResult.Fail($"保存 install-manifest.json 失败并已回滚 publish.xml：{ex.Message}");
+        }
     }
 
     public InstallerOpResult UninstallWps(string publishXmlPath, string manifestPath)
@@ -249,8 +281,11 @@ public sealed class InstallerTransactionService
         if (File.Exists(publishXmlPath))
         {
             var existingXml = File.ReadAllText(publishXmlPath, Encoding.UTF8);
-            var cleaned = WpsPublishXmlHelper.Remove(existingXml, "InkCraft");
-            WpsPublishXmlHelper.WriteAtomicUtf8NoBom(publishXmlPath, cleaned);
+            if (WpsPublishXmlHelper.ContainsPlugin(existingXml, "InkCraft"))
+            {
+                var cleaned = WpsPublishXmlHelper.Remove(existingXml, "InkCraft");
+                WpsPublishXmlHelper.WriteAtomicUtf8NoBom(publishXmlPath, cleaned);
+            }
         }
 
         if (loadRes.Manifest != null)
@@ -260,6 +295,38 @@ public sealed class InstallerTransactionService
         }
 
         return InstallerOpResult.Ok("WPS publish.xml 中的 InkCraft 节点已安全移除。");
+    }
+
+    private static OpenRegistryPlan BuildDiffPlan(
+        IDictionary<string, string> before,
+        IDictionary<string, string> after)
+    {
+        var plan = new OpenRegistryPlan { MatchedAny = true };
+        foreach (var kvp in after)
+        {
+            if (!before.TryGetValue(kvp.Key, out var oldVal) || !string.Equals(oldVal, kvp.Value, StringComparison.Ordinal))
+            {
+                plan.ValuesToSet[kvp.Key] = kvp.Value;
+                if (before.TryGetValue(kvp.Key, out var restore))
+                {
+                    plan.RollbackValuesToRestore[kvp.Key] = restore;
+                }
+                else
+                {
+                    plan.RollbackKeysToDelete.Add(kvp.Key);
+                }
+            }
+        }
+
+        foreach (var kvp in before)
+        {
+            if (!after.ContainsKey(kvp.Key))
+            {
+                plan.KeysToDelete.Add(kvp.Key);
+                plan.RollbackValuesToRestore[kvp.Key] = kvp.Value;
+            }
+        }
+        return plan;
     }
 
     private static Dictionary<string, string> ReadStringValues(string subKey)

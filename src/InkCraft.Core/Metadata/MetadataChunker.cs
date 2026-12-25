@@ -12,10 +12,15 @@ public static class MetadataEnvelope
     private const string Prefix = "<!--INKCRAFT:";
     private const string Suffix = "-->";
     private static readonly Regex EnvelopeRegex = new(@"<!--INKCRAFT:(\{.*?\})-->", RegexOptions.Singleline | RegexOptions.Compiled);
+    private static readonly JsonSerializerSettings SafeJsonSettings = new()
+    {
+        Formatting = Formatting.None,
+        StringEscapeHandling = StringEscapeHandling.EscapeHtml
+    };
 
     public static string AppendOrReplace(string? existingAltText, InkCraftMetadata metadata)
     {
-        var json = JsonConvert.SerializeObject(metadata, Formatting.None);
+        var json = JsonConvert.SerializeObject(metadata, SafeJsonSettings);
         var tag = Prefix + json + Suffix;
         var baseText = existingAltText ?? string.Empty;
 
@@ -59,6 +64,7 @@ public static class MetadataEnvelope
 public static class MetadataChunker
 {
     public const int DefaultMaxChunkLength = 200;
+    private const string Base64HeaderPrefix = "b64v1:";
 
     public static IReadOnlyList<KeyValuePair<string, string>> Chunk(string id, string payload, int maxChunkLen = DefaultMaxChunkLength)
     {
@@ -67,24 +73,33 @@ public static class MetadataChunker
             throw new ArgumentException("Metadata id is required.", nameof(id));
         }
 
-        if (maxChunkLen <= 0 || maxChunkLen > 240)
+        if (maxChunkLen <= 20 || maxChunkLen > 240)
         {
-            throw new ArgumentOutOfRangeException(nameof(maxChunkLen), "Chunk length must be between 1 and 240 to stay safely below Excel's 255-char COM limit.");
+            throw new ArgumentOutOfRangeException(nameof(maxChunkLen), "Chunk length must be between 21 and 240 to stay safely below Excel's 255-char COM limit.");
         }
 
-        var result = new List<KeyValuePair<string, string>>();
-        if (string.IsNullOrEmpty(payload))
+        // Base64 encoding guarantees pure ASCII with zero quotes (no Excel "" doubling overflow) and zero UTF-16 surrogate split.
+        var encodedBody = Convert.ToBase64String(Encoding.UTF8.GetBytes(payload ?? string.Empty));
+        // Reserve header in chunk 0: "b64v1:<count>:"
+        var chunkCount = Math.Max(1, (int)Math.Ceiling((encodedBody.Length + 16.0) / maxChunkLen));
+        string framed;
+        while (true)
         {
-            result.Add(new KeyValuePair<string, string>(BuildChunkKey(id, 0), string.Empty));
-            return result;
+            framed = $"{Base64HeaderPrefix}{chunkCount}:{encodedBody}";
+            var needed = Math.Max(1, (int)Math.Ceiling((double)framed.Length / maxChunkLen));
+            if (needed == chunkCount)
+            {
+                break;
+            }
+            chunkCount = needed;
         }
 
-        var index = 0;
-        for (var offset = 0; offset < payload.Length; offset += maxChunkLen)
+        var result = new List<KeyValuePair<string, string>>(chunkCount);
+        for (var i = 0; i < chunkCount; i++)
         {
-            var len = Math.Min(maxChunkLen, payload.Length - offset);
-            result.Add(new KeyValuePair<string, string>(BuildChunkKey(id, index), payload.Substring(offset, len)));
-            index++;
+            var offset = i * maxChunkLen;
+            var len = Math.Min(maxChunkLen, framed.Length - offset);
+            result.Add(new KeyValuePair<string, string>(BuildChunkKey(id, i), framed.Substring(offset, len)));
         }
 
         return result;
@@ -98,37 +113,62 @@ public static class MetadataChunker
         }
 
         var prefix = $"_InkCraft_Meta_{id}_";
-        var matched = new List<KeyValuePair<int, string>>();
+        var byIndex = new Dictionary<int, string>();
         foreach (var kvp in entries)
         {
             if (kvp.Key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) &&
                 int.TryParse(kvp.Key.Substring(prefix.Length), out var idx) &&
                 idx >= 0)
             {
-                matched.Add(new KeyValuePair<int, string>(idx, kvp.Value));
+                byIndex[idx] = kvp.Value;
             }
         }
 
-        if (matched.Count == 0)
+        if (!byIndex.TryGetValue(0, out var firstChunk))
         {
             return null;
         }
 
-        var ordered = matched.OrderBy(m => m.Key).ToList();
-        for (var i = 0; i < ordered.Count; i++)
+        if (firstChunk.StartsWith(Base64HeaderPrefix, StringComparison.Ordinal))
         {
-            if (ordered[i].Key != i)
+            var rest = firstChunk.Substring(Base64HeaderPrefix.Length);
+            var sep = rest.IndexOf(':');
+            if (sep <= 0 || !int.TryParse(rest.Substring(0, sep), out var expectedCount) || expectedCount <= 0)
+            {
+                return null;
+            }
+
+            var sb = new StringBuilder();
+            sb.Append(rest.Substring(sep + 1));
+            for (var i = 1; i < expectedCount; i++)
+            {
+                if (!byIndex.TryGetValue(i, out var part))
+                {
+                    return null;
+                }
+                sb.Append(part);
+            }
+
+            try
+            {
+                return Encoding.UTF8.GetString(Convert.FromBase64String(sb.ToString()));
+            }
+            catch
             {
                 return null;
             }
         }
 
-        var sb = new StringBuilder();
-        foreach (var part in ordered)
+        // Legacy raw fallback support
+        var ordered = byIndex.OrderBy(m => m.Key).ToList();
+        for (var i = 0; i < ordered.Count; i++)
         {
-            sb.Append(part.Value);
+            if (ordered[i].Key != i) return null;
         }
-        return sb.ToString();
+
+        var legacy = new StringBuilder();
+        foreach (var part in ordered) legacy.Append(part.Value);
+        return legacy.ToString();
     }
 
     public static string BuildChunkKey(string id, int index) => $"_InkCraft_Meta_{id}_{index}";

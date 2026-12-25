@@ -41,27 +41,28 @@ public static class PocTaskPaneHost
             _pane.Width = 320;
             _pane.Visible = true;
             StartSyncTimer();
-            RefreshNow();
+            RefreshPassive();
         }
         else
         {
             _pane.Visible = !_pane.Visible;
             if (_pane.Visible)
             {
-                RefreshNow();
+                RefreshPassive();
             }
         }
     }
 
-    public static void RefreshNow()
+    public static void RefreshPassive()
     {
         if (_pane == null || !_pane.Visible || _host == null)
         {
             return;
         }
 
+        // Passive sync MUST be non-blocking (0 retries / 0 ms sleep) so cell-edit mode never freezes Excel UI
         var sw = Stopwatch.StartNew();
-        var res = AddInEntry.Guard.Execute(() => AddInEntry.InspectActiveContext());
+        var res = AddInEntry.Guard.TryExecuteNonBlocking(() => AddInEntry.InspectActiveContext());
         sw.Stop();
         if (res.Success && res.Value != null && !string.Equals(res.Value, _lastSignature, StringComparison.Ordinal))
         {
@@ -78,7 +79,7 @@ public static class PocTaskPaneHost
         {
             if (_pane != null && _pane.Visible)
             {
-                RefreshNow();
+                RefreshPassive();
             }
         };
         _pollTimer.Start();

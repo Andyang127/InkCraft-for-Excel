@@ -21,7 +21,8 @@ function escapeRegExp(value: string): string {
 }
 
 export function toWpsFileUrl(localDirPath: string): string {
-  const normalized = localDirPath.replace(/\\/g, '/').replace(/\/+$/, '');
+  const absolute = path.resolve(localDirPath);
+  const normalized = absolute.replace(/\\/g, '/').replace(/\/+$/, '');
   const segments = normalized.split('/');
   const encoded = segments
     .map((seg, idx) => (idx === 0 && /^[A-Za-z]:$/.test(seg) ? seg : encodeURIComponent(seg)))
@@ -36,18 +37,22 @@ export function upsertPublishXml(existingXml: string | null, entry: WpsPluginEnt
     `url="${escapeXmlAttr(entry.url)}" ` +
     `version="${escapeXmlAttr(entry.version)}"/>`;
 
-  if (!existingXml || !existingXml.includes('<jsplugins')) {
+  if (!existingXml || !/<jsplugins\b/i.test(existingXml)) {
     return `<?xml version="1.0" encoding="UTF-8"?>\n<jsplugins>\n${nodeLine}\n</jsplugins>\n`;
   }
 
-  const cleaned = removePublishXml(existingXml, entry.name);
+  // Expand self-closing <jsplugins/> before inserting
+  const expanded = existingXml.replace(/<jsplugins\b([^>]*)\/>/i, '<jsplugins$1>\n</jsplugins>');
+  const cleaned = removePublishXml(expanded, entry.name);
   return cleaned.replace(/<\/jsplugins>/i, `${nodeLine}\n</jsplugins>`);
 }
 
 export function removePublishXml(existingXml: string, pluginName: string): string {
+  const escapedName = escapeRegExp(escapeXmlAttr(pluginName));
+  // Matches both self-closing <jsplugin .../> and paired <jsplugin ...>...</jsplugin>, double or single quotes, inline or multi-line
   const pattern = new RegExp(
-    `^[ \\t]*<jsplugin\\b[^>]*\\bname="${escapeRegExp(escapeXmlAttr(pluginName))}"[^>]*\\/?>[ \\t]*\\r?\\n?`,
-    'gmi'
+    `[ \\t]*<jsplugin\\b[^>]*\\bname=(?:"${escapedName}"|'${escapedName}')[^>]*(?:\\/>|>[\\s\\S]*?<\\/jsplugin>)[ \\t]*\\r?\\n?`,
+    'gi'
   );
   return existingXml.replace(pattern, '');
 }

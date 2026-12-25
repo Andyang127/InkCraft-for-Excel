@@ -31,14 +31,6 @@ Source: "tools\InkCraft.InstallerCli\bin\Release\net48\InkCraft.InstallerCli.exe
 Source: "tools\InkCraft.InstallerCli\bin\Release\net48\InkCraft.Core.dll"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "tools\InkCraft.InstallerCli\bin\Release\net48\Newtonsoft.Json.dll"; DestDir: "{app}\tools"; Flags: ignoreversion
 
-[Run]
-Filename: "{app}\tools\InkCraft.InstallerCli.exe"; Parameters: "install-excel --install-dir ""{app}"" --version ""{#MyAppVersion}"""; Flags: runhidden waituntilterminated
-Filename: "{app}\tools\InkCraft.InstallerCli.exe"; Parameters: "install-wps --install-dir ""{app}"" --wps-dir ""{app}\wps"" --version ""{#MyAppVersion}"""; Flags: runhidden waituntilterminated
-
-[UninstallRun]
-Filename: "{app}\tools\InkCraft.InstallerCli.exe"; Parameters: "uninstall-excel --install-dir ""{app}"""; RunOnceId: "InkCraftUninstallExcel"; Flags: runhidden waituntilterminated
-Filename: "{app}\tools\InkCraft.InstallerCli.exe"; Parameters: "uninstall-wps --install-dir ""{app}"""; RunOnceId: "InkCraftUninstallWps"; Flags: runhidden waituntilterminated
-
 [Code]
 function IsProcessRunning(const ExeName: string): Boolean;
 var
@@ -78,12 +70,79 @@ begin
   end;
 end;
 
+function RunCliAndHandleResult(const ActionLabel, Params: string): Integer;
+var
+  CliPath: string;
+  ResultCode: Integer;
+begin
+  CliPath := ExpandConstant('{app}\tools\InkCraft.InstallerCli.exe');
+  if not Exec(CliPath, Params, '', SW_HIDE, ewWaitUntilTerminated, ResultCode) then
+  begin
+    MsgBox(ActionLabel + ' 失败：无法启动 InkCraft.InstallerCli.exe。', mbError, MB_OK);
+    Result := -1;
+    Exit;
+  end;
+
+  if ResultCode = 4 then
+  begin
+    MsgBox(ActionLabel + ' 已中止（只读修复指引模式）：' + #13#10 +
+           '检测到安装清单 %LOCALAPPDATA%\InkCraft\install-manifest.json 损坏。' + #13#10 +
+           '为防止误删其他加载项，安装程序已拒绝自动重排 OPENx。' + #13#10 +
+           '请手动检查注册表 HKCU\Software\Microsoft\Office\16.0\Excel\Options 与 %APPDATA%\kingsoft\wps\jsaddons\publish.xml。',
+           mbCriticalError, MB_OK);
+  end
+  else if ResultCode <> 0 then
+  begin
+    MsgBox(ActionLabel + ' 返回非零退出码 (' + IntToStr(ResultCode) + ')。请确认 Excel / WPS 已完全关闭后重试。', mbError, MB_OK);
+  end;
+
+  Result := ResultCode;
+end;
+
 function InitializeSetup(): Boolean;
 begin
   Result := EnsureHostsClosed();
 end;
 
-function InitializeUninstall(): Boolean;
+function PrepareToInstall(var NeedsRestart: Boolean): string;
 begin
-  Result := EnsureHostsClosed();
+  if not EnsureHostsClosed() then
+    Result := '检测到 Excel 或 WPS 仍在运行，已取消安装。'
+  else
+    Result := '';
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  AppDir: string;
+begin
+  if CurStep = ssPostInstall then
+  begin
+    AppDir := ExpandConstant('{app}');
+    RunCliAndHandleResult('注册 Excel 加载项', 'install-excel --install-dir "' + AppDir + '" --version "{#MyAppVersion}"');
+    RunCliAndHandleResult('注册 WPS 加载项', 'install-wps --install-dir "' + AppDir + '" --wps-dir "' + AppDir + '\wps" --version "{#MyAppVersion}"');
+  end;
+end;
+
+function InitializeUninstall(): Boolean;
+var
+  AppDir: string;
+  CodeExcel, CodeWps: Integer;
+begin
+  if not EnsureHostsClosed() then
+  begin
+    Result := False;
+    Exit;
+  end;
+
+  AppDir := ExpandConstant('{app}');
+  CodeExcel := RunCliAndHandleResult('卸载 Excel 加载项', 'uninstall-excel --install-dir "' + AppDir + '"');
+  CodeWps := RunCliAndHandleResult('卸载 WPS 加载项', 'uninstall-wps --install-dir "' + AppDir + '"');
+  if (CodeExcel = 4) or (CodeWps = 4) then
+  begin
+    Result := False;
+    Exit;
+  end;
+
+  Result := True;
 end;
