@@ -7,6 +7,11 @@
         </group>
         <group id="ic_grp_delivery" label="交付关于" getVisible="GetVisible">
           <button id="ic_btn_poc_inspect" label="选区探活" size="large" onAction="OnInspectSelection" getVisible="GetVisible"/>
+          <menu id="ic_menu_poc2" label="探针验证" size="large" getVisible="GetVisible">
+            <button id="ic_btn_poc2_stats" label="PoC-2 统计图" onAction="OnRunPoc2Stats" getVisible="GetVisible"/>
+            <button id="ic_btn_poc3_prims" label="PoC-3 误差格式" onAction="OnRunPoc3Primitives" getVisible="GetVisible"/>
+            <button id="ic_btn_poc8_derived" label="PoC-8 衍生门禁" onAction="OnRunPoc8Derived" getVisible="GetVisible"/>
+          </menu>
           <button id="ic_btn_about" label="关于墨语" size="large" onAction="OnAbout" getVisible="GetVisible"/>
         </group>
       </tab>
