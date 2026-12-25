@@ -89,4 +89,46 @@ describe('Task 2: WinUI 3 Fluent 2 Theme & Copy Cleanliness Guard (Excel WPF + W
     expect(css).toContain('.winui-segmented');
     expect(css).toContain('.winui-choice-card');
   });
+
+  it('enforces ZERO legacy MessageBox.Show in Excel C# and ZERO alert/confirm/prompt in WPS TypeScript', () => {
+    const walk = (dir: string, ext: string): string[] => {
+      const out: string[] = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        if (entry.name === 'bin' || entry.name === 'obj' || entry.name === 'dist' || entry.name === 'node_modules') continue;
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) out.push(...walk(full, ext));
+        else if (entry.name.endsWith(ext)) out.push(full);
+      }
+      return out;
+    };
+
+    const excelCsFiles = walk(path.join(REPO_ROOT, 'src', 'InkCraft.Excel'), '.cs');
+    for (const file of excelCsFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      expect(content, `Legacy MessageBox.Show found in ${path.relative(REPO_ROOT, file)}`).not.toMatch(/\bMessageBox\.Show\s*\(/);
+    }
+
+    const wpsTsFiles = walk(path.join(REPO_ROOT, 'src', 'InkCraft.Wps', 'src'), '.ts');
+    for (const file of wpsTsFiles) {
+      const content = fs.readFileSync(file, 'utf8');
+      expect(content, `Legacy alert/confirm/prompt found in ${path.relative(REPO_ROOT, file)}`).not.toMatch(/(?<!\.)\b(alert|confirm|prompt)\s*\(/);
+    }
+
+    // All WPS standalone dialog HTML pages must link winui3.css & contain zero forbidden words
+    const extraWpsPages = [
+      'src/InkCraft.Wps/settings.html',
+      'src/InkCraft.Wps/about.html',
+      'src/InkCraft.Wps/choice-dialog.html',
+      'src/InkCraft.Wps/export-dialog.html'
+    ];
+    for (const rel of extraWpsPages) {
+      const full = path.join(REPO_ROOT, rel);
+      expect(fs.existsSync(full), `Missing WPS WinUI 3 dialog ${rel}`).toBe(true);
+      const html = fs.readFileSync(full, 'utf8');
+      expect(html, `${rel} must link winui3.css`).toContain('winui3.css');
+      for (const bad of FORBIDDEN_USER_COPY) {
+        expect(html, `Forbidden word "${bad}" found in ${rel}`).not.toContain(bad);
+      }
+    }
+  });
 });

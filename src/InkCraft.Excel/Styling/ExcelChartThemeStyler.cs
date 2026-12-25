@@ -13,7 +13,14 @@ namespace InkCraft.Excel.Styling;
 /// </summary>
 public static class ExcelChartThemeStyler
 {
-    public static string PrimaryZhFont => DesignTokens.Current.ChartChrome.FontZh;
+    private static string? _fontOverride;
+
+    public static void ApplyFontPreference(string? fontFamily)
+    {
+        _fontOverride = string.IsNullOrWhiteSpace(fontFamily) ? null : fontFamily!.Trim();
+    }
+
+    public static string PrimaryZhFont => _fontOverride ?? DesignTokens.Current.ChartChrome.FontZh;
     public static int DefaultWidthPt => DesignTokens.Current.ChartChrome.CanvasWidthPt;
     public static int DefaultHeightPt => DesignTokens.Current.ChartChrome.CanvasHeightPt;
 

@@ -1,10 +1,8 @@
 import ribbonConfig from '../../../shared/rules/ribbon-config.json';
-import { loadWpsSettings, saveWpsSettings } from './config/wpsSettingsStore';
+import { formatWpsExportFileName, loadWpsSettings } from './config/wpsSettingsStore';
 import { applyWpsOneClickPolish } from './engine/wpsChartAudit';
 import { createWpsChartFromSelection, type SupportedChartType } from './engine/wpsChartRefreshEngine';
-import { exportWpsChart } from './export/wpsChartExportService';
 import {
-  applyWpsTrendlineOrErrorBar,
   reverseWpsBarCategories,
   syncWpsSecondaryAxisColor,
   zeroWpsYAxis
@@ -15,9 +13,14 @@ import { isRibbonControlVisible } from './ribbonVisibility';
 import { restyleWpsChart } from './styling/wpsChartThemeStyler';
 import { captureAndRestoreWpsStyle, globalWpsStyleSnapshotStore } from './styling/wpsStyleRollbackManager';
 import { applyWpsUnitScale } from './styling/wpsUnitScaleService';
+import {
+  openWpsExportDialog,
+  showWpsChoiceCardsDialog,
+  showWpsConfirmDialog,
+  showWpsMessageDialog
+} from './ui/wpsDialogBridge';
 import type { WpsAppLike } from './wpsBatchAdapter';
 
-const APP_VERSION = '0.1.0-m2';
 const THEME_CYCLE = ['fluent_modern', 'editorial_slate', 'academic_okabe'];
 let themeCycleIdx = 0;
 
@@ -93,14 +96,24 @@ function getEmbeddedChart(app: any): any | null {
   }
 }
 
+function getWpsSettingsContext() {
+  let settingsPath = '';
+  try {
+    const env = (window.wps as any)?.Env;
+    const localAppData = typeof env?.GetAppDataPath === 'function' ? String(env.GetAppDataPath()) : '';
+    if (localAppData) settingsPath = `${localAppData}\\InkCraft\\settings.json`;
+  } catch { /* fallback to localStorage */ }
+  return { settingsPath };
+}
+
 function runGuarded(title: string, fn: (app: any) => void): void {
   if (actionBusy) {
-    alert(`【${title}】正在执行中，请稍候完成后再操作。`);
+    showWpsMessageDialog(`墨语 · ${title}`, '当前操作正在执行中，请稍候完成后再试。', 'warning');
     return;
   }
   const app = window.wps?.EtApplication?.();
   if (!app) {
-    alert('[IC-E009] 无法获取 WPS EtApplication 实例。');
+    showWpsMessageDialog(`墨语 · ${title}`, '[IC-E009] 无法获取 WPS EtApplication 实例。', 'error');
     return;
   }
   actionBusy = true;
@@ -109,7 +122,7 @@ function runGuarded(title: string, fn: (app: any) => void): void {
     app.ScreenUpdating = false;
     fn(app);
   } catch (err) {
-    alert(`【${title}】执行失败：\n${err instanceof Error ? err.message : String(err)}`);
+    showWpsMessageDialog(`墨语 · ${title}`, `执行失败：${err instanceof Error ? err.message : String(err)}`, 'error');
   } finally {
     actionBusy = false;
     try {
@@ -118,25 +131,56 @@ function runGuarded(title: string, fn: (app: any) => void): void {
   }
 }
 
+function tryHideWpsAuxSheet(wb: any): void {
+  try {
+    const count = Number(wb?.Worksheets?.Count ?? 0);
+    for (let i = 1; i <= count; i++) {
+      const s = wb.Worksheets.Item(i);
+      if (String(s?.Name ?? '').toLowerCase() === '_inkcraft_data') {
+        s.Visible = 0;
+        break;
+      }
+    }
+  } catch { /* ignore */ }
+}
+
 function createM1Chart(chartType: SupportedChartType, label: string): void {
   runGuarded(label, (app) => {
     const wb = app.ActiveWorkbook;
     const ws = app.ActiveSheet;
     const sel = app.Selection;
     if (!wb || !ws || !sel) {
-      alert('[IC-E001] 请先打开工作簿并选中有效数据区域。');
+      showWpsMessageDialog(`墨语 · ${label}`, '[IC-E001] 请先打开工作簿并选中有效数据区域。', 'warning');
       return;
     }
-    const { settings } = loadWpsSettings();
-    const includeMrChart =
-      chartType === 'spc'
-        ? confirm('默认生成 I 图（单值控制图）。是否同时附加 MR 移动极差副图组成控制图组？')
-        : false;
+    const { settings } = loadWpsSettings(getWpsSettingsContext());
+    let includeMrChart = false;
+    if (chartType === 'spc') {
+      const picked = showWpsChoiceCardsDialog(
+        '墨语 · 控制图 (SPC)',
+        '选择统计过程控制图模式',
+        '单值图（I 图）适合常规监控，附带 MR 副图可同时监控波动幅度。',
+        [
+          { key: 'i', title: '单值控制图（I 图）', description: '生成标准单值控制图与 UCL / CL / LCL 警戒线。', badge: '默认' },
+          { key: 'imr', title: '单值-移动极差组合图（I-MR 图组）', description: '同时附加 MR 移动极差副图，联合监控均值与离散度。', badge: '推荐' }
+        ]
+      );
+      if (!picked) return;
+      includeMrChart = picked === 'imr';
+    }
     let stepMode: 'step-after' | 'step-before' = 'step-after';
     if (chartType === 'step') {
-      const rawStep = prompt('请输入阶梯模式（输入 hv 表示先平后跳默认，输入 vh 表示先跳后平；取消返回）：', 'hv');
-      if (rawStep === null) return;
-      stepMode = rawStep.trim().toLowerCase() === 'vh' ? 'step-before' : 'step-after';
+      const picked = showWpsChoiceCardsDialog(
+        '墨语 · 阶梯折线图',
+        '选择阶梯跳变方向',
+        '用于表示政策档位、阶梯电价、费率切换等离散阶段变化。',
+        [
+          { key: 'step-after', title: '先平后跳（step-after / hv）', description: '在下一节点到达前保持当前水平，到点垂直跳变。', badge: '默认' },
+          { key: 'step-before', title: '先跳后平（step-before / vh）', description: '节点起点立即垂直跳变，并维持新水平至下一节点。' }
+        ]
+      );
+      if (!picked) return;
+      stepMode = picked === 'step-before' ? 'step-before' : 'step-after';
     }
     const res = createWpsChartFromSelection(wb, ws, sel, {
       chartType,
@@ -146,9 +190,17 @@ function createM1Chart(chartType: SupportedChartType, label: string): void {
       includeMrChart,
       stepMode
     });
-    let msg = res.success ? res.message : `[${res.errorCode}] ${res.message}`;
-    if (res.warnings && res.warnings.length > 0) msg += `\n\n警告：\n- ${res.warnings.join('\n- ')}`;
-    alert(`【${label}】\n${msg}`);
+    if (res.success && settings.hideDedicatedAuxSheet && settings.defaultAuxMode === 'dedicatedSheet') {
+      tryHideWpsAuxSheet(wb);
+    }
+    if (!res.success) {
+      showWpsMessageDialog(`墨语 · ${label}`, `[${res.errorCode}] ${res.message}`, 'warning', res.warnings);
+    } else if (settings.successFeedbackMode === 'dialog' || (res.warnings && res.warnings.length > 0)) {
+      showWpsMessageDialog(`墨语 · ${label}`, res.message, 'success', res.warnings);
+    }
+    if (res.success && settings.autoOpenTaskPaneOnCreate && typeof window.OnToggleTaskPane === 'function' && !taskPaneInstance?.Visible) {
+      window.OnToggleTaskPane();
+    }
   });
 }
 
@@ -177,7 +229,7 @@ window.GetImage = (control: { Id?: string; id?: string }): string =>
 window.OnToggleTaskPane = (): void => {
   const wps = window.wps;
   if (!wps || typeof wps.CreateTaskPane !== 'function') {
-    alert('[IC-E009] 当前 WPS 版本不支持 CreateTaskPane。');
+    showWpsMessageDialog('墨语工作台', '[IC-E009] 当前 WPS 版本不支持 CreateTaskPane。', 'error');
     return;
   }
   if (!taskPaneInstance) {
@@ -193,63 +245,50 @@ window.OnZeroYAxis = () =>
   runGuarded('纵轴归零', (app) => {
     const co = getEmbeddedChart(app);
     if (!co) {
-      alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
+      showWpsMessageDialog('墨语 · 纵轴归零', '[IC-E005] 请先选中工作表中的嵌入式图表。', 'warning');
       return;
     }
     const res = zeroWpsYAxis(app.ActiveWorkbook, app.ActiveSheet, co, () =>
-      confirm('检测到当前图表数据全部为负值，是否将纵轴上限归零（MaximumScale = 0）？')
+      showWpsConfirmDialog(
+        '墨语 · 纵轴归零',
+        '检测到当前数据全部为负值',
+        '是否将纵轴上限归零（MaximumScale = 0）以符合负值图表基线规范？',
+        '将上限归零',
+        '保持不变'
+      )
     );
-    alert(res.success ? res.message : `[${res.errorCode}] ${res.message}`);
+    showWpsMessageDialog('墨语 · 纵轴归零', res.success ? res.message : `[${res.errorCode}] ${res.message}`, res.success ? 'success' : 'warning');
   });
 
 window.OnBarReverse = () =>
   runGuarded('条形逆序', (app) => {
     const co = getEmbeddedChart(app);
     if (!co) {
-      alert('[IC-E005] 请先选中工作表中的 2D 条形图。');
+      showWpsMessageDialog('墨语 · 条形逆序', '[IC-E005] 请先选中工作表中的 2D 条形图。', 'warning');
       return;
     }
     const res = reverseWpsBarCategories(app.ActiveWorkbook, app.ActiveSheet, co);
-    alert(res.success ? res.message : `[${res.errorCode}] ${res.message}`);
+    showWpsMessageDialog('墨语 · 条形逆序', res.success ? res.message : `[${res.errorCode}] ${res.message}`, res.success ? 'success' : 'warning');
   });
 
 window.OnTrendOrErrorBar = () => {
   const url = `${getPluginBaseUrl()}trend-error.html`;
   if (typeof window.wps?.ShowDialog === 'function') {
-    window.wps.ShowDialog(url, '墨语 · 趋势线与误差线', 440, 380, false);
+    window.wps.ShowDialog(url, '墨语 · 趋势线与误差线', 460, 430, false);
     return;
   }
-  runGuarded('趋势误差', (app) => {
-    const co = getEmbeddedChart(app);
-    if (!co) {
-      alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
-      return;
-    }
-    const raw = prompt('请输入辅助线类型（linear/logarithmic/exponential/power/polynomial/movingAvg 或 stdDev/stdError/percent/fixedValue）：', 'linear');
-    if (raw === null || !raw.trim()) return;
-    const key = raw.trim();
-    const isErr = key === 'stdDev' || key === 'stdError' || key === 'percent' || key === 'fixedValue';
-    const res = applyWpsTrendlineOrErrorBar(app.ActiveWorkbook, app.ActiveSheet, co, {
-      mode: isErr ? 'errorBar' : 'trendline',
-      trendlineKind: (isErr ? 'linear' : key) as any,
-      displayEquation: true,
-      displayRSquared: true,
-      errorBarKind: (isErr ? key : 'stdDev') as any,
-      errorBarAmount: 1
-    });
-    alert(res.success ? res.message : `[${res.errorCode}] ${res.message}`);
-  });
+  showWpsMessageDialog('墨语 · 趋势误差', '[IC-E009] 当前 WPS 环境不支持交互对话框接口。', 'warning');
 };
 
 window.OnSecondaryAxisColor = () =>
   runGuarded('次轴同色', (app) => {
     const co = getEmbeddedChart(app);
     if (!co) {
-      alert('[IC-E005] 请先选中包含次坐标轴的嵌入式图表。');
+      showWpsMessageDialog('墨语 · 次轴同色', '[IC-E005] 请先选中包含次坐标轴的嵌入式图表。', 'warning');
       return;
     }
     const res = syncWpsSecondaryAxisColor(app.ActiveWorkbook, app.ActiveSheet, co);
-    alert(res.success ? res.message : `[${res.errorCode}] ${res.message}`);
+    showWpsMessageDialog('墨语 · 次轴同色', res.success ? res.message : `[${res.errorCode}] ${res.message}`, res.success ? 'success' : 'warning');
   });
 
 window.OnCreatePareto = () => createM1Chart('pareto', '排列图');
@@ -273,21 +312,11 @@ window.OnCreatePanel = () => createM1Chart('panel', '面板图');
 window.OnOpenWizard = () => {
   const url = `${getPluginBaseUrl()}wizard.html`;
   if (typeof window.wps?.ShowDialog === 'function') {
-    window.wps.ShowDialog(url, '墨语 · 智能图表选型向导', 920, 620, false);
+    window.wps.ShowDialog(url, '墨语 · 智能图表选型向导', 960, 640, false);
   } else {
-    window.open(url, 'InkCraftWizard', 'width=920,height=620');
+    window.open(url, 'InkCraftWizard', 'width=960,height=640');
   }
 };
-
-function getWpsSettingsContext() {
-  let settingsPath = '';
-  try {
-    const env = (window.wps as any)?.Env;
-    const localAppData = typeof env?.GetAppDataPath === 'function' ? String(env.GetAppDataPath()) : '';
-    if (localAppData) settingsPath = `${localAppData}\\InkCraft\\settings.json`;
-  } catch { /* fallback to localStorage */ }
-  return { settingsPath };
-}
 
 function resolveWpsChartOrGroup(sheet: any, co: any): any[] {
   const meta = extractWpsMetadata(String(co?.ShapeRange?.AlternativeText ?? ''));
@@ -310,12 +339,12 @@ window.OnDenoise = () =>
   runGuarded('样式提纯', (app) => {
     const co = getEmbeddedChart(app);
     if (!co) {
-      alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
+      showWpsMessageDialog('墨语 · 样式提纯', '[IC-E005] 请先选中工作表中的嵌入式图表。', 'warning');
       return;
     }
     const meta = extractWpsMetadata(String(co.ShapeRange?.AlternativeText ?? ''));
     if (meta?.objectModel === 'RangeVisual') {
-      alert('[IC-E006] 区域微图（华夫饼图）不支持样式提纯。');
+      showWpsMessageDialog('墨语 · 样式提纯', '[IC-E006] 区域微图（华夫饼图）不支持样式提纯。', 'warning');
       return;
     }
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
@@ -325,19 +354,21 @@ window.OnDenoise = () =>
       const targetMeta = extractWpsMetadata(String(target.ShapeRange?.AlternativeText ?? '')) ?? undefined;
       applyWpsOneClickPolish(target, settings.defaultThemeId, targetMeta);
     }
-    alert('已完成出版级样式提纯（已保护辅助系列并保存恢复快照）。');
+    if (settings.successFeedbackMode === 'dialog') {
+      showWpsMessageDialog('墨语 · 样式提纯', '已完成出版级样式提纯（已保护辅助系列并保存恢复快照）。', 'success');
+    }
   });
 
 window.OnCycleTheme = () =>
   runGuarded('主题配色', (app) => {
     const co = getEmbeddedChart(app);
     if (!co) {
-      alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
+      showWpsMessageDialog('墨语 · 主题配色', '[IC-E005] 请先选中工作表中的嵌入式图表。', 'warning');
       return;
     }
     const rootMeta = extractWpsMetadata(String(co.ShapeRange?.AlternativeText ?? ''));
     if (rootMeta?.objectModel === 'RangeVisual') {
-      alert('[IC-E006] 区域微图（华夫饼）不支持主题配色。');
+      showWpsMessageDialog('墨语 · 主题配色', '[IC-E006] 区域微图（华夫饼图）不支持主题配色。', 'warning');
       return;
     }
     themeCycleIdx = (themeCycleIdx + 1) % THEME_CYCLE.length;
@@ -353,83 +384,74 @@ window.OnCycleTheme = () =>
         applyWpsOneClickPolish(target, nextTheme);
       }
     }
-    alert(`已切换色盲友好主题「${nextTheme}」（辅助系列已保护）。`);
+    const { settings } = loadWpsSettings(getWpsSettingsContext());
+    if (settings.successFeedbackMode === 'dialog') {
+      showWpsMessageDialog('墨语 · 主题配色', `已切换配色主题「${nextTheme}」（辅助系列已保护）。`, 'success');
+    }
   });
 
 window.OnUnitScale = () =>
   runGuarded('量级缩写', (app) => {
     const co = getEmbeddedChart(app);
     if (!co) {
-      alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
+      showWpsMessageDialog('墨语 · 量级缩写', '[IC-E005] 请先选中工作表中的嵌入式图表。', 'warning');
       return;
     }
-    // Important #4: Cancelable prompt so clicking Cancel NEVER mutates the chart!
-    const raw = prompt('请输入无损量级缩写格式（输入 K 表示千位，输入 M 表示百万位；点击取消不做修改）：', 'K');
-    if (raw === null || !raw.trim()) return;
-    const unit = raw.trim().toUpperCase();
-    if (unit !== 'K' && unit !== 'M') {
-      alert('[IC-E006] 仅支持无损格式 K 或 M，未修改原图。');
-      return;
-    }
+    const picked = showWpsChoiceCardsDialog(
+      '墨语 · 量级缩写',
+      '选择无损自定义量级格式',
+      '仅修改显示格式，绝不更改原单元格数值，支持一键撤销样式。',
+      [
+        { key: 'K', title: '千位缩写 K（0.0,"K"）', description: '适合万元以下大额指标，如 125,000 显示为 125.0K。', badge: '常用' },
+        { key: 'M', title: '百万位缩写 M（0.0,,"M"）', description: '适合营收、GMV 等百万级以上大额数据。' }
+      ]
+    );
+    if (picked !== 'K' && picked !== 'M') return;
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
     captureAndRestoreWpsStyle.capture(globalWpsStyleSnapshotStore, key, co, app.ActiveSheet);
-    const res = applyWpsUnitScale(co, unit);
-    alert(res.success ? res.message : `[${res.errorCode}] ${res.message}`);
+    const res = applyWpsUnitScale(co, picked);
+    showWpsMessageDialog('墨语 · 量级缩写', res.success ? res.message : `[${res.errorCode}] ${res.message}`, res.success ? 'success' : 'warning');
   });
 
 window.OnRestoreStyle = () =>
   runGuarded('撤销样式', (app) => {
     const co = getEmbeddedChart(app);
     if (!co) {
-      alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
+      showWpsMessageDialog('墨语 · 撤销样式', '[IC-E005] 请先选中工作表中的嵌入式图表。', 'warning');
       return;
     }
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
     const res = captureAndRestoreWpsStyle.restore(globalWpsStyleSnapshotStore, key, co, app.ActiveSheet);
-    alert(res.success ? res.message : `[${res.errorCode}] ${res.message}`);
+    showWpsMessageDialog('墨语 · 撤销样式', res.success ? res.message : `[${res.errorCode}] ${res.message}`, res.success ? 'success' : 'warning');
   });
 
 window.OnExportImage = () =>
   runGuarded('导出图片', (app) => {
     const co = getEmbeddedChart(app);
     if (!co) {
-      alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
+      showWpsMessageDialog('墨语 · 导出图片', '[IC-E005] 请先选中工作表中的嵌入式图表。', 'warning');
       return;
     }
-    const outPath = prompt('请输入 PNG 导出完整路径（WPS 原生上限 96 DPI）：', `C:\\Users\\Public\\InkCraft_Chart.png`);
-    if (!outPath) return;
-    const res = exportWpsChart(co, { outputPath: outPath, format: 'PNG' });
-    alert(`${res.success ? res.message : `[${res.errorCode}] ${res.message}`}\n\n${res.dpiDisclaimer}`);
+    const { settings } = loadWpsSettings(getWpsSettingsContext());
+    const meta = extractWpsMetadata(String(co.ShapeRange?.AlternativeText ?? ''));
+    const fileName = formatWpsExportFileName(settings.exportFileNameTemplate, meta?.chartType || 'Chart', 'png');
+    openWpsExportDialog(`C:\\Users\\Public\\${fileName}`);
   });
 
 window.OnSettings = () => {
-  const { settings, storageBackend } = loadWpsSettings();
-  const nextAux = confirm(
-    `当前设置（存储后端：${storageBackend}）：\n` +
-      `• 默认辅助区：${settings.defaultAuxMode}\n` +
-      `• 默认主题：${settings.defaultThemeId}\n\n` +
-      `点击「确定」切换默认辅助区模式（sameSheetRight ↔ dedicatedSheet），「取消」保持不变。`
-  )
-    ? settings.defaultAuxMode === 'sameSheetRight'
-      ? 'dedicatedSheet'
-      : 'sameSheetRight'
-    : settings.defaultAuxMode;
-  if (nextAux !== settings.defaultAuxMode) {
-    saveWpsSettings({ ...settings, defaultAuxMode: nextAux });
-    alert(`已保存默认辅助区模式为：${nextAux}`);
+  const url = `${getPluginBaseUrl()}settings.html`;
+  if (typeof window.wps?.ShowDialog === 'function') {
+    window.wps.ShowDialog(url, '墨语 · 插件设置中心', 800, 570, false);
+  } else {
+    window.open(url, 'InkCraftSettings', 'width=800,height=570');
   }
 };
 
 window.OnAbout = (): void => {
-  const version = window.wps?.EtApplication?.()?.Version ?? 'unknown';
-  const { storageBackend } = loadWpsSettings();
-  alert(
-    `墨语 · InkCraft  v${APP_VERSION}\n` +
-      `Excel / WPS 专业图表增强插件\n` +
-      `核心功能：统计与高阶衍生图表、出版级美化、零遮挡排版、高清矢量导出\n` +
-      `隐私承诺：纯本地离线运行 · 零联网请求 · 零数据上传\n` +
-      `By：【浅醉·墨语】Andy_127 | MIT License\n` +
-      `Email：ypj127@163.com | GitHub：https://github.com/Andyang127/\n` +
-      `Host: WPS 表格 ${version} | SettingsStore: ${storageBackend}`
-  );
+  const url = `${getPluginBaseUrl()}about.html`;
+  if (typeof window.wps?.ShowDialog === 'function') {
+    window.wps.ShowDialog(url, '关于墨语 · InkCraft', 560, 530, false);
+  } else {
+    window.open(url, 'InkCraftAbout', 'width=560,height=530');
+  }
 };

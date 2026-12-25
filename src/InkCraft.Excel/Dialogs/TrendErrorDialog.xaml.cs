@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using InkCraft.Core.Native;
 using InkCraft.Excel.Native;
+using InkCraft.Excel.UI;
 
 namespace InkCraft.Excel.Dialogs;
 
@@ -13,6 +14,7 @@ public partial class TrendErrorDialog : Window
     public TrendErrorDialog(bool is2DStackedChart)
     {
         InitializeComponent();
+        Win11WindowChrome.Apply(this, resizable: false, closeOnEscape: true);
         if (is2DStackedChart)
         {
             RbTrendline.IsEnabled = false;
