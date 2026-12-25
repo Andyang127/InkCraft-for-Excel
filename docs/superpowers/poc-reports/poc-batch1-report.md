@@ -2,7 +2,7 @@
 
 - **日期**：2026-12-25
 - **分支**：`phase0-bootstrap-and-poc-batch1`
-- **基线规格**：`InkCraft · 墨语开发规划与 v0.1.0工程规格说明书.md` (`v0.1.0-draft-r7`)
+- **基线规格**：[InkCraft · 墨语开发规划与 v0.1.0工程规格说明书.md](../../InkCraft%20·%20墨语开发规划与%20v0.1.0工程规格说明书.md) (`v0.1.0-draft-r7`)
 - **测试主机环境**：
   - OS：Windows（中文路径仓库 `...\PC 软件拓展\墨语表格增强`）
   - Excel：`C:\Program Files\Microsoft Office\Root\Office16\EXCEL.EXE`（`16.0.18526.20118`，实测 PE 头为 `X64`）

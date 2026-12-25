@@ -6,9 +6,10 @@
 
 ## 文档索引
 
-* [工程规格说明书（v0.1.0-draft-r7）](./InkCraft%20·%20墨语开发规划与%20v0.1.0工程规格说明书.md)
-* [Excel (2016–365) 与 WPS 表格图表及数据可视化知识库（v1.1）](./Excel%20(2016–365)%20与%20WPS%20表格图表及数据可视化知识库%20v1.0.md)
+* [工程规格说明书（v0.1.0-draft-r7）](./docs/InkCraft%20·%20墨语开发规划与%20v0.1.0工程规格说明书.md)
+* [Excel (2016–365) 与 WPS 表格图表及数据可视化知识库（v1.1）](./docs/Excel%20(2016–365)%20与%20WPS%20表格图表及数据可视化知识库%20v1.0.md)
 * [Phase 0 实施计划](./docs/superpowers/plans/2026-12-25-phase0-bootstrap-and-poc-batch1.md)
+* [PoC 批次一验证报告](./docs/superpowers/poc-reports/poc-batch1-report.md)
 
 ## 仓库结构
 

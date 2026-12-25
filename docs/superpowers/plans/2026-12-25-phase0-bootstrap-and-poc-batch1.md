@@ -8,7 +8,7 @@
 
 **Tech Stack:** C# / `.NET Framework 4.8` (built via installed `dotnet` SDK 8/10 + .NET 4.8 Targeting Pack), `ExcelDna.AddIn`, WPF, MSTest, TypeScript + Node `v24.16.0` + Vitest, Inno Setup 6 (`C:\Program Files (x86)\Inno Setup 6\ISCC.exe`).
 
-**Spec:** [InkCraft · 墨语开发规划与 v0.1.0工程规格说明书.md](../../../InkCraft%20·%20墨语开发规划与%20v0.1.0工程规格说明书.md) (`v0.1.0-draft-r7`) and [Excel (2016–365) 与 WPS 表格图表及数据可视化知识库 v1.0.md](../../../Excel%20(2016–365)%20与%20WPS%20表格图表及数据可视化知识库%20v1.0.md) (`v1.1`).
+**Spec:** [InkCraft · 墨语开发规划与 v0.1.0工程规格说明书.md](../../InkCraft%20·%20墨语开发规划与%20v0.1.0工程规格说明书.md) (`v0.1.0-draft-r7`) and [Excel (2016–365) 与 WPS 表格图表及数据可视化知识库 v1.0.md](../../Excel%20(2016–365)%20与%20WPS%20表格图表及数据可视化知识库%20v1.0.md) (`v1.1`).
 
 > **Scope Note (Roadmap Decomposition):** Per the spec (§1.5, §2, §10), full v0.1.0 delivery is split into sequential plans: **Phase 0A (this plan: Bootstrap + PoC Batch 1)** → **Phase 0B (PoC Batch 2 & 3 → Spec Freeze)** → **M1** → **M2** → **M3**. Do not build M1 business charts until PoC-1~9 freeze the spec.
 
