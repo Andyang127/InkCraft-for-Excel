@@ -45,3 +45,11 @@
 - **智能选型向导**：900×610 WinUI 3 工作台（Excel WPF + WPS HTML 双端同构），内置关键词/自然别名即时检索、实时选区列结构兼容度评估徽章、32px 图标缩略图、迷你标准示例表预览，以及「插入标准示例数据」与「基于当前选区生成」双主操作。
 - **出版级基准仪表板**：`tests/fixtures/InkCraft_Benchmark.xlsx` 的 `M2_全图库与原生增强` 工作表已重建为标准出版级仪表板（浅蓝横幅标题、斑马纹标准化数据卡片、严格 2 列 `460×280pt` + `18pt` 间距图表网格），并剥离 `xl/workbook.xml` 中的 `<x15ac:absPath .../>`。
 - **安全合规确认**：纯本地离线，零联网请求，零管理员提权，保留宿主既有 `OPEN` / `FormulaUDF` 插件。
+
+## 5. 全软件无边框 WinUI 3 视觉体系与独立设置中心实机渲染验收
+
+- **无边框窗口壳体 (`Win11WindowChrome` + `WinUiTitleBar`)**：Excel 全部 WPF 窗口统一采用 `WindowStyle="None"` + `WindowChrome` + Win11 DWM 原生圆角 (`DWMWA_WINDOW_CORNER_PREFERENCE = 2`) 与精细外框（零 `AllowsTransparency` 模糊风险，Win10 自动优雅降级），内嵌品牌图标、标题徽章与红底悬停 `✕` 关闭按钮，支持拖拽、`Esc` 关闭及自动居中于 Excel 主窗口。
+- **全量 WinUI 3 控件模板 (`WinUI3Theme.xaml` & `winui3.css`)**：完整重写 `ComboBox`（圆角浮层下拉菜单）、`ToggleSwitch` 药丸开关、`CheckBox`/`RadioButton`、现代细长双方向 `ScrollBar`、带放大镜与水印占位符的 `SearchBox`、`SettingsCard` 与分段选项卡 `SegmentedRadio`；并修复 Microsoft YaHei UI 在 `12.5px` 半像素下中文「一」字形溢出问题（统一整数 `12px`）。
+- **100% 清零旧系统原生弹窗（自动化门禁锁死）**：Excel 全面切换至无边框 `WinUiContentDialog`（含可视化选项卡片如 `K/M`、`hv/vh`、`I/I-MR`）与非抢焦浮层 `WinUiToastWindow`；WPS 补齐独立 `settings.html`、`about.html`、`choice-dialog.html`、`export-dialog.html`。全仓扫描验证 **0 处 `MessageBox.Show`**、**0 处 `alert()` / `confirm()` / `prompt()`**。
+- **完整 5 分区 WinUI 3「插件设置中心」与精排「关于墨语」**：Excel（`790×560`）与 WPS（`800×570`）双端对等提供「外观与图表（含实时 6 色块预览）」「数据与安全」「导出与交互（含命名模板实时预览）」「诊断与维护」「关于墨语（54px 品牌主标、版本/MIT 徽章、三栏离线隐私信任卡、作者与开源复制卡、脱敏诊断框）」。
+- **无头 WPF 离屏渲染截图验收（Excel-DNA `Assembly.Load(byte[])` 仿真）**：全部 6 张离屏渲染截图（设置-外观、设置-关于、无边框选型向导含 17 款矢量示意图、选项卡片 ContentDialog、趋势误差线窗、独立关于窗）均逐张目视确认零裁切、零重叠、零字形瑕疵。

@@ -93,11 +93,11 @@
                 </Border>
 
                 <!-- Col 3: Rich Visual Detail + 160x92 Vector Schematic Preview + Sample Data -->
-                <Border Grid.Column="4" Style="{StaticResource WinUiCardBorder}" Padding="16">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <Border Grid.Column="4" Style="{StaticResource WinUiCardBorder}" Padding="14,12">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
                             <!-- Header + Vector Schematic Preview Card -->
-                            <Grid Margin="0,0,0,12">
+                            <Grid Margin="0,0,0,9">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="12" />
@@ -132,9 +132,9 @@
                             </Grid>
 
                             <TextBlock x:Name="DetailSummary" FontSize="12.5" Foreground="{StaticResource WinUiTextPrimaryBrush}"
-                                       TextWrapping="Wrap" Margin="0,0,0,12" />
+                                       TextWrapping="Wrap" Margin="0,0,0,9" />
 
-                            <Border Style="{StaticResource WinUiSubtleCardBorder}" Margin="0,0,0,12">
+                            <Border Style="{StaticResource WinUiSubtleCardBorder}" Padding="10,8" Margin="0,0,0,9">
                                 <StackPanel>
                                     <TextBlock Text="数据结构要求" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource WinUiTextPrimaryBrush}" />
                                     <TextBlock x:Name="DetailColumns" FontSize="12" Foreground="{StaticResource WinUiTextSecondaryBrush}" TextWrapping="Wrap" Margin="0,3,0,4" />
@@ -149,7 +149,7 @@
                             </Border>
 
                             <TextBlock x:Name="DetailActionHint" FontSize="11.5" Foreground="{StaticResource WinUiTextMutedBrush}"
-                                       TextWrapping="Wrap" Margin="0,10,0,0" />
+                                       TextWrapping="Wrap" Margin="0,8,0,0" />
                         </StackPanel>
                     </ScrollViewer>
                 </Border>

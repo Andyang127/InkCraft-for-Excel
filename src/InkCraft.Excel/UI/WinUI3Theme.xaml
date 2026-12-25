@@ -104,7 +104,7 @@
     <!-- Primary Accent Button -->
     <Style x:Key="WinUiPrimaryButton" TargetType="Button">
         <Setter Property="FontFamily" Value="{StaticResource WinUiFontFamily}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="White" />
         <Setter Property="Background" Value="{StaticResource WinUiAccentBrush}" />
@@ -141,7 +141,7 @@
     <!-- Secondary Standard Button -->
     <Style x:Key="WinUiSecondaryButton" TargetType="Button">
         <Setter Property="FontFamily" Value="{StaticResource WinUiFontFamily}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{StaticResource WinUiTextPrimaryBrush}" />
         <Setter Property="Background" Value="{StaticResource WinUiCardBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource WinUiBorderHoverBrush}" />
@@ -176,7 +176,7 @@
     <!-- Danger Button -->
     <Style x:Key="WinUiDangerButton" TargetType="Button">
         <Setter Property="FontFamily" Value="{StaticResource WinUiFontFamily}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{StaticResource WinUiErrorTextBrush}" />
         <Setter Property="Background" Value="{StaticResource WinUiErrorBgBrush}" />
@@ -241,7 +241,7 @@
     <!-- TextBox with bottom accent underline on focus -->
     <Style TargetType="TextBox">
         <Setter Property="FontFamily" Value="{StaticResource WinUiFontFamily}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{StaticResource WinUiTextPrimaryBrush}" />
         <Setter Property="Background" Value="{StaticResource WinUiCardBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource WinUiBorderHoverBrush}" />
@@ -254,7 +254,7 @@
                 <ControlTemplate TargetType="TextBox">
                     <Border x:Name="Border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="5">
-                        <ScrollViewer x:Name="PART_ContentHost" Margin="0" VerticalAlignment="Center" />
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -273,7 +273,7 @@
     <!-- WinUI 3 SearchBox with Magnifying Glass Icon + Placeholder Watermark (bound to Tag) -->
     <Style x:Key="WinUiSearchBox" TargetType="TextBox">
         <Setter Property="FontFamily" Value="{StaticResource WinUiFontFamily}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{StaticResource WinUiTextPrimaryBrush}" />
         <Setter Property="Background" Value="{StaticResource WinUiCardBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource WinUiBorderHoverBrush}" />
@@ -323,7 +323,7 @@
     <!-- Full WinUI 3 ComboBox & ComboBoxItem (Replaces legacy Win7 Aero dropdown) -->
     <Style TargetType="ComboBoxItem">
         <Setter Property="FontFamily" Value="{StaticResource WinUiFontFamily}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{StaticResource WinUiTextPrimaryBrush}" />
         <Setter Property="Padding" Value="10,7" />
         <Setter Property="Margin" Value="3,1.5" />
@@ -356,7 +356,7 @@
 
     <Style TargetType="ComboBox">
         <Setter Property="FontFamily" Value="{StaticResource WinUiFontFamily}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{StaticResource WinUiTextPrimaryBrush}" />
         <Setter Property="Background" Value="{StaticResource WinUiCardBrush}" />
         <Setter Property="BorderBrush" Value="{StaticResource WinUiBorderHoverBrush}" />
@@ -427,7 +427,7 @@
     <!-- Full WinUI 3 CheckBox -->
     <Style TargetType="CheckBox">
         <Setter Property="FontFamily" Value="{StaticResource WinUiFontFamily}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{StaticResource WinUiTextPrimaryBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -504,7 +504,7 @@
     <!-- Full WinUI 3 RadioButton -->
     <Style TargetType="RadioButton">
         <Setter Property="FontFamily" Value="{StaticResource WinUiFontFamily}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{StaticResource WinUiTextPrimaryBrush}" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Template">
@@ -571,7 +571,7 @@
     <!-- WinUI 3 Navigation / Selection ListBoxItem with left Accent Pill -->
     <Style x:Key="WinUiListBoxItem" TargetType="ListBoxItem">
         <Setter Property="FontFamily" Value="{StaticResource WinUiFontFamily}" />
-        <Setter Property="FontSize" Value="12.5" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="Foreground" Value="{StaticResource WinUiTextPrimaryBrush}" />
         <Setter Property="Padding" Value="10,7.5" />
         <Setter Property="Margin" Value="0,1.5" />
@@ -610,37 +610,69 @@
         <Setter Property="ItemContainerStyle" Value="{StaticResource WinUiListBoxItem}" />
     </Style>
 
-    <!-- Modern Thin WinUI 3 ScrollBar -->
+    <!-- Modern Thin WinUI 3 ScrollBar (Vertical & Horizontal aware) -->
     <Style TargetType="ScrollBar">
-        <Setter Property="Width" Value="8" />
-        <Setter Property="MinWidth" Value="8" />
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ScrollBar">
-                    <Grid Background="Transparent">
-                        <Track x:Name="PART_Track" IsDirectionReversed="True">
-                            <Track.Thumb>
-                                <Thumb>
-                                    <Thumb.Template>
-                                        <ControlTemplate TargetType="Thumb">
-                                            <Border x:Name="ThumbBg" Background="#CBD5E1" CornerRadius="3" Margin="1.5,2" />
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="ThumbBg" Property="Background" Value="#94A3B8" />
-                                                </Trigger>
-                                                <Trigger Property="IsDragging" Value="True">
-                                                    <Setter TargetName="ThumbBg" Property="Background" Value="{StaticResource WinUiAccentBrush}" />
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Thumb.Template>
-                                </Thumb>
-                            </Track.Thumb>
-                        </Track>
-                    </Grid>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Style.Triggers>
+            <Trigger Property="Orientation" Value="Vertical">
+                <Setter Property="Width" Value="8" />
+                <Setter Property="MinWidth" Value="8" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ScrollBar">
+                            <Grid Background="Transparent">
+                                <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                    <Track.Thumb>
+                                        <Thumb>
+                                            <Thumb.Template>
+                                                <ControlTemplate TargetType="Thumb">
+                                                    <Border x:Name="ThumbBg" Background="#CBD5E1" CornerRadius="3" Margin="1.5,2" />
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="ThumbBg" Property="Background" Value="#94A3B8" />
+                                                        </Trigger>
+                                                        <Trigger Property="IsDragging" Value="True">
+                                                            <Setter TargetName="ThumbBg" Property="Background" Value="{StaticResource WinUiAccentBrush}" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Thumb.Template>
+                                        </Thumb>
+                                    </Track.Thumb>
+                                </Track>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+            <Trigger Property="Orientation" Value="Horizontal">
+                <Setter Property="Height" Value="8" />
+                <Setter Property="MinHeight" Value="8" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ScrollBar">
+                            <Grid Background="Transparent">
+                                <Track x:Name="PART_Track" IsDirectionReversed="False">
+                                    <Track.Thumb>
+                                        <Thumb>
+                                            <Thumb.Template>
+                                                <ControlTemplate TargetType="Thumb">
+                                                    <Border x:Name="ThumbBg" Background="#CBD5E1" CornerRadius="3" Margin="2,1.5" />
+                                                    <ControlTemplate.Triggers>
+                                                        <Trigger Property="IsMouseOver" Value="True">
+                                                            <Setter TargetName="ThumbBg" Property="Background" Value="#94A3B8" />
+                                                        </Trigger>
+                                                    </ControlTemplate.Triggers>
+                                                </ControlTemplate>
+                                            </Thumb.Template>
+                                        </Thumb>
+                                    </Track.Thumb>
+                                </Track>
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+        </Style.Triggers>
     </Style>
 </ResourceDictionary>

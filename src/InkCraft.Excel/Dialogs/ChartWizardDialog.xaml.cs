@@ -267,7 +267,9 @@ public partial class ChartWizardDialog : Window
         MatchBadgeText.Foreground = rec.CanCreateDirectly && match.IsCompatible
             ? (Brush)FindResource("WinUiSuccessTextBrush")
             : (Brush)FindResource("WinUiAccentPressedBrush");
-        DetailMatchHint.Text = match.DetailHint;
+        DetailMatchHint.Text = rec.CanCreateDirectly
+            ? match.DetailHint
+            : "该图表为表格原生类型，可通过「插入 → 图表」创建后再使用墨语「原生增强 / 样式提纯」一键美化。";
 
         RenderSampleTable(rec.SampleTable);
 

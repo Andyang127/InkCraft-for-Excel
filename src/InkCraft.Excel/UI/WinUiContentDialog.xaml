@@ -26,7 +26,7 @@
 
             <ui:WinUiTitleBar x:Name="TitleBar" Grid.Row="0" TitleText="墨语 · InkCraft" CloseRequested="CloseRequested_Click" />
 
-            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="18,4,18,12">
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="18,4,18,12">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,10">
                         <Border x:Name="IconBadge" Width="34" Height="34" CornerRadius="8"
@@ -38,7 +38,7 @@
                         </Border>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock x:Name="HeadingText" Style="{StaticResource WinUiTitleText}" FontSize="15" TextWrapping="Wrap" />
-                            <TextBlock x:Name="BodyText" Style="{StaticResource WinUiLabelText}" FontSize="12.5"
+                            <TextBlock x:Name="BodyText" Style="{StaticResource WinUiLabelText}" FontSize="12"
                                        Foreground="{StaticResource WinUiTextPrimaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
                         </StackPanel>
                     </DockPanel>
