@@ -108,7 +108,7 @@ function buildDiagnosticsText(): string {
   const version = getWpsApp()?.Version ?? 'unknown';
   const { settings, storageBackend } = loadWpsSettings(getSettingsContext());
   return [
-    'Plugin: InkCraft v0.1.0-m2',
+    'Plugin: InkCraft v0.1.0',
     `Host: WPS 表格 ${version}`,
     `SettingsStore: ${storageBackend}`,
     `Theme: ${settings.defaultThemeId} | Aux: ${settings.defaultAuxMode} | Font: ${settings.defaultFontFamily}`,

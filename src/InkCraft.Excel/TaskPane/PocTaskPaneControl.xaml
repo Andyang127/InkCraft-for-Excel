@@ -15,7 +15,7 @@
             <DockPanel Margin="0,0,0,2">
                 <TextBlock Text="墨语工作台" Style="{StaticResource WinUiTitleText}" />
                 <Border Background="{StaticResource WinUiAccentTintBrush}" CornerRadius="9" Padding="7,1.5" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <TextBlock Text="v0.1.0-m2" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource WinUiAccentPressedBrush}" />
+                    <TextBlock Text="v0.1.0" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource WinUiAccentPressedBrush}" />
                 </Border>
             </DockPanel>
             <TextBlock Text="出版级图表生成 · 智能联动刷新 · 规范自检" Style="{StaticResource WinUiCaptionText}" Margin="0,0,0,12" />

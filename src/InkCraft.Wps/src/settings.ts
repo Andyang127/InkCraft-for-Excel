@@ -127,7 +127,7 @@ function initSettingsPage(): void {
     const version = ((window.wps as any)?.EtApplication?.() ?? (window as any).Application)?.Version ?? 'unknown';
     const cur = loadWpsSettings(settingsCtx);
     const diag = [
-      'Plugin: InkCraft v0.1.0-m2',
+      'Plugin: InkCraft v0.1.0',
       `Host: WPS 表格 ${version}`,
       `SettingsStore: ${cur.storageBackend}`,
       `Theme: ${cur.settings.defaultThemeId} | Aux: ${cur.settings.defaultAuxMode} | Font: ${cur.settings.defaultFontFamily} | DPI: ${cur.settings.defaultExportDpi}`,

@@ -28,7 +28,7 @@ namespace InkCraft.Excel.Ribbon;
 [ComVisible(true)]
 public sealed class InkCraftRibbon : ExcelRibbon
 {
-    private const string AppVersion = "0.1.0-m2";
+    private const string AppVersion = "0.1.0";
     private static readonly string[] ThemeCycleOrder = { "fluent_modern", "editorial_slate", "academic_okabe" };
 
     private static readonly Dictionary<string, string> ControlIconMap = new(StringComparer.OrdinalIgnoreCase)

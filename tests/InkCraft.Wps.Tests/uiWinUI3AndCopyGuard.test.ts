@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_WPS_SETTINGS } from '../../src/InkCraft.Wps/src/config/wpsSettingsStore';
 import { FORBIDDEN_USER_COPY } from '../../src/InkCraft.Wps/src/copy/terminologyRegistry';
@@ -289,6 +290,82 @@ describe('Task 2: WinUI 3 Fluent 2 Theme & Copy Cleanliness Guard (Excel WPF + W
     for (const rel of auxFiles) {
       const content = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
       expect(content, `${rel} must not hardcode 微软雅黑 font`).not.toContain('微软雅黑');
+    }
+  });
+
+  it('executes ALL 34 WPS Ribbon onAction handlers in strict-this nativex.dll VM sandbox with zero Illegal invocation and zero stale 0.1.0-m2 tags', () => {
+    const bundlePath = path.join(REPO_ROOT, 'src', 'InkCraft.Wps', 'dist', 'ribbonHandlers.js');
+    expect(fs.existsSync(bundlePath), 'Run npm run build before verifying WPS dist bundle').toBe(true);
+    const wpsXml = fs.readFileSync(path.join(REPO_ROOT, 'src', 'InkCraft.Wps', 'ribbon.xml'), 'utf8');
+    const actionNames = Array.from(wpsXml.matchAll(/onAction="([^"]+)"/g)).map((m) => m[1]);
+    expect(actionNames.length).toBeGreaterThanOrEqual(34);
+
+    const storage = new Map<string, string>();
+    const wpsHost: any = {
+      PluginStorage: {
+        getItem(k: string) {
+          if (this !== wpsHost.PluginStorage) throw new TypeError('Illegal invocation on PluginStorage.getItem');
+          return storage.get(k) ?? '';
+        },
+        setItem(k: string, v: string) {
+          if (this !== wpsHost.PluginStorage) throw new TypeError('Illegal invocation on PluginStorage.setItem');
+          storage.set(k, v);
+        }
+      },
+      EtApplication() {
+        if (this !== wpsHost) throw new TypeError('Illegal invocation on wps.EtApplication');
+        return { Version: '12.1.0.16417', ActiveWorkbook: null, ActiveSheet: null, ActiveChart: null, Selection: null, ScreenUpdating: true };
+      },
+      CreateTaskPane(url: string) {
+        if (this !== wpsHost) throw new TypeError('Illegal invocation on wps.CreateTaskPane');
+        expect(url).toContain('taskpane.html');
+        return { Visible: true, Width: 370 };
+      },
+      ShowDialog(url: string, _title: string, _w: number, _h: number, bUseModal?: boolean) {
+        if (this !== wpsHost) throw new TypeError('Illegal invocation on wps.ShowDialog');
+        expect(url).not.toContain('#');
+        expect(url).not.toContain('?');
+        expect(bUseModal).toBe(true);
+      }
+    };
+
+    const sandbox: any = {
+      window: { location: { href: 'file:///C:/Users/Test/AppData/Roaming/kingsoft/wps/jsaddons/inkcraft/index.html' }, wps: wpsHost },
+      console,
+      Date,
+      JSON,
+      Math,
+      Number,
+      String,
+      Array,
+      Object,
+      Map,
+      Set,
+      Error,
+      TypeError
+    };
+    sandbox.globalThis = sandbox;
+    vm.runInNewContext(fs.readFileSync(bundlePath, 'utf8'), sandbox, { filename: 'ribbonHandlers.js' });
+
+    for (const fnName of actionNames) {
+      const fn = sandbox.window[fnName];
+      expect(typeof fn, `WPS ribbon handler window.${fnName} missing`).toBe('function');
+      expect(() => fn(), `WPS ribbon handler window.${fnName} threw under strict nativex.dll binding`).not.toThrow();
+    }
+
+    // Release hygiene: zero stale 0.1.0-m2 badges across runtime UI & installer
+    for (const rel of [
+      'installer/InkCraft.iss',
+      'src/InkCraft.Excel/Ribbon/InkCraftRibbon.cs',
+      'src/InkCraft.Excel/Dialogs/AboutDialog.xaml',
+      'src/InkCraft.Excel/Dialogs/SettingsDialog.xaml',
+      'src/InkCraft.Excel/TaskPane/PocTaskPaneControl.xaml',
+      'src/InkCraft.Wps/about.html',
+      'src/InkCraft.Wps/settings.html',
+      'src/InkCraft.Wps/taskpane.html'
+    ]) {
+      const text = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+      expect(text, `Stale 0.1.0-m2 version string remaining in ${rel}`).not.toContain('0.1.0-m2');
     }
   });
 });

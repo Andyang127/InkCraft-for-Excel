@@ -1,5 +1,5 @@
 ﻿#define MyAppName "墨语 · InkCraft"
-#define MyAppVersion "0.1.0-m2"
+#define MyAppVersion "0.1.0"
 #define MyAppNumericVersion "0.1.0.0"
 #define MyAppPublisher "andy127"
 #define MyAppURL "https://github.com/Andyang127/"
