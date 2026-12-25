@@ -115,6 +115,9 @@ public sealed class DesignTokens
 
     public static DesignTokens Current => LazyCurrent.Value;
 
+    public static double ComputeBulletTargetCapWidth(double axisMax) =>
+        Math.Max(1e-6, Math.Abs(axisMax) * 0.0001);
+
     public string DefaultThemeId { get; set; } = "fluent_modern";
     public UiDesignTokens Ui { get; } = new();
     public ChartPaletteTokens ChartPalette { get; } = new();

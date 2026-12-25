@@ -1,4 +1,5 @@
 using System;
+using InkCraft.Core.Design;
 using InkCraft.Core.Layout;
 using InkCraft.Core.Metadata;
 using InkCraft.Core.Styling;
@@ -8,33 +9,25 @@ namespace InkCraft.Excel.Styling;
 
 /// <summary>
 /// Publication-grade chart typography, palette, gridline, and de-noising styler
-/// aligned with shared/rules/themes.json (v0.1.0 spec §8.1).
+/// driven strictly by shared/design/design-tokens.json and shared/rules/themes.json.
 /// </summary>
 public static class ExcelChartThemeStyler
 {
-    public const string PrimaryZhFont = "微软雅黑";
-    public const int DefaultWidthPt = 460;
-    public const int DefaultHeightPt = 285;
+    public static string PrimaryZhFont => DesignTokens.Current.ChartChrome.FontZh;
+    public static int DefaultWidthPt => DesignTokens.Current.ChartChrome.CanvasWidthPt;
+    public static int DefaultHeightPt => DesignTokens.Current.ChartChrome.CanvasHeightPt;
 
-    // ink_blue_orange default theme palette
-    public static readonly int[] InkBlueOrangeSeries =
-    {
-        ExcelAuxAreaWriter.Rgb(0x1F, 0x77, 0xB4), // #1F77B4
-        ExcelAuxAreaWriter.Rgb(0xFF, 0x7F, 0x0E), // #FF7F0E
-        ExcelAuxAreaWriter.Rgb(0x2C, 0xA0, 0x2C), // #2CA02C
-        ExcelAuxAreaWriter.Rgb(0x94, 0x67, 0xBD), // #9467BD
-        ExcelAuxAreaWriter.Rgb(0x17, 0xBE, 0xCF), // #17BECF
-        ExcelAuxAreaWriter.Rgb(0x8C, 0x56, 0x4B)  // #8C564B
-    };
+    // Default calibrated Fluent Modern light series palette (preserved static field name for compatibility)
+    public static int[] InkBlueOrangeSeries => ThemeRegistry.GetTheme(DesignTokens.Current.DefaultThemeId).SeriesRgb;
 
-    public static readonly int TitleColor = ExcelAuxAreaWriter.Rgb(0x1F, 0x23, 0x28);     // #1F2328
-    public static readonly int SubtitleColor = ExcelAuxAreaWriter.Rgb(0x65, 0x6D, 0x76);  // #656D76
-    public static readonly int AxisTextColor = ExcelAuxAreaWriter.Rgb(0x42, 0x4A, 0x53);  // #424A53
-    public static readonly int GridlineColor = ExcelAuxAreaWriter.Rgb(0xE5, 0xE5, 0xE5);  // #E5E5E5
-    public static readonly int AxisLineColor = ExcelAuxAreaWriter.Rgb(0xD0, 0xD7, 0xDE);  // #D0D7DE
-    public static readonly int CardBorderColor = ExcelAuxAreaWriter.Rgb(0xE5, 0xE7, 0xEB);// #E5E7EB
-    public static readonly int AlertColor = ExcelAuxAreaWriter.Rgb(0xD6, 0x27, 0x28);     // #D62728
-    public static readonly int MutedDark = ExcelAuxAreaWriter.Rgb(0x8B, 0x94, 0x9E);      // #8B949E
+    public static int TitleColor => DesignTokens.Current.ChartChrome.TitleBgr;
+    public static int SubtitleColor => DesignTokens.Current.ChartChrome.SubtitleBgr;
+    public static int AxisTextColor => DesignTokens.Current.ChartChrome.AxisTextBgr;
+    public static int GridlineColor => DesignTokens.Current.ChartChrome.GridlineBgr;
+    public static int AxisLineColor => DesignTokens.Current.ChartChrome.AxisLineBgr;
+    public static int CardBorderColor => DesignTokens.Current.ChartChrome.CardBorderBgr;
+    public static int AlertColor => DesignTokens.Current.ChartPalette.AlertBgr;
+    public static int MutedDark => ThemeRegistry.HexToBgr(DesignTokens.Current.ChartPalette.NeutralSeriesHex);
 
     private const int XlCategory = 1;
     private const int XlValue = 2;
@@ -42,15 +35,16 @@ public static class ExcelChartThemeStyler
     private const int XlLegendPositionTop = -4160;
     private const int MsoLineDash = 4;
 
-    public static void ApplyBaseStyle(dynamic chart, string title, float titleSizePt = 13.5f, bool showLegend = false)
+    public static void ApplyBaseStyle(dynamic chart, string title, float titleSizePt = 13.0f, bool showLegend = false)
     {
+        var chrome = DesignTokens.Current.ChartChrome;
         // Clean card frame: subtle light border, pure white canvas
         try
         {
             chart.ChartArea.Format.Fill.ForeColor.RGB = ExcelAuxAreaWriter.Rgb(0xFF, 0xFF, 0xFF);
             chart.ChartArea.Format.Line.Visible = 1;
             chart.ChartArea.Format.Line.ForeColor.RGB = CardBorderColor;
-            chart.ChartArea.Format.Line.Weight = 0.75f;
+            chart.ChartArea.Format.Line.Weight = chrome.CardBorderWeightPt;
         }
         catch { /* ignore */ }
 
@@ -156,7 +150,7 @@ public static class ExcelChartThemeStyler
             {
                 axis.MajorGridlines.Format.Line.Visible = 1;
                 axis.MajorGridlines.Format.Line.ForeColor.RGB = GridlineColor;
-                axis.MajorGridlines.Format.Line.Weight = 0.75f;
+                axis.MajorGridlines.Format.Line.Weight = DesignTokens.Current.ChartChrome.GridlineWeightPt;
                 axis.MajorGridlines.Format.Line.DashStyle = MsoLineDash;
             }
 
@@ -233,7 +227,7 @@ public static class ExcelChartThemeStyler
 
         if (!string.IsNullOrEmpty(existingTitle))
         {
-            ApplyBaseStyle(ch, existingTitle, 13.5f, showLegend: TryHasLegend(ch));
+            ApplyBaseStyle(ch, existingTitle, DesignTokens.Current.ChartChrome.TitlePt, showLegend: TryHasLegend(ch));
         }
 
         var seriesCount = 0;
@@ -274,7 +268,7 @@ public static class ExcelChartThemeStyler
                         {
                             ser.Points(1).Format.Fill.Visible = 0;
                             ser.Points(1).Format.Line.Visible = 0;
-                            ser.Points(2).Format.Fill.ForeColor.RGB = TitleColor;
+                            ser.Points(2).Format.Fill.ForeColor.RGB = DesignTokens.Current.Semantic.GaugeNeedleBgr;
                             ser.Points(2).Format.Line.Visible = 0;
                             ser.Points(3).Format.Fill.Visible = 0;
                             ser.Points(3).Format.Line.Visible = 0;

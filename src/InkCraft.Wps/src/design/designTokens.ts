@@ -35,3 +35,7 @@ export const designTokens = {
     waffleEmpty: hexToBgr(rawTokens.semantic.waffleEmptyHex)
   }
 } as const;
+
+export function computeBulletTargetCapWidth(axisMax: number): number {
+  return Math.max(1e-6, Math.abs(axisMax) * 0.0001);
+}

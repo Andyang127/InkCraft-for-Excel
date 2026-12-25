@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using InkCraft.Core.Charts;
 using InkCraft.Core.Data;
+using InkCraft.Core.Design;
 using InkCraft.Core.Formula;
 using InkCraft.Core.Host;
 using InkCraft.Core.Layout;
@@ -59,17 +60,18 @@ public static class ExcelM2ChartBinder
     private const int XlGreater = 5;
     private const int XlLessEqual = 8;
 
-    private static readonly int ColorUp = ExcelAuxAreaWriter.Rgb(0x00, 0x9E, 0x73);
-    private static readonly int ColorDown = ExcelAuxAreaWriter.Rgb(0xD6, 0x27, 0x28);
-    private static readonly int ColorFlat = ExcelAuxAreaWriter.Rgb(0x94, 0xA3, 0xB8);
-    private static readonly int ColorBand1 = ExcelAuxAreaWriter.Rgb(0xD1, 0xD5, 0xDB);
-    private static readonly int ColorBand2 = ExcelAuxAreaWriter.Rgb(0xE5, 0xE7, 0xEB);
-    private static readonly int ColorBand3 = ExcelAuxAreaWriter.Rgb(0xF3, 0xF4, 0xF6);
-    private static readonly int ColorDark = ExcelAuxAreaWriter.Rgb(0x1F, 0x23, 0x28);
-    private static readonly int ColorWhite = ExcelAuxAreaWriter.Rgb(0xFF, 0xFF, 0xFF);
-    private static readonly int ColorGaugeRed = ExcelAuxAreaWriter.Rgb(0xD6, 0x27, 0x28);
-    private static readonly int ColorGaugeAmber = ExcelAuxAreaWriter.Rgb(0xFF, 0x7F, 0x0E);
-    private static readonly int ColorGaugeGreen = ExcelAuxAreaWriter.Rgb(0x00, 0x9E, 0x73);
+    private static int ColorUp => DesignTokens.Current.Semantic.SlopeUpBgr;
+    private static int ColorDown => DesignTokens.Current.Semantic.SlopeDownBgr;
+    private static int ColorFlat => DesignTokens.Current.Semantic.SlopeFlatBgr;
+    private static int ColorBand1 => DesignTokens.Current.Semantic.BulletBand1Bgr;
+    private static int ColorBand2 => DesignTokens.Current.Semantic.BulletBand2Bgr;
+    private static int ColorBand3 => DesignTokens.Current.Semantic.BulletBand3Bgr;
+    private static int ColorNeedle => DesignTokens.Current.Semantic.GaugeNeedleBgr;
+    private static int ColorWhite => ExcelAuxAreaWriter.Rgb(0xFF, 0xFF, 0xFF);
+    private static int ColorGaugeLow => DesignTokens.Current.Semantic.GaugeBand1Bgr;
+    private static int ColorGaugeMid => DesignTokens.Current.Semantic.GaugeBand2Bgr;
+    private static int ColorGaugeHigh => DesignTokens.Current.Semantic.GaugeBand3Bgr;
+    private static int ColorWaffleEmpty => DesignTokens.Current.Semantic.WaffleEmptyBgr;
 
     public static bool IsM2BinderType(string chartType) => M2AllTypes.Contains(chartType ?? string.Empty);
 
@@ -360,7 +362,13 @@ public static class ExcelM2ChartBinder
                         s.MarkerBackgroundColor = rgb;
                     }
                     catch { /* ignore */ }
-                    ExcelChartThemeStyler.StyleDataLabels(s, position: 2);
+                    ExcelChartThemeStyler.StyleDataLabels(s);
+                    try
+                    {
+                        s.Points(1).DataLabel.Position = -4131; // xlLabelPositionLeft
+                        s.Points(2).DataLabel.Position = -4152; // xlLabelPositionRight
+                    }
+                    catch { /* ignore */ }
                 }
                 ExcelChartThemeStyler.ApplyBaseStyle(ch, title, 13.5f, showLegend: true);
                 ExcelChartThemeStyler.StyleAxis(ch, XlCategory, XlPrimary, showMajorGridlines: false, showAxisLine: true);
@@ -435,10 +443,11 @@ public static class ExcelM2ChartBinder
                 sTgt.Format.Line.Visible = 0;
                 try
                 {
-                    sTgt.ErrorBar(1, 1, 1, 0.01, 0.01); // XlErrorBarDirectionY, Both, FixedValue
+                    var capWidth = DesignTokens.ComputeBulletTargetCapWidth(p.AxisMax);
+                    sTgt.ErrorBar(1, 1, 1, capWidth, capWidth); // XlErrorBarDirectionY, Both, FixedValue
                     sTgt.ErrorBars.EndStyle = 1; // xlCap
                     sTgt.ErrorBars.Format.Line.ForeColor.RGB = theme.AlertRgb;
-                    sTgt.ErrorBars.Format.Line.Weight = 3.0f;
+                    sTgt.ErrorBars.Format.Line.Weight = 2.75f;
                 }
                 catch { /* ignore */ }
                 try
@@ -455,8 +464,13 @@ public static class ExcelM2ChartBinder
                 {
                     ch.Axes(XlValue, XlPrimary).MinimumScale = 0.0;
                     ch.Axes(XlValue, XlPrimary).MaximumScale = p.AxisMax;
-                    ch.Axes(XlValue, XlSecondary).MinimumScale = 0.0;
-                    ch.Axes(XlValue, XlSecondary).MaximumScale = p.AxisMax;
+                    dynamic secVal = ch.Axes(XlValue, XlSecondary);
+                    secVal.MinimumScale = 0.0;
+                    secVal.MaximumScale = p.AxisMax;
+                    secVal.TickLabelPosition = -4142; // xlTickLabelPositionNone (avoid duplicate top axis)
+                    secVal.MajorTickMark = -4142;
+                    secVal.MinorTickMark = -4142;
+                    secVal.Format.Line.Visible = 0;
                 }
                 catch { /* ignore */ }
                 break;
@@ -484,8 +498,8 @@ public static class ExcelM2ChartBinder
                 int[] palette = p.BandCount == 1
                     ? new[] { theme.SeriesRgb[0] }
                     : p.BandCount == 3
-                        ? new[] { ColorGaugeRed, ColorGaugeAmber, ColorGaugeGreen }
-                        : new[] { ColorGaugeRed, ColorGaugeAmber, ColorBand1, theme.SeriesRgb[0], ColorGaugeGreen };
+                        ? new[] { ColorGaugeLow, ColorGaugeMid, ColorGaugeHigh }
+                        : new[] { ColorGaugeLow, ColorGaugeMid, ColorBand1, theme.SeriesRgb[0], ColorGaugeHigh };
                 for (var i = 0; i < p.BandCount; i++)
                 {
                     try { sDonut.Points(i + 1).Format.Fill.ForeColor.RGB = palette[i % palette.Length]; } catch { /* ignore */ }
@@ -508,8 +522,8 @@ public static class ExcelM2ChartBinder
                     ch.ChartGroups(2).FirstSliceAngle = (int)p.FirstSliceAngle;
                     sPtr.Points(1).Format.Fill.Visible = 0;
                     sPtr.Points(1).Format.Line.Visible = 0;
-                    sPtr.Points(2).Format.Fill.ForeColor.RGB = ColorDark;
-                    sPtr.Points(2).Format.Line.ForeColor.RGB = ColorDark;
+                    sPtr.Points(2).Format.Fill.ForeColor.RGB = ColorNeedle;
+                    sPtr.Points(2).Format.Line.ForeColor.RGB = ColorNeedle;
                     sPtr.Points(3).Format.Fill.Visible = 0;
                     sPtr.Points(3).Format.Line.Visible = 0;
                 }
@@ -611,8 +625,8 @@ public static class ExcelM2ChartBinder
             fcHi.Interior.Color = theme.SeriesRgb[0];
             fcHi.Font.Color = theme.SeriesRgb[0];
             dynamic fcLo = gridRange.FormatConditions.Add(XlCellValue, XlGreater, $"={plan.HighlightCount}");
-            fcLo.Interior.Color = ColorBand2;
-            fcLo.Font.Color = ColorBand2;
+            fcLo.Interior.Color = ColorWaffleEmpty;
+            fcLo.Font.Color = ColorWaffleEmpty;
         }
         catch { /* ignore */ }
 
@@ -623,7 +637,7 @@ public static class ExcelM2ChartBinder
                 try
                 {
                     targetSheet.Cells[gridTop + r, gridLeft + c].Interior.Color =
-                        plan.Grid[r, c] <= plan.HighlightCount ? theme.SeriesRgb[0] : ColorBand2;
+                        plan.Grid[r, c] <= plan.HighlightCount ? theme.SeriesRgb[0] : ColorWaffleEmpty;
                 }
                 catch { /* ignore */ }
             }

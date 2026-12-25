@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { designTokens } from '../../src/InkCraft.Wps/src/design/designTokens';
 import {
   createWpsChartFromSelection,
   refreshWpsChart
@@ -176,6 +177,11 @@ function createMockWb(seed: unknown[][]) {
                 Name: '', ChartType: 0, AxisGroup: 1, XValues: null, Values: null,
                 MarkerStyle: 8, MarkerSize: 6, MarkerForegroundColor: 0, MarkerBackgroundColor: 0,
                 HasDataLabels: false,
+                _errorBarCalls: [] as any[],
+                ErrorBars: { EndStyle: 0, Format: { Line: { ForeColor: { RGB: 0 }, Weight: 1 } } },
+                ErrorBar: (...args: any[]) => {
+                  s._errorBarCalls.push(args);
+                },
                 Format: { Fill: { Visible: 1, ForeColor: { RGB: 0 } }, Line: { Visible: 1, ForeColor: { RGB: 0 }, Weight: 1, DashStyle: 1 } },
                 Points: (idx: number) => {
                   if (!pts.has(idx)) {
@@ -406,6 +412,60 @@ describe('M2 Dual-Host Chart Binders (Slope, Step, Bullet, Gauge, Waffle, Panel)
         expect(ws._charts[i].Chart.Axes(1, 1).MinimumScale).toBe(1);
         expect(ws._charts[i].Chart.Axes(1, 1).MaximumScale).toBe(3);
       }
+    }
+  });
+
+  it('uses DesignTokens Fluent Light semantic palette and adaptive Bullet ErrorBar width on [0, 0.1] ratio KPIs', () => {
+    // Slope uses DesignTokens semantic BGRs (not legacy Matplotlib green/red)
+    {
+      const { wb, ws } = createMockWb([
+        ['区域', '2025', '2026'],
+        ['华东', 100, 140],
+        ['华北', 140, 110],
+        ['华南', 100, 100]
+      ]);
+      const res = createWpsChartFromSelection(wb, ws, ws.Range('A1:C4'), { chartType: 'slope' });
+      expect(res.success).toBe(true);
+      const ch = ws._charts[0].Chart;
+      expect(ch._series[0].Format.Line.ForeColor.RGB).toBe(designTokens.semanticBgr.slopeUp);
+      expect(ch._series[1].Format.Line.ForeColor.RGB).toBe(designTokens.semanticBgr.slopeDown);
+      expect(ch._series[2].Format.Line.ForeColor.RGB).toBe(designTokens.semanticBgr.slopeFlat);
+      expect(ch.Axes(2, 1).MajorGridlines.Format.Line.ForeColor.RGB).toBe(designTokens.chartChromeBgr.gridline);
+      expect(ch.Axes(2, 1).MajorGridlines.Format.Line.Weight).toBeCloseTo(designTokens.chartChrome.gridlineWeightPt, 4);
+    }
+
+    // Bullet on [0, 0.1] ratio KPI uses adaptive cap width (0.00001) and DesignTokens band/target colors
+    {
+      const { wb, ws } = createMockWb([
+        ['指标', '实际值', '目标值', '差', '中', '优'],
+        ['转化率', 0.068, 0.075, 0.04, 0.07, 0.1]
+      ]);
+      const res = createWpsChartFromSelection(wb, ws, ws.Range('A1:F2'), { chartType: 'bullet' });
+      expect(res.success).toBe(true);
+      const ch = ws._charts[0].Chart;
+      expect(ch._series[0].Format.Fill.ForeColor.RGB).toBe(designTokens.semanticBgr.bulletBand1);
+      expect(ch._series[1].Format.Fill.ForeColor.RGB).toBe(designTokens.semanticBgr.bulletBand2);
+      expect(ch._series[2].Format.Fill.ForeColor.RGB).toBe(designTokens.semanticBgr.bulletBand3);
+      const tgtSeries = ch._series[4];
+      expect(tgtSeries._errorBarCalls.length).toBe(1);
+      const capWidth = Number(tgtSeries._errorBarCalls[0][3]);
+      expect(capWidth).toBeCloseTo(0.00001, 7);
+      expect(tgtSeries.ErrorBars.Format.Line.ForeColor.RGB).toBe(designTokens.semanticBgr.bulletTarget);
+    }
+
+    // Gauge uses calibrated soft Fluent semantic bands & slate needle
+    {
+      const { wb, ws } = createMockWb([
+        ['指标', '当前值', '最小值', '最大值', '低阈', '高阈'],
+        ['达成率', 78, 0, 100, 60, 85]
+      ]);
+      const res = createWpsChartFromSelection(wb, ws, ws.Range('A1:F2'), { chartType: 'gauge' });
+      expect(res.success).toBe(true);
+      const ch = ws._charts[0].Chart;
+      expect(ch._series[0].Points(1).Format.Fill.ForeColor.RGB).toBe(designTokens.semanticBgr.gaugeBand1);
+      expect(ch._series[0].Points(2).Format.Fill.ForeColor.RGB).toBe(designTokens.semanticBgr.gaugeBand2);
+      expect(ch._series[0].Points(3).Format.Fill.ForeColor.RGB).toBe(designTokens.semanticBgr.gaugeBand3);
+      expect(ch._series[1].Points(2).Format.Fill.ForeColor.RGB).toBe(designTokens.semanticBgr.gaugeNeedle);
     }
   });
 });

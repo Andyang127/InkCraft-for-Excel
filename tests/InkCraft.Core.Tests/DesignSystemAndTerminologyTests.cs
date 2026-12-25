@@ -69,4 +69,21 @@ public class DesignSystemAndTerminologyTests
         Assert.AreEqual("墨语工作台", TerminologyRegistry.GetControlLabel("ic_btn_poc_pane"));
         Assert.AreEqual("纵轴归零", TerminologyRegistry.GetControlLabel("ic_btn_zero_y"));
     }
+
+    [TestMethod]
+    public void DesignTokens_SemanticColorsAndAdaptiveBulletCapWidth_MatchLightFluentStandard()
+    {
+        var t = DesignTokens.Current;
+        Assert.AreEqual(ThemeRegistry.HexToBgr("#2B88D8"), t.Semantic.SlopeUpBgr);
+        Assert.AreEqual(ThemeRegistry.HexToBgr("#E5874F"), t.Semantic.SlopeDownBgr);
+        Assert.AreEqual(ThemeRegistry.HexToBgr("#A3AEB9"), t.Semantic.SlopeFlatBgr);
+        Assert.AreEqual(ThemeRegistry.HexToBgr("#D9535F"), t.Semantic.BulletTargetBgr);
+        Assert.AreEqual(ThemeRegistry.HexToBgr("#EBF0F5"), t.ChartChrome.GridlineBgr);
+        Assert.AreEqual(0.5f, t.ChartChrome.GridlineWeightPt, 0.001f);
+
+        // Adaptive Bullet target cap width: ratio KPI [0, 0.1] must get 0.00001 (NOT hardcoded 0.01!)
+        Assert.AreEqual(0.00001, DesignTokens.ComputeBulletTargetCapWidth(0.1), 1e-9);
+        Assert.AreEqual(0.01, DesignTokens.ComputeBulletTargetCapWidth(100.0), 1e-9);
+        Assert.AreEqual(1e-6, DesignTokens.ComputeBulletTargetCapWidth(0.001), 1e-12);
+    }
 }

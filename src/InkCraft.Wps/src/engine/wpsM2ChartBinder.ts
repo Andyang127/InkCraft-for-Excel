@@ -7,6 +7,7 @@ import { ErrorCodes, type SeriesRoleEntry } from '../charts/types';
 import { calculateWaffle } from '../charts/waffle';
 import type { SanitizedTableResult } from '../data/dataSanitizer';
 import type { GridRect } from '../data/dynamicRangeExpander';
+import { computeBulletTargetCapWidth, designTokens } from '../design/designTokens';
 import { findCanvasSlot, type CanvasRect } from '../layout/canvasLayoutEngine';
 import {
   attachWpsChartMetadata,
@@ -62,17 +63,18 @@ const XL_CELL_VALUE = 1;
 const XL_GREATER = 5;
 const XL_LESS_EQUAL = 8;
 
-const COLOR_UP = 0x739e00;      // #009E73 (BGR)
-const COLOR_DOWN = 0x2827d6;    // #D62728 (BGR)
-const COLOR_FLAT = 0xb8a394;    // #94A3B8 (BGR)
-const COLOR_BAND1 = 0xdbd5d1;   // #D1D5DB (BGR)
-const COLOR_BAND2 = 0xebe7e5;   // #E5E7EB (BGR)
-const COLOR_BAND3 = 0xf6f4f3;   // #F3F4F6 (BGR)
-const COLOR_DARK = 0x28231f;    // #1F2328 (BGR)
+const COLOR_UP = designTokens.semanticBgr.slopeUp;
+const COLOR_DOWN = designTokens.semanticBgr.slopeDown;
+const COLOR_FLAT = designTokens.semanticBgr.slopeFlat;
+const COLOR_BAND1 = designTokens.semanticBgr.bulletBand1;
+const COLOR_BAND2 = designTokens.semanticBgr.bulletBand2;
+const COLOR_BAND3 = designTokens.semanticBgr.bulletBand3;
+const COLOR_NEEDLE = designTokens.semanticBgr.gaugeNeedle;
 const COLOR_WHITE = 0xffffff;
-const COLOR_GAUGE_RED = 0x2827d6;   // #D62728
-const COLOR_GAUGE_AMBER = 0x0e7fff; // #FF7F0E
-const COLOR_GAUGE_GREEN = 0x739e00; // #009E73
+const COLOR_GAUGE_LOW = designTokens.semanticBgr.gaugeBand1;
+const COLOR_GAUGE_MID = designTokens.semanticBgr.gaugeBand2;
+const COLOR_GAUGE_HIGH = designTokens.semanticBgr.gaugeBand3;
+const COLOR_WAFFLE_EMPTY = designTokens.semanticBgr.waffleEmpty;
 
 function colToLetters(col: number): string {
   let n = col;
@@ -384,7 +386,11 @@ export function bindM2WpsChart(
           s.MarkerForegroundColor = rgb;
           s.MarkerBackgroundColor = rgb;
         } catch { /* ignore */ }
-        styleWpsDataLabels(s, { position: 2 });
+        styleWpsDataLabels(s);
+        try {
+          s.Points(1).DataLabel.Position = -4131; // xlLabelPositionLeft
+          s.Points(2).DataLabel.Position = -4152; // xlLabelPositionRight
+        } catch { /* ignore */ }
       }
       applyWpsChartBaseStyle(ch, title, 13.5, true);
       styleWpsAxis(ch, XL_CATEGORY, XL_PRIMARY, { showMajorGridlines: false, showAxisLine: true });
@@ -453,10 +459,11 @@ export function bindM2WpsChart(
       sTgt.Format.Fill.Visible = 0;
       sTgt.Format.Line.Visible = 0;
       try {
-        sTgt.ErrorBar(1, 1, 1, 0.01, 0.01);
+        const capWidth = computeBulletTargetCapWidth(p.axisMax);
+        sTgt.ErrorBar(1, 1, 1, capWidth, capWidth);
         sTgt.ErrorBars.EndStyle = 1;
         sTgt.ErrorBars.Format.Line.ForeColor.RGB = theme.alertRgb;
-        sTgt.ErrorBars.Format.Line.Weight = 3;
+        sTgt.ErrorBars.Format.Line.Weight = 2.75;
       } catch { /* ignore */ }
       try {
         ch.ChartGroups(2).Overlap = 100;
@@ -469,8 +476,13 @@ export function bindM2WpsChart(
       try {
         ch.Axes(XL_VALUE, XL_PRIMARY).MinimumScale = 0;
         ch.Axes(XL_VALUE, XL_PRIMARY).MaximumScale = p.axisMax;
-        ch.Axes(XL_VALUE, XL_SECONDARY).MinimumScale = 0;
-        ch.Axes(XL_VALUE, XL_SECONDARY).MaximumScale = p.axisMax;
+        const secVal = ch.Axes(XL_VALUE, XL_SECONDARY);
+        secVal.MinimumScale = 0;
+        secVal.MaximumScale = p.axisMax;
+        secVal.TickLabelPosition = -4142; // xlTickLabelPositionNone
+        secVal.MajorTickMark = -4142;
+        secVal.MinorTickMark = -4142;
+        secVal.Format.Line.Visible = 0;
       } catch { /* ignore */ }
       return degradedFlags;
     }
@@ -495,8 +507,8 @@ export function bindM2WpsChart(
         p.bandCount === 1
           ? [theme.seriesRgb[0]]
           : p.bandCount === 3
-            ? [COLOR_GAUGE_RED, COLOR_GAUGE_AMBER, COLOR_GAUGE_GREEN]
-            : [COLOR_GAUGE_RED, COLOR_GAUGE_AMBER, COLOR_BAND1, theme.seriesRgb[0], COLOR_GAUGE_GREEN];
+            ? [COLOR_GAUGE_LOW, COLOR_GAUGE_MID, COLOR_GAUGE_HIGH]
+            : [COLOR_GAUGE_LOW, COLOR_GAUGE_MID, COLOR_BAND1, theme.seriesRgb[0], COLOR_GAUGE_HIGH];
       for (let i = 0; i < p.bandCount; i++) {
         try {
           sDonut.Points(i + 1).Format.Fill.ForeColor.RGB = bandPalette[i % bandPalette.length];
@@ -517,8 +529,8 @@ export function bindM2WpsChart(
         ch.ChartGroups(2).FirstSliceAngle = p.firstSliceAngle;
         sPtr.Points(1).Format.Fill.Visible = 0;
         sPtr.Points(1).Format.Line.Visible = 0;
-        sPtr.Points(2).Format.Fill.ForeColor.RGB = COLOR_DARK;
-        sPtr.Points(2).Format.Line.ForeColor.RGB = COLOR_DARK;
+        sPtr.Points(2).Format.Fill.ForeColor.RGB = COLOR_NEEDLE;
+        sPtr.Points(2).Format.Line.ForeColor.RGB = COLOR_NEEDLE;
         sPtr.Points(3).Format.Fill.Visible = 0;
         sPtr.Points(3).Format.Line.Visible = 0;
       } catch { /* ignore */ }
@@ -607,15 +619,15 @@ export function createWpsWaffleRangeVisual(
     fcHi.Interior.Color = theme.seriesRgb[0];
     fcHi.Font.Color = theme.seriesRgb[0];
     const fcLo = gridRange.FormatConditions.Add(XL_CELL_VALUE, XL_GREATER, `=${plan.highlightCount}`);
-    fcLo.Interior.Color = COLOR_BAND2;
-    fcLo.Font.Color = COLOR_BAND2;
+    fcLo.Interior.Color = COLOR_WAFFLE_EMPTY;
+    fcLo.Font.Color = COLOR_WAFFLE_EMPTY;
   } catch { /* ignore */ }
 
   for (let r = 0; r < 10; r++) {
     for (let c = 0; c < 10; c++) {
       const cell = targetSheet.Cells.Item(gridTop + r, gridLeft + c);
       try {
-        cell.Interior.Color = plan.grid[r][c] <= plan.highlightCount ? theme.seriesRgb[0] : COLOR_BAND2;
+        cell.Interior.Color = plan.grid[r][c] <= plan.highlightCount ? theme.seriesRgb[0] : COLOR_WAFFLE_EMPTY;
       } catch { /* ignore */ }
     }
   }
