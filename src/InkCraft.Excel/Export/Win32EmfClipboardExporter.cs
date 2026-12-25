@@ -89,7 +89,7 @@ public static class Win32EmfClipboardExporter
         {
             if (priorText != null)
             {
-                try { Clipboard.SetText(priorText); } catch { /* ignore */ }
+                try { Clipboard.SetDataObject(priorText, true, 5, 40); } catch { /* ignore */ }
             }
         }
     }
