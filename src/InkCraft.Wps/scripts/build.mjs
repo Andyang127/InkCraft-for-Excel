@@ -16,7 +16,11 @@ await esbuild.build({
     path.join(rootDir, 'src', 'ribbonHandlers.ts'),
     path.join(rootDir, 'src', 'taskpane.ts'),
     path.join(rootDir, 'src', 'wizard.ts'),
-    path.join(rootDir, 'src', 'trendError.ts')
+    path.join(rootDir, 'src', 'trendError.ts'),
+    path.join(rootDir, 'src', 'settings.ts'),
+    path.join(rootDir, 'src', 'about.ts'),
+    path.join(rootDir, 'src', 'choiceDialog.ts'),
+    path.join(rootDir, 'src', 'exportDialog.ts')
   ],
   outdir: distDir,
   bundle: true,
@@ -25,22 +29,36 @@ await esbuild.build({
   sourcemap: false
 });
 
-for (const file of ['ribbon.xml', 'index.html', 'taskpane.html', 'wizard.html', 'trend-error.html']) {
+for (const file of [
+  'ribbon.xml',
+  'index.html',
+  'taskpane.html',
+  'wizard.html',
+  'trend-error.html',
+  'settings.html',
+  'about.html',
+  'choice-dialog.html',
+  'export-dialog.html'
+]) {
   fs.copyFileSync(path.join(rootDir, file), path.join(distDir, file));
 }
 
 fs.copyFileSync(path.join(rootDir, 'src', 'ui', 'winui3.css'), path.join(distDir, 'winui3.css'));
 
-// Copy shared brand icons into dist/images/ (WPS JSAPI standard getImage relative folder)
+// Copy shared brand icons + hero brand_logo into dist/images/
 const srcIconsDir = path.join(repoRoot, 'shared', 'assets', 'icons');
 const dstIconsDir = path.join(distDir, 'images');
+fs.mkdirSync(dstIconsDir, { recursive: true });
 if (fs.existsSync(srcIconsDir)) {
-  fs.mkdirSync(dstIconsDir, { recursive: true });
   for (const name of fs.readdirSync(srcIconsDir)) {
     if (name.endsWith('.png')) {
       fs.copyFileSync(path.join(srcIconsDir, name), path.join(dstIconsDir, name));
     }
   }
 }
+const heroLogo = path.join(repoRoot, 'shared', 'assets', 'inkcraft-logo-256.png');
+if (fs.existsSync(heroLogo)) {
+  fs.copyFileSync(heroLogo, path.join(dstIconsDir, 'brand_logo.png'));
+}
 
-console.log('Built WPS M2 bundle (with Wizard & Ribbon icons) in', distDir);
+console.log('Built WPS M2 bundle (with Frameless WinUI 3 Settings, About, Dialogs, Wizard & 31+1 icons) in', distDir);

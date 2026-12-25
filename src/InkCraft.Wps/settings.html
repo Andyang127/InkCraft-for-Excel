@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>墨语 · 插件设置中心</title>
+  <link rel="stylesheet" href="./winui3.css" />
+  <style>
+    body { display: flex; flex-direction: column; height: 100vh; }
+    .main-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: 184px 1fr; gap: 14px; padding: 12px 14px; }
+    .nav-card { display: flex; flex-direction: column; padding: 8px; }
+    .nav-footer { margin-top: auto; background: var(--winui-subtle); border: 1px solid var(--winui-border); border-radius: 6px; padding: 9px 10px; }
+    .content-scroll { overflow-y: auto; padding-right: 4px; }
+    .hero-card { display: flex; align-items: center; gap: 14px; padding: 16px; margin-bottom: 10px; }
+    .hero-logo { width: 52px; height: 52px; border-radius: 12px; background: var(--winui-subtle); border: 1px solid var(--winui-border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .hero-logo img { width: 36px; height: 36px; }
+    .trust-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .trust-tile { border-radius: 8px; padding: 10px 11px; border: 1px solid var(--winui-border); background: var(--winui-card); }
+    .trust-tile.green { background: var(--winui-success-bg); border-color: #C4E8D8; }
+    .trust-tile.blue { background: var(--winui-accent-tint); border-color: #CDE2F6; }
+    .footer-bar { display: flex; justify-content: space-between; align-items: center; padding: 11px 16px; background: var(--winui-card); border-top: 1px solid var(--winui-border); }
+  </style>
+</head>
+<body>
+  <div class="winui-titlebar">
+    <div class="winui-titlebar-left">
+      <img src="images/brand_logo.png" onerror="this.src='images/settings.png'" alt="" />
+      <span class="winui-titlebar-title">墨语 · 插件设置中心</span>
+      <span class="winui-badge">v0.1.0-m2</span>
+    </div>
+    <button id="btnTitleClose" type="button" class="winui-titlebar-close" title="关闭">✕</button>
+  </div>
+
+  <div class="main-grid">
+    <div class="winui-card nav-card">
+      <div style="font-size:11px;color:var(--winui-text-muted);padding:4px 8px 8px;">设置分类</div>
+      <div id="navList">
+        <div class="winui-nav-item active" data-page="appearance">外观与图表</div>
+        <div class="winui-nav-item" data-page="data">数据与安全</div>
+        <div class="winui-nav-item" data-page="export">导出与交互</div>
+        <div class="winui-nav-item" data-page="diagnostics">诊断与维护</div>
+        <div class="winui-nav-item" data-page="about">关于墨语</div>
+      </div>
+      <div class="nav-footer">
+        <div style="font-size:11.5px;font-weight:600;color:var(--winui-success-text);">纯本地离线存储</div>
+        <div id="storageHint" style="font-size:10.5px;color:var(--winui-text-muted);margin-top:2px;">配置仅存本机，零数据上传。</div>
+      </div>
+    </div>
+
+    <div class="content-scroll">
+      <!-- Page 1 -->
+      <section id="page-appearance">
+        <div class="winui-title">外观与图表规范</div>
+        <div class="winui-subtitle" style="margin-bottom:12px;">定义新建与提纯图表默认采用的出版级色板、画布比例、字族与标签规范。</div>
+
+        <div class="winui-settings-card" style="flex-direction:column;align-items:stretch;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <div class="winui-settings-meta">
+              <div class="winui-settings-title">默认出版级配色主题</div>
+              <div class="winui-settings-desc">新建图表与一键提纯默认使用的浅色现代色板</div>
+            </div>
+            <div class="winui-settings-ctrl">
+              <select id="selTheme">
+                <option value="fluent_modern">Fluent 现代清朗（默认）</option>
+                <option value="editorial_slate">咨询期刊风</option>
+                <option value="academic_okabe">学术色盲友好 (Okabe-Ito)</option>
+              </select>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:8px;">
+            <span style="font-size:11px;color:var(--winui-text-muted);">当前色板预览：</span>
+            <div id="swatchPreview" class="winui-swatches"></div>
+          </div>
+        </div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">默认画布尺寸预设</div>
+            <div class="winui-settings-desc">匹配报告、PPT 宽屏、Word 双栏或仪表板卡片尺寸</div>
+          </div>
+          <div class="winui-settings-ctrl">
+            <select id="selCanvasPreset">
+              <option value="standard_report">标准报告 (480×300 pt)</option>
+              <option value="ppt_widescreen">PPT 宽屏 16:9 (560×315 pt)</option>
+              <option value="word_a4_half">Word A4 双栏 (360×240 pt)</option>
+              <option value="dashboard_card">仪表板卡片 (440×272 pt)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">默认图表字族</div>
+            <div class="winui-settings-desc">应用于图表标题、坐标轴刻度与数据标签</div>
+          </div>
+          <div class="winui-settings-ctrl">
+            <select id="selFontFamily">
+              <option value="Microsoft YaHei UI">Microsoft YaHei UI（推荐）</option>
+              <option value="微软雅黑">微软雅黑（经典中文）</option>
+              <option value="等线">等线 (DengXian)</option>
+              <option value="Segoe UI">Segoe UI（英文报告）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">建图自动执行出版级样式提纯</div>
+            <div class="winui-settings-desc">自动清理冗余外框并应用 0.5pt 淡雅虚线网格</div>
+          </div>
+          <label class="winui-switch"><input id="chkAutoPolish" type="checkbox" /><span class="winui-switch-track"></span></label>
+        </div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">默认显示关键数据标签</div>
+            <div class="winui-settings-desc">新建图表时为关键主系列开启无遮挡数据标签</div>
+          </div>
+          <label class="winui-switch"><input id="chkShowLabels" type="checkbox" /><span class="winui-switch-track"></span></label>
+        </div>
+      </section>
+
+      <!-- Page 2 -->
+      <section id="page-data" class="hidden">
+        <div class="winui-title">数据引擎与安全策略</div>
+        <div class="winui-subtitle" style="margin-bottom:12px;">控制辅助计算区落位、筛选隐藏行口径以及样式回滚历史深度。</div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">默认辅助数据区放置位置</div>
+            <div class="winui-settings-desc">推荐独立辅助表，彻底避免侵占业务表列宽</div>
+          </div>
+          <div class="winui-settings-ctrl">
+            <select id="selAuxMode">
+              <option value="dedicatedSheet">独立 _InkCraft_Data 表（推荐）</option>
+              <option value="sameSheetRight">当前表安全右侧留白区</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">自动隐藏 _InkCraft_Data 辅助表</div>
+            <div class="winui-settings-desc">建图或刷新后自动隐藏独立辅助表，保持工作簿整洁</div>
+          </div>
+          <label class="winui-switch"><input id="chkHideAux" type="checkbox" /><span class="winui-switch-track"></span></label>
+        </div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">统计与建图包含筛选隐藏行</div>
+            <div class="winui-settings-desc">关闭时仅按可见单元格计算，开启后包含筛选隐藏数据</div>
+          </div>
+          <label class="winui-switch"><input id="chkIncludeHidden" type="checkbox" /><span class="winui-switch-track"></span></label>
+        </div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">样式撤销回滚栈容量</div>
+            <div class="winui-settings-desc">每个工作簿保留最近 N 次样式提纯/原生增强前快照</div>
+          </div>
+          <div class="winui-settings-ctrl">
+            <select id="selRollbackCap">
+              <option value="5">最近 5 次快照</option>
+              <option value="10">最近 10 次快照</option>
+              <option value="20">最近 20 次快照（推荐）</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- Page 3 -->
+      <section id="page-export" class="hidden">
+        <div class="winui-title">导出与交互体验</div>
+        <div class="winui-subtitle" style="margin-bottom:12px;">配置导出命名规则、默认分辨率偏好与操作反馈方式。</div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">默认导出分辨率偏好 (DPI)</div>
+            <div class="winui-settings-desc">注：WPS 原生 Export 接口固定 96 DPI，Excel 端完整支持 150/300/600 DPI</div>
+          </div>
+          <div class="winui-settings-ctrl">
+            <select id="selExportDpi">
+              <option value="150">150 DPI（屏幕汇报）</option>
+              <option value="300">300 DPI（论文报告）</option>
+              <option value="600">600 DPI（出版印刷）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="winui-settings-card" style="flex-direction:column;align-items:stretch;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <div class="winui-settings-meta">
+              <div class="winui-settings-title">导出文件命名模板</div>
+              <div class="winui-settings-desc">支持变量：{ChartType}、{Date}、{Time}</div>
+            </div>
+            <div class="winui-settings-ctrl" style="min-width:210px;">
+              <input id="txtFileTemplate" type="text" />
+            </div>
+          </div>
+          <div id="filePreview" style="font-size:11px;color:var(--winui-accent-pressed);margin-top:6px;"></div>
+        </div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">操作成功反馈方式</div>
+            <div class="winui-settings-desc">轻量提示自动消隐不打断工作；错误与警告始终弹窗提醒</div>
+          </div>
+          <div class="winui-settings-ctrl">
+            <select id="selFeedbackMode">
+              <option value="toast">轻量浮层通知（推荐）</option>
+              <option value="dialog">WinUI 3 确认弹窗</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">建图后自动展开「墨语工作台」</div>
+            <div class="winui-settings-desc">生成图表后自动打开侧边栏进行换肤与联动刷新</div>
+          </div>
+          <label class="winui-switch"><input id="chkAutoOpenPane" type="checkbox" /><span class="winui-switch-track"></span></label>
+        </div>
+      </section>
+
+      <!-- Page 4 -->
+      <section id="page-diagnostics" class="hidden">
+        <div class="winui-title">诊断、日志与重置</div>
+        <div class="winui-subtitle" style="margin-bottom:12px;">管理本地诊断级别、快速复制脱敏环境信息或恢复出厂设置。</div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">本地日志记录级别</div>
+            <div class="winui-settings-desc">控制错误与警告记录详细程度</div>
+          </div>
+          <div class="winui-settings-ctrl">
+            <select id="selLogLevel">
+              <option value="Error">Error（仅异常错误）</option>
+              <option value="Warn">Warn（警告与错误）</option>
+              <option value="Info">Info（完整排查）</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="winui-settings-card" style="border-color:#F2C4C9;background:#FFFBFB;">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title" style="color:var(--winui-error-text);">恢复全部默认设置</div>
+            <div class="winui-settings-desc">将所有外观、数据与导出偏好还原为出厂推荐值</div>
+          </div>
+          <button id="btnReset" type="button" class="winui-btn danger">恢复默认</button>
+        </div>
+      </section>
+
+      <!-- Page 5 -->
+      <section id="page-about" class="hidden">
+        <div class="winui-card hero-card">
+          <div class="hero-logo"><img src="images/brand_logo.png" onerror="this.src='images/about.png'" alt="" /></div>
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="font-size:18px;font-weight:600;">墨语 · InkCraft</span>
+              <span class="winui-badge">v0.1.0-m2</span>
+              <span class="winui-badge match">MIT 开源</span>
+            </div>
+            <div class="winui-subtitle">面向 Microsoft Excel 与 WPS 表格的出版级专业图表与数据规范引擎</div>
+          </div>
+        </div>
+
+        <div class="trust-grid">
+          <div class="trust-tile green">
+            <div style="font-weight:600;color:var(--winui-success-text);font-size:12px;">纯本地离线</div>
+            <div style="font-size:10.5px;color:var(--winui-text-secondary);margin-top:2px;">零联网请求 · 零数据上传</div>
+          </div>
+          <div class="trust-tile blue">
+            <div style="font-weight:600;color:var(--winui-accent-pressed);font-size:12px;">零提权部署</div>
+            <div style="font-size:10.5px;color:var(--winui-text-secondary);margin-top:2px;">用户态安装 · 兼容原有插件</div>
+          </div>
+          <div class="trust-tile">
+            <div style="font-weight:600;font-size:12px;">17 款专业图表</div>
+            <div style="font-size:10.5px;color:var(--winui-text-secondary);margin-top:2px;">统计 · 衍生 · 原生增强闭环</div>
+          </div>
+        </div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">作者与联系邮箱</div>
+            <div class="winui-settings-desc">【浅醉·墨语】Andy_127  ·  ypj127@163.com</div>
+          </div>
+          <button id="btnCopyEmail" type="button" class="winui-btn">复制邮箱</button>
+        </div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">开源仓库与许可协议</div>
+            <div class="winui-settings-desc">https://github.com/Andyang127/  ·  MIT License</div>
+          </div>
+          <button id="btnCopyRepo" type="button" class="winui-btn">复制地址</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span id="statusMsg" style="font-size:11.5px;color:var(--winui-success-text);"></span>
+    <div style="display:flex;gap:8px;">
+      <button id="btnCancel" type="button" class="winui-btn">取消</button>
+      <button id="btnSave" type="button" class="winui-btn primary">保存并生效</button>
+    </div>
+  </div>
+  <script src="settings.js"></script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>墨语 · InkCraft</title>
+  <link rel="stylesheet" href="./winui3.css" />
+  <style>
+    body { display: flex; flex-direction: column; height: 100vh; }
+    .body-wrap { flex: 1; overflow-y: auto; padding: 16px 18px; }
+    .hdr-row { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+    .icon-box { width: 34px; height: 34px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 700; flex-shrink: 0; }
+    .icon-box.info { background: var(--winui-accent-tint); color: var(--winui-accent-pressed); }
+    .icon-box.success { background: var(--winui-success-bg); color: var(--winui-success-text); }
+    .icon-box.warning { background: var(--winui-warning-bg); color: var(--winui-warning-text); }
+    .icon-box.error { background: var(--winui-error-bg); color: var(--winui-error-text); }
+    .heading { font-size: 15px; font-weight: 600; color: var(--winui-text-primary); }
+    .msg-body { font-size: 12.5px; color: var(--winui-text-secondary); margin-top: 5px; white-space: pre-wrap; }
+    .footer-bar { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; background: var(--winui-card); border-top: 1px solid var(--winui-border); }
+  </style>
+</head>
+<body>
+  <div class="winui-titlebar">
+    <div class="winui-titlebar-left">
+      <img src="images/brand_logo.png" onerror="this.src='images/about.png'" alt="" />
+      <span id="titleBarText" class="winui-titlebar-title">墨语 · InkCraft</span>
+    </div>
+    <button id="btnTitleClose" type="button" class="winui-titlebar-close" title="关闭">✕</button>
+  </div>
+
+  <div class="body-wrap">
+    <div class="hdr-row">
+      <div id="iconBox" class="icon-box info">i</div>
+      <div>
+        <div id="headingText" class="heading">提示</div>
+        <div id="bodyText" class="msg-body"></div>
+      </div>
+    </div>
+    <div id="warningsBox" class="winui-infobar warning hidden" style="margin-bottom:10px;white-space:pre-wrap;"></div>
+    <div id="choiceContainer"></div>
+  </div>
+
+  <div class="footer-bar">
+    <button id="btnSecondary" type="button" class="winui-btn hidden">取消</button>
+    <button id="btnPrimary" type="button" class="winui-btn primary">确定</button>
+  </div>
+  <script src="choiceDialog.js"></script>
+</body>
+</html>

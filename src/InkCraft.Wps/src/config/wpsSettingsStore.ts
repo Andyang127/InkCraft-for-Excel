@@ -6,6 +6,15 @@ export interface WpsInkCraftSettings {
   defaultCanvasPreset: string;
   defaultExportDpi: 150 | 300 | 600;
   logLevel: 'Error' | 'Warn' | 'Info';
+  defaultFontFamily: string;
+  autoApplyPolishOnCreate: boolean;
+  showDataLabelsByDefault: boolean;
+  hideDedicatedAuxSheet: boolean;
+  styleRollbackCapacity: 5 | 10 | 20;
+  defaultExportFormat: 'png' | 'emf';
+  exportFileNameTemplate: string;
+  successFeedbackMode: 'toast' | 'dialog';
+  autoOpenTaskPaneOnCreate: boolean;
 }
 
 export interface WpsFileSystemLike {
@@ -32,12 +41,42 @@ export const DEFAULT_WPS_SETTINGS: WpsInkCraftSettings = {
   defaultThemeId: 'fluent_modern',
   defaultCanvasPreset: 'standard_report',
   defaultExportDpi: 300,
-  logLevel: 'Warn'
+  logLevel: 'Warn',
+  defaultFontFamily: 'Microsoft YaHei UI',
+  autoApplyPolishOnCreate: true,
+  showDataLabelsByDefault: true,
+  hideDedicatedAuxSheet: false,
+  styleRollbackCapacity: 20,
+  defaultExportFormat: 'png',
+  exportFileNameTemplate: 'InkCraft_{ChartType}_{Date}',
+  successFeedbackMode: 'toast',
+  autoOpenTaskPaneOnCreate: false
 };
 
 const LOCAL_STORAGE_KEY = 'inkcraft.settings.v1';
 
+export function formatWpsExportFileName(
+  template: string | undefined,
+  chartType: string | undefined,
+  extension: 'png' | 'emf' = 'png',
+  now: Date = new Date()
+): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const dateStr = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
+  const timeStr = `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const tpl = (template || 'InkCraft_{ChartType}_{Date}').trim() || 'InkCraft_{ChartType}_{Date}';
+  const ct = (chartType || 'Chart').trim() || 'Chart';
+  const raw = tpl
+    .replace(/\{ChartType\}/g, ct)
+    .replace(/\{Date\}/g, dateStr)
+    .replace(/\{Time\}/g, timeStr);
+  const safeBase = raw.replace(/[\\/:*?"<>|]+/g, '_').replace(/^[_ ]+|[_ ]+$/g, '') || `InkCraft_${ct}_${dateStr}`;
+  const ext = extension === 'emf' ? 'emf' : 'png';
+  return `${safeBase}.${ext}`;
+}
+
 function normalizeSettings(raw: Partial<WpsInkCraftSettings> | null | undefined): WpsInkCraftSettings {
+  const cap = raw?.styleRollbackCapacity;
   return {
     schemaVersion: 1,
     defaultAuxMode: raw?.defaultAuxMode === 'dedicatedSheet' ? 'dedicatedSheet' : 'sameSheetRight',
@@ -45,7 +84,16 @@ function normalizeSettings(raw: Partial<WpsInkCraftSettings> | null | undefined)
     defaultThemeId: raw?.defaultThemeId || 'fluent_modern',
     defaultCanvasPreset: raw?.defaultCanvasPreset || 'standard_report',
     defaultExportDpi: raw?.defaultExportDpi === 150 || raw?.defaultExportDpi === 600 ? raw.defaultExportDpi : 300,
-    logLevel: raw?.logLevel === 'Error' || raw?.logLevel === 'Info' ? raw.logLevel : 'Warn'
+    logLevel: raw?.logLevel === 'Error' || raw?.logLevel === 'Info' ? raw.logLevel : 'Warn',
+    defaultFontFamily: (raw?.defaultFontFamily || '').trim() || 'Microsoft YaHei UI',
+    autoApplyPolishOnCreate: raw?.autoApplyPolishOnCreate !== false,
+    showDataLabelsByDefault: raw?.showDataLabelsByDefault !== false,
+    hideDedicatedAuxSheet: Boolean(raw?.hideDedicatedAuxSheet),
+    styleRollbackCapacity: cap === 5 || cap === 10 || cap === 20 ? cap : 20,
+    defaultExportFormat: raw?.defaultExportFormat === 'emf' ? 'emf' : 'png',
+    exportFileNameTemplate: (raw?.exportFileNameTemplate || '').trim() || 'InkCraft_{ChartType}_{Date}',
+    successFeedbackMode: raw?.successFeedbackMode === 'dialog' ? 'dialog' : 'toast',
+    autoOpenTaskPaneOnCreate: Boolean(raw?.autoOpenTaskPaneOnCreate)
   };
 }
 
