@@ -104,7 +104,7 @@ public static class ExcelStyleRollbackManager
     private static void RestoreSingleChart(dynamic chartObj, InkCraftMetadata? meta, ChartStyleSnapshot snap)
     {
         dynamic ch = chartObj.Chart;
-        try { ch.ChartArea.Format.Line.Visible = snap.ChartAreaBorderVisible ? 1 : 0; } catch { /* ignore */ }
+        try { ch.ChartArea.Format.Line.Visible = snap.ChartAreaBorderVisible ? -1 : 0; } catch { /* ignore */ }
         try
         {
             ch.HasLegend = snap.HasLegend;
@@ -148,7 +148,7 @@ public static class ExcelStyleRollbackManager
         if (meta == null) return set;
         foreach (var r in meta.SeriesRoles)
         {
-            if (r.Role is "transparentSpacer" or "thresholdBand" or "referenceLine" or "labelHelper")
+            if (r.Role is "transparentSpacer" or "thresholdBand" or "referenceLine" or "labelHelper" or "outlier")
             {
                 set.Add(r.Index);
             }

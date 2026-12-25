@@ -9,7 +9,7 @@ import {
 
 const XL_VALUE = 2;
 const XL_PRIMARY = 1;
-const PROTECTED_ROLES = new Set(['transparentSpacer', 'thresholdBand', 'referenceLine', 'labelHelper']);
+const PROTECTED_ROLES = new Set(['transparentSpacer', 'thresholdBand', 'referenceLine', 'labelHelper', 'outlier']);
 
 export const globalWpsStyleSnapshotStore = new StyleSnapshotStore(20);
 
@@ -68,7 +68,7 @@ function captureSingle(chartObj: any, meta: WpsMetadataPayload | null): ChartSty
 
 function restoreSingle(chartObj: any, meta: WpsMetadataPayload | null, snap: ChartStyleSnapshot): void {
   const ch = chartObj.Chart;
-  try { if (snap.chartAreaBorderVisible !== undefined) ch.ChartArea.Format.Line.Visible = snap.chartAreaBorderVisible ? 1 : 0; } catch { /* ignore */ }
+  try { if (snap.chartAreaBorderVisible !== undefined) ch.ChartArea.Format.Line.Visible = snap.chartAreaBorderVisible ? -1 : 0; } catch { /* ignore */ }
   try { if (snap.hasLegend !== undefined) ch.HasLegend = snap.hasLegend; } catch { /* ignore */ }
   try {
     if (snap.valueAxisNumberFormat) {

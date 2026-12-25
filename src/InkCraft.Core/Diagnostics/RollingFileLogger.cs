@@ -76,10 +76,23 @@ public sealed class RollingFileLogger
         {
             try
             {
-                if (!File.Exists(_logPath)) return "(无错误日志)";
-                var lines = File.ReadAllLines(_logPath, Encoding.UTF8);
-                var last = lines.LastOrDefault(l => l.Contains("[ERROR]")) ?? lines.LastOrDefault() ?? "(无错误日志)";
-                return PathRedactor.Redact(last);
+                string? fallbackLine = null;
+                for (var archive = 0; archive <= _maxArchives; archive++)
+                {
+                    var path = archive == 0 ? _logPath : $"{_logPath}.{archive}";
+                    if (!File.Exists(path)) continue;
+                    var lines = File.ReadAllLines(path, Encoding.UTF8);
+                    var err = lines.LastOrDefault(l => l.Contains("[ERROR]"));
+                    if (!string.IsNullOrEmpty(err))
+                    {
+                        return PathRedactor.Redact(err!);
+                    }
+                    if (archive == 0)
+                    {
+                        fallbackLine = lines.LastOrDefault();
+                    }
+                }
+                return string.IsNullOrEmpty(fallbackLine) ? "(无错误日志)" : PathRedactor.Redact(fallbackLine!);
             }
             catch
             {

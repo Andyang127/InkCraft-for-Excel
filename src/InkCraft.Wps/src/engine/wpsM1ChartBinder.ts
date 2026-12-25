@@ -429,14 +429,14 @@ export function bindM1WpsChart(
       ch.ChartType = XL_BAR_CLUSTERED;
 
       const sLeft = ch.SeriesCollection().NewSeries();
-      sLeft.Name = '左侧';
+      sLeft.Name = String(payload.matrix[0]?.[1] ?? '左侧');
       sLeft.XValues = catRng;
       sLeft.Values = ws.Range(ws.Cells.Item(r1, aux.startCol + 1), ws.Cells.Item(r2, aux.startCol + 1));
       sLeft.Format.Fill.ForeColor.RGB = theme.seriesRgb[0];
       styleWpsDataLabels(sLeft, { numberFormat: p.axisNumberFormat });
 
       const sRight = ch.SeriesCollection().NewSeries();
-      sRight.Name = '右侧';
+      sRight.Name = String(payload.matrix[0]?.[2] ?? '右侧');
       sRight.XValues = catRng;
       sRight.Values = ws.Range(ws.Cells.Item(r1, aux.startCol + 2), ws.Cells.Item(r2, aux.startCol + 2));
       sRight.Format.Fill.ForeColor.RGB = theme.accentRgb[1] ?? theme.seriesRgb[1];

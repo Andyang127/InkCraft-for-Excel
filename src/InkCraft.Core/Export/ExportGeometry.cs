@@ -38,9 +38,11 @@ public static class ExportGeometry
 {
     public const double PointsPerInch = 72.0;
 
+    public const int MaxSupportedDpi = 1200;
+
     public static ExportPixelSize CalculatePixelSize(double widthPt, double heightPt, int dpi)
     {
-        var safeDpi = dpi <= 0 ? 300 : dpi;
+        var safeDpi = dpi <= 0 ? 300 : Math.Min(dpi, MaxSupportedDpi);
         var w = Math.Max(1, (int)Math.Round(widthPt * safeDpi / PointsPerInch, MidpointRounding.AwayFromZero));
         var h = Math.Max(1, (int)Math.Round(heightPt * safeDpi / PointsPerInch, MidpointRounding.AwayFromZero));
         return new ExportPixelSize(w, h);

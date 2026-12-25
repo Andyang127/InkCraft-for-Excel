@@ -116,6 +116,16 @@ public static class ExcelChartExportService
 
     public static ChartExportResult ExportRangeVisual(dynamic rangeObj, ChartExportOptions options)
     {
+        if (rangeObj == null)
+        {
+            return new ChartExportResult { Success = false, ErrorCode = ErrorCodes.NoSupportedObjectSelected, Message = "请先选中需要导出的区域微图。" };
+        }
+
+        if (string.IsNullOrWhiteSpace(options.OutputPath))
+        {
+            return new ChartExportResult { Success = false, ErrorCode = ErrorCodes.EmptyOrInvalidSelection, Message = "导出路径为空。" };
+        }
+
         try
         {
             var dir = Path.GetDirectoryName(options.OutputPath);

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>墨语 · 图表选型向导</title>
+  <style>
+    body { margin: 0; padding: 14px; font-family: "Microsoft YaHei UI", sans-serif; background: #f8fafc; color: #1f2328; font-size: 13px; }
+    h2 { margin: 0 0 4px 0; font-size: 16px; }
+    .sub { color: #59636e; font-size: 12px; margin-bottom: 12px; }
+    .grid { display: grid; grid-template-columns: 190px 210px 1fr; gap: 10px; height: 340px; }
+    .panel { background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px; display: flex; flex-direction: column; overflow: hidden; }
+    .panel h3 { margin: 0 0 6px 0; font-size: 12.5px; color: #334155; }
+    .list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
+    .item { padding: 6px 8px; border-radius: 4px; cursor: pointer; border: 1px solid transparent; }
+    .item:hover { background: #f1f5f9; }
+    .item.active { background: #e8f1fb; border-color: #1f77b4; color: #1f77b4; font-weight: 600; }
+    .detail { margin-top: 8px; background: #f1f5f9; border-radius: 6px; padding: 10px; font-size: 12px; }
+    .detail .title { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+    .detail .badge { color: #1f77b4; font-size: 11px; margin-bottom: 6px; }
+    .footer { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+    .status { font-size: 12px; color: #59636e; }
+    button { padding: 7px 14px; border-radius: 5px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; font-family: inherit; }
+    button.primary { background: #1f77b4; color: #fff; border-color: #1f77b4; font-weight: 600; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <h2>按分析目的选择最合适的专业图表</h2>
+  <div class="sub">依次选择「1. 分析目标」→「2. 数据场景」→「3. 推荐图表」，支持直接基于当前选区一键生成。</div>
+  <div class="grid">
+    <div class="panel"><h3>1. 分析目标</h3><div id="goalList" class="list"></div></div>
+    <div class="panel"><h3>2. 数据与场景特征</h3><div id="branchList" class="list"></div></div>
+    <div class="panel">
+      <h3>3. 推荐图表</h3>
+      <div id="chartList" class="list" style="max-height:130px"></div>
+      <div class="detail">
+        <div id="detailTitle" class="title"></div>
+        <div id="detailTier" class="badge"></div>
+        <div><strong>所需数据列结构：</strong><span id="detailCols"></span></div>
+        <div id="detailHint" style="margin-top:6px;color:#59636e;"></div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <div id="wizardStatus" class="status">请先在表格中选中包含表头的连续数据区。</div>
+    <div>
+      <button id="btnClose" type="button">关闭</button>
+      <button id="btnCreate" type="button" class="primary">一键生成所选图表</button>
+    </div>
+  </div>
+  <script src="wizard.js"></script>
+</body>
+</html>

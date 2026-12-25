@@ -98,6 +98,28 @@
       }
     },
     {
+      "id": "spc_true_negative_lcl_clamped_to_zero",
+      "mode": "IMR",
+      "clampLclToZero": true,
+      "includeMrChart": false,
+      "points": [
+        { "label": "1", "value": 2 },
+        { "label": "2", "value": 10 },
+        { "label": "3", "value": 2 },
+        { "label": "4", "value": 10 }
+      ],
+      "expected": {
+        "success": true,
+        "validCount": 4,
+        "cl": 6.0,
+        "mrBar": 8.0,
+        "ucl": 27.28,
+        "lcl": 0.0,
+        "outlierIndices": [],
+        "warningCodes": []
+      }
+    },
+    {
       "id": "spc_insufficient_n_fails_E011",
       "mode": "IMR",
       "clampLclToZero": false,

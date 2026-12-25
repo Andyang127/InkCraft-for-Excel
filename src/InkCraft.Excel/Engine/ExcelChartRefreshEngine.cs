@@ -582,7 +582,7 @@ public static class ExcelChartRefreshEngine
             var dataRangeA1 = ExcelTransactionalAuxManager.FormatA1Rect(dataRect);
             var vals = sanitized.CleanRows.Select(r => Convert.ToDouble(r[0])).ToArray();
             var res = HistogramCalculator.Calculate(vals, new HistogramOptions { SourceRangeRef = SheetNameEscaper.BuildRangeRef(sourceSheetName, dataRangeA1) });
-            if (!res.Success) throw new InvalidOperationException(res.ErrorMessage);
+            if (!res.Success) throw new InvalidOperationException($"[{res.ErrorCode}] {res.ErrorMessage}");
             var m = new object[res.Value!.Bins.Count + 1, 2];
             var f = new object[res.Value.Bins.Count, 1];
             m[0, 0] = "分箱区间"; m[0, 1] = "频数(COUNTIFS)";
@@ -608,7 +608,7 @@ public static class ExcelChartRefreshEngine
                 });
             }
             var res = BoxplotCalculator.Calculate(groups);
-            if (!res.Success) throw new InvalidOperationException(res.ErrorMessage);
+            if (!res.Success) throw new InvalidOperationException($"[{res.ErrorCode}] {res.ErrorMessage}");
             var bPlan = res.Value!;
             var m = new object[bPlan.Groups.Count + 1, 7];
             m[0, 0] = "分组"; m[0, 1] = "底座(Q1)"; m[0, 2] = "下箱体"; m[0, 3] = "上箱体"; m[0, 4] = "下须误差"; m[0, 5] = "上须误差"; m[0, 6] = "均值";
@@ -637,7 +637,7 @@ public static class ExcelChartRefreshEngine
                 Height = r.Length > 2 ? Convert.ToDouble(r[2]) : Convert.ToDouble(r[1])
             }).ToArray();
             var res = MekkoCalculator.Calculate(items);
-            if (!res.Success) throw new InvalidOperationException(res.ErrorMessage);
+            if (!res.Success) throw new InvalidOperationException($"[{res.ErrorCode}] {res.ErrorMessage}");
             var p = res.Value!;
             var m = new object[p.MatrixRows.Count + 1, p.Categories.Count + 1];
             m[0, 0] = "";
@@ -658,7 +658,7 @@ public static class ExcelChartRefreshEngine
                 Value = Convert.ToDouble(r[1])
             }).ToArray();
             var res = RoseCalculator.Calculate(items, new RoseOptions { Scaling = RoseScalingMode.Area, TotalVertices = 360 });
-            if (!res.Success) throw new InvalidOperationException(res.ErrorMessage);
+            if (!res.Success) throw new InvalidOperationException($"[{res.ErrorCode}] {res.ErrorMessage}");
             var p = res.Value!;
             var m = new object[p.Vertices.Count + 1, p.Sectors.Count + 1];
             m[0, 0] = "";

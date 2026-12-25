@@ -14,7 +14,8 @@ fs.mkdirSync(distDir, { recursive: true });
 await esbuild.build({
   entryPoints: [
     path.join(rootDir, 'src', 'ribbonHandlers.ts'),
-    path.join(rootDir, 'src', 'taskpane.ts')
+    path.join(rootDir, 'src', 'taskpane.ts'),
+    path.join(rootDir, 'src', 'wizard.ts')
   ],
   outdir: distDir,
   bundle: true,
@@ -23,7 +24,7 @@ await esbuild.build({
   sourcemap: false
 });
 
-for (const file of ['ribbon.xml', 'index.html', 'taskpane.html']) {
+for (const file of ['ribbon.xml', 'index.html', 'taskpane.html', 'wizard.html']) {
   fs.copyFileSync(path.join(rootDir, file), path.join(distDir, file));
 }
 
@@ -39,4 +40,4 @@ if (fs.existsSync(srcIconsDir)) {
   }
 }
 
-console.log('Built WPS M1 bundle (with Ribbon icons) in', distDir);
+console.log('Built WPS M2 bundle (with Wizard & Ribbon icons) in', distDir);

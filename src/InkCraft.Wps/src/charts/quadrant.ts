@@ -59,6 +59,12 @@ export function calculateQuadrant(
   let xCross: number;
   let yCross: number;
   if (mode === 'custom' && options.customXCross !== undefined && options.customYCross !== undefined) {
+    if (!Number.isFinite(options.customXCross) || !Number.isFinite(options.customYCross)) {
+      return calcFail(
+        ErrorCodes.InvalidNumericOrDomainValue,
+        '四象限图自定义十字准线坐标包含非法数值（NaN/Infinity）。'
+      );
+    }
     xCross = options.customXCross;
     yCross = options.customYCross;
   } else if (mode === 'median') {
