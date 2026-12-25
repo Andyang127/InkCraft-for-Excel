@@ -49,7 +49,7 @@ describe('M1 Ribbon Activation, Brand .ico & WPS Icon Pack', () => {
     }
   });
 
-  it('ships valid multi-size inkcraft.ico and resolves every image="..." in WPS ribbon.xml to a real PNG', () => {
+  it('ships valid multi-size inkcraft.ico and binds every WPS ribbon control via getImage="GetImage" -> images/*.png', async () => {
     const icoPath = path.join(REPO_ROOT, 'shared', 'assets', 'inkcraft.ico');
     expect(fs.existsSync(icoPath), 'shared/assets/inkcraft.ico missing').toBe(true);
     const icoBytes = fs.readFileSync(icoPath);
@@ -61,13 +61,21 @@ describe('M1 Ribbon Activation, Brand .ico & WPS Icon Pack', () => {
     expect(icoBytes[3]).toBe(0x00);
 
     const xml = fs.readFileSync(path.join(REPO_ROOT, 'src', 'InkCraft.Wps', 'ribbon.xml'), 'utf8');
-    const imageMatches = Array.from(xml.matchAll(/image="([^"]+)"/g)).map((m) => m[1]);
-    expect(imageMatches.length).toBeGreaterThanOrEqual(16);
+    // WPS JSAPI requires dynamic getImage="GetImage" callback (static image="..." is ignored without loadImage)
+    expect(xml).not.toMatch(/\simage="/);
+    const getImageMatches = Array.from(xml.matchAll(/<(?:button|menu)\s+[^>]*id="([^"]+)"[^>]*getImage="GetImage"/g)).map(
+      (m) => m[1]
+    );
+    expect(getImageMatches.length).toBeGreaterThanOrEqual(18);
 
-    for (const rel of imageMatches) {
+    // Import ribbon icon resolver and verify every control resolves to images/<name>.png backed by a real PNG
+    const { resolveWpsControlImage } = await import('../../src/InkCraft.Wps/src/ribbonIcons');
+    for (const ctrlId of getImageMatches) {
+      const rel = resolveWpsControlImage(ctrlId);
+      expect(rel, `Control ${ctrlId} must resolve to images/<name>.png`).toMatch(/^images\/[a-z0-9_]+\.png$/);
       const iconName = path.basename(rel);
       const pngPath = path.join(REPO_ROOT, 'shared', 'assets', 'icons', iconName);
-      expect(fs.existsSync(pngPath), `Missing icon PNG for ${rel}`).toBe(true);
+      expect(fs.existsSync(pngPath), `Missing icon PNG for ${ctrlId} -> ${rel}`).toBe(true);
       const pngBytes = fs.readFileSync(pngPath);
       expect(pngBytes[0]).toBe(0x89);
       expect(pngBytes[1]).toBe(0x50);

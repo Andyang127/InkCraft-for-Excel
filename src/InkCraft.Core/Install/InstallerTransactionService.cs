@@ -266,6 +266,10 @@ public sealed class InstallerTransactionService
             deployedPluginDir = Path.Combine(jsaddonsDir, $"InkCraft_{normalizedVersion}");
             if (Directory.Exists(wpsDistDir))
             {
+                if (Directory.Exists(deployedPluginDir))
+                {
+                    try { Directory.Delete(deployedPluginDir, recursive: true); } catch { /* ignore */ }
+                }
                 CopyDirectoryRecursive(wpsDistDir, deployedPluginDir);
             }
             url = WpsPublishXmlHelper.ToWpsFileUrl(deployedPluginDir);

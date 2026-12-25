@@ -4,6 +4,7 @@ import { applyWpsOneClickPolish } from './engine/wpsChartAudit';
 import { createWpsChartFromSelection, type SupportedChartType } from './engine/wpsChartRefreshEngine';
 import { exportWpsChart } from './export/wpsChartExportService';
 import { attachWpsChartMetadata, extractWpsMetadata, type WpsWorkbookLike } from './poc2/wpsAuxWriter';
+import { resolveWpsControlImage } from './ribbonIcons';
 import { isRibbonControlVisible } from './ribbonVisibility';
 import { restyleWpsChart } from './styling/wpsChartThemeStyler';
 import { captureAndRestoreWpsStyle, globalWpsStyleSnapshotStore } from './styling/wpsStyleRollbackManager';
@@ -33,6 +34,7 @@ declare global {
     };
     OnAddinLoad?: (ribbonUI: unknown) => boolean;
     GetVisible?: (control: { Id?: string; id?: string }) => boolean;
+    GetImage?: (control: { Id?: string; id?: string }) => string;
     OnToggleTaskPane?: () => void;
     OnCreatePareto?: () => void;
     OnCreateSpc?: () => void;
@@ -141,6 +143,9 @@ window.OnAddinLoad = (ribbonUI: unknown): boolean => {
 
 window.GetVisible = (control: { Id?: string; id?: string }): boolean =>
   isRibbonControlVisible(ribbonConfig, control?.Id ?? control?.id);
+
+window.GetImage = (control: { Id?: string; id?: string }): string =>
+  resolveWpsControlImage(control?.Id ?? control?.id);
 
 window.OnToggleTaskPane = (): void => {
   const wps = window.wps;

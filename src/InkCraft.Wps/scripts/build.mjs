@@ -27,9 +27,9 @@ for (const file of ['ribbon.xml', 'index.html', 'taskpane.html']) {
   fs.copyFileSync(path.join(rootDir, file), path.join(distDir, file));
 }
 
-// Copy shared brand icons into dist/assets/icons/ so WPS ribbon.xml resolves all icons offline
+// Copy shared brand icons into dist/images/ (WPS JSAPI standard getImage relative folder)
 const srcIconsDir = path.join(repoRoot, 'shared', 'assets', 'icons');
-const dstIconsDir = path.join(distDir, 'assets', 'icons');
+const dstIconsDir = path.join(distDir, 'images');
 if (fs.existsSync(srcIconsDir)) {
   fs.mkdirSync(dstIconsDir, { recursive: true });
   for (const name of fs.readdirSync(srcIconsDir)) {
