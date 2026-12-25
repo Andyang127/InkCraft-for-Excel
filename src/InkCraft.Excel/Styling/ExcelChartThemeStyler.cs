@@ -1,4 +1,7 @@
 using System;
+using InkCraft.Core.Layout;
+using InkCraft.Core.Metadata;
+using InkCraft.Core.Styling;
 using InkCraft.Excel.Poc2;
 
 namespace InkCraft.Excel.Styling;
@@ -194,5 +197,113 @@ public static class ExcelChartThemeStyler
             sheet.Cells.Font.Size = 9.5;
         }
         catch { /* ignore */ }
+    }
+
+    /// <summary>
+    /// Role-aware theme switcher & preset resizer: recolors only primary/accent/outlier series,
+    /// strictly protecting transparentSpacer, thresholdBand, referenceLine, and labelHelper.
+    /// Preserves user's existing chart title.
+    /// </summary>
+    public static void RestyleChart(dynamic chartObject, InkCraftMetadata meta, string themeId, string? canvasPresetId = null)
+    {
+        var theme = ThemeRegistry.GetTheme(themeId);
+        dynamic ch = chartObject.Chart;
+
+        if (!string.IsNullOrWhiteSpace(canvasPresetId))
+        {
+            var preset = CanvasLayoutEngine.GetPreset(canvasPresetId);
+            try
+            {
+                chartObject.Width = preset.WidthPt;
+                chartObject.Height = preset.HeightPt;
+            }
+            catch { /* ignore */ }
+        }
+
+        // Preserve user title text while enforcing publication typography
+        string existingTitle = string.Empty;
+        try
+        {
+            if (Convert.ToBoolean(ch.HasTitle))
+            {
+                existingTitle = Convert.ToString(ch.ChartTitle.Text) ?? string.Empty;
+            }
+        }
+        catch { /* ignore */ }
+
+        if (!string.IsNullOrEmpty(existingTitle))
+        {
+            ApplyBaseStyle(ch, existingTitle, 13.5f, showLegend: TryHasLegend(ch));
+        }
+
+        var seriesCount = 0;
+        try { seriesCount = Convert.ToInt32(ch.SeriesCollection().Count); } catch { /* ignore */ }
+
+        var primaryIdx = 0;
+        foreach (var roleEntry in meta.SeriesRoles)
+        {
+            if (roleEntry.Index < 1 || roleEntry.Index > seriesCount) continue;
+            dynamic ser = ch.SeriesCollection(roleEntry.Index);
+
+            switch (roleEntry.Role)
+            {
+                case "transparentSpacer":
+                    try
+                    {
+                        ser.Format.Fill.Visible = 0;
+                        ser.Format.Line.Visible = 0;
+                    }
+                    catch { /* ignore */ }
+                    break;
+
+                case "thresholdBand":
+                case "referenceLine":
+                    // Semantic bands & reference connectors are strictly preserved
+                    break;
+
+                case "labelHelper":
+                    try { ser.MarkerStyle = -4142; } catch { /* ignore */ }
+                    break;
+
+                case "primary":
+                {
+                    var color = theme.SeriesRgb[primaryIdx % theme.SeriesRgb.Length];
+                    primaryIdx++;
+                    ApplySeriesColor(ser, color, isAccentOrMarkerOnly: false);
+                    break;
+                }
+
+                case "accent":
+                {
+                    var color = theme.AccentRgb.Length > 1 ? theme.AccentRgb[1] : theme.SeriesRgb[0];
+                    ApplySeriesColor(ser, color, isAccentOrMarkerOnly: false);
+                    break;
+                }
+
+                case "outlier":
+                    ApplySeriesColor(ser, theme.AlertRgb, isAccentOrMarkerOnly: true);
+                    break;
+            }
+        }
+    }
+
+    private static bool TryHasLegend(dynamic chart)
+    {
+        try { return Convert.ToBoolean(chart.HasLegend); } catch { return false; }
+    }
+
+    private static void ApplySeriesColor(dynamic ser, int bgrColor, bool isAccentOrMarkerOnly)
+    {
+        try
+        {
+            if (!isAccentOrMarkerOnly)
+            {
+                ser.Format.Fill.ForeColor.RGB = bgrColor;
+                ser.Format.Line.ForeColor.RGB = bgrColor;
+            }
+            ser.MarkerForegroundColor = bgrColor;
+            ser.MarkerBackgroundColor = bgrColor;
+        }
+        catch { /* ignore for series types without markers/fill */ }
     }
 }
