@@ -28,6 +28,7 @@ PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=commandline
 SetupMutex=Local\InkCraft_Setup_Mutex
 DefaultDirName={localappdata}\InkCraft
+DefaultGroupName={#MyAppName}
 UsePreviousAppDir=yes
 DisableDirPage=auto
 DisableProgramGroupPage=yes
@@ -55,6 +56,10 @@ Source: "..\src\InkCraft.Wps\dist\*"; DestDir: "{app}\wps"; Flags: ignoreversion
 Source: "tools\InkCraft.InstallerCli\bin\Release\net48\InkCraft.InstallerCli.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "tools\InkCraft.InstallerCli\bin\Release\net48\InkCraft.Core.dll"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "tools\InkCraft.InstallerCli\bin\Release\net48\Newtonsoft.Json.dll"; DestDir: "{app}\tools"; Flags: ignoreversion
+
+[Icons]
+Name: "{group}\卸载 墨语 · InkCraft"; Filename: "{uninstallexe}"; Comment: "卸载 墨语 · InkCraft Excel & WPS 图表增强插件"
+Name: "{group}\打开 墨语 安装目录"; Filename: "{app}"; Comment: "打开 墨语 · InkCraft 本地程序与配置目录"
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\tools"
@@ -239,11 +244,18 @@ begin
 end;
 
 function TryReadInstalledInfo(var InstalledVer, UninstallCmd: string): Boolean;
+var
+  ManifestPath, FallbackUnins: string;
+  ManifestText: AnsiString;
+  KeyPos, Quote1, Quote2: Integer;
+  S: string;
 begin
   InstalledVer := '';
   UninstallCmd := '';
   Result := False;
 
+  // Note: On Windows, HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall is SHARED
+  // between 32-bit and 64-bit views (not redirected to WOW6432Node). Always query HKCU directly.
   if RegQueryStringValue(HKCU, UNINSTALL_SUBKEY, 'DisplayVersion', InstalledVer) then
   begin
     RegQueryStringValue(HKCU, UNINSTALL_SUBKEY, 'UninstallString', UninstallCmd);
@@ -251,10 +263,29 @@ begin
     Exit;
   end;
 
-  if IsWin64 and RegQueryStringValue(HKCU32, UNINSTALL_SUBKEY, 'DisplayVersion', InstalledVer) then
+  // Fallback: if Uninstall registry key was cleared while local manifest & unins000.exe still exist
+  ManifestPath := ExpandConstant('{localappdata}\InkCraft\install-manifest.json');
+  FallbackUnins := ExpandConstant('{localappdata}\InkCraft\uninstall\unins000.exe');
+  if FileExists(ManifestPath) and FileExists(FallbackUnins) and LoadStringFromFile(ManifestPath, ManifestText) then
   begin
-    RegQueryStringValue(HKCU32, UNINSTALL_SUBKEY, 'UninstallString', UninstallCmd);
-    Result := InstalledVer <> '';
+    S := string(ManifestText);
+    KeyPos := Pos('"appVersion"', S);
+    if KeyPos > 0 then
+    begin
+      Delete(S, 1, KeyPos + 11);
+      Quote1 := Pos('"', S);
+      if Quote1 > 0 then
+      begin
+        Delete(S, 1, Quote1);
+        Quote2 := Pos('"', S);
+        if Quote2 > 1 then
+        begin
+          InstalledVer := Copy(S, 1, Quote2 - 1);
+          UninstallCmd := '"' + FallbackUnins + '"';
+          Result := InstalledVer <> '';
+        end;
+      end;
+    end;
   end;
 end;
 
@@ -395,12 +426,6 @@ begin
     Result := '';
 end;
 
-procedure CleanupStaleWow64UninstallKey();
-begin
-  if IsWin64 and RegKeyExists(HKCU32, UNINSTALL_SUBKEY) then
-    RegDeleteKeyIncludingSubkeys(HKCU32, UNINSTALL_SUBKEY);
-end;
-
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   AppDir: string;
@@ -410,7 +435,6 @@ begin
     AppDir := ExpandConstant('{app}');
     RunCliAndHandleResult('注册 Excel 加载项', 'install-excel --install-dir "' + AppDir + '" --version "{#MyAppVersion}"');
     RunCliAndHandleResult('注册 WPS 加载项', 'install-wps --install-dir "' + AppDir + '" --wps-dir "' + AppDir + '\wps" --version "{#MyAppVersion}"');
-    CleanupStaleWow64UninstallKey();
   end;
 end;
 
@@ -472,7 +496,6 @@ begin
       end;
     end;
 
-    CleanupStaleWow64UninstallKey();
     RemoveDir(AddBackslash(AppDir) + 'tools');
     RemoveDir(AddBackslash(AppDir) + 'wps');
     RemoveDir(AddBackslash(AppDir) + 'uninstall');

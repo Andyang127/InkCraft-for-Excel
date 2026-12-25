@@ -109,8 +109,11 @@ public class InstallerLifecycleTests
         Assert.IsFalse(text.Contains("tasklist"), "Must not spawn cmd/tasklist for process detection.");
         Assert.IsTrue(text.Contains("SuppressibleTaskDialogMsgBox"), "Must provide Windows 11 native maintenance dialog on same-version re-run.");
         Assert.IsTrue(text.Contains("CompareSemVer"), "Must detect same-version / upgrade / downgrade.");
+        Assert.IsTrue(text.Contains("[Icons]"), "Must create Windows Start Menu uninstall shortcut.");
+        Assert.IsTrue(text.Contains("{uninstallexe}"), "Start Menu must expose direct uninstall shortcut.");
         Assert.IsTrue(text.Contains("[UninstallDelete]"), "Must declare [UninstallDelete] for robust directory cleanup.");
-        Assert.IsTrue(text.Contains("RegDeleteKeyIncludingSubkeys(HKCU32, UNINSTALL_SUBKEY)"), "Must clean stale WOW6432Node Uninstall key on 64-bit Windows.");
+        Assert.IsFalse(text.Contains("RegDeleteKeyIncludingSubkeys(HKCU32, UNINSTALL_SUBKEY)"),
+            "CRITICAL: HKCU\\...\\Uninstall is shared between 32/64-bit views on Windows; deleting HKCU32 wipes the active Uninstall key!");
     }
 
     [TestMethod]
