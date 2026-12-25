@@ -3,7 +3,7 @@ import { loadWpsSettings } from './config/wpsSettingsStore';
 function initAbout(): void {
   const diagEl = document.getElementById('diagText');
   const statusEl = document.getElementById('copyStatus');
-  const version = window.wps?.EtApplication?.()?.Version ?? 'unknown';
+  const version = (window.wps?.EtApplication?.() ?? (window as any).Application)?.Version ?? 'unknown';
   const { settings, storageBackend } = loadWpsSettings();
 
   const diag = [

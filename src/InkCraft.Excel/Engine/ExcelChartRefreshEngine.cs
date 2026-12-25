@@ -17,7 +17,7 @@ namespace InkCraft.Excel.Engine;
 public sealed class CreateChartRequest
 {
     public string ChartType { get; set; } = "bar_reverse";
-    public string ThemeId { get; set; } = "ink_blue_orange";
+    public string ThemeId { get; set; } = "fluent_modern";
     public string CanvasPreset { get; set; } = "standard_report";
     public string AuxMode { get; set; } = "dedicatedSheet";
     public string? Title { get; set; }
@@ -523,7 +523,7 @@ public static class ExcelChartRefreshEngine
         {
             ApplyAuxFormulas(tx.Placement.Sheet, tx.Placement, payload);
 
-            var themeId = meta.ThemeId ?? "ink_blue_orange";
+            var themeId = meta.ThemeId ?? "fluent_modern";
             BindSeriesToAux(chartObj, meta.ChartType, tx.Placement, payload, themeId, string.IsNullOrEmpty(savedState.TitleText) ? "数据分析图表" : savedState.TitleText);
 
             // Commit cleanup ONLY AFTER rebind succeeds

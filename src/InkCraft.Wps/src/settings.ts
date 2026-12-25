@@ -124,7 +124,7 @@ function initSettingsPage(): void {
   document.getElementById('btnCopyEmail')?.addEventListener('click', () => copyText('ypj127@163.com', '✓ 已复制邮箱 ypj127@163.com'));
   document.getElementById('btnCopyRepo')?.addEventListener('click', () => copyText('https://github.com/Andyang127/', '✓ 已复制 GitHub 仓库地址'));
   document.getElementById('btnCopyDiag')?.addEventListener('click', () => {
-    const version = (window.wps as any)?.EtApplication?.()?.Version ?? 'unknown';
+    const version = ((window.wps as any)?.EtApplication?.() ?? (window as any).Application)?.Version ?? 'unknown';
     const cur = loadWpsSettings(settingsCtx);
     const diag = [
       'Plugin: InkCraft v0.1.0-m2',

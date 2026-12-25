@@ -268,4 +268,27 @@ describe('Task 2: WinUI 3 Fluent 2 Theme & Copy Cleanliness Guard (Excel WPF + W
       (globalThis as any).window = prevWindow;
     }
   });
+
+  it('enforces M2 whole-branch polish: fluent_modern engine defaults and dynamic PrimaryZhFont in aux writers', () => {
+    const engineFiles = [
+      'src/InkCraft.Excel/Engine/ExcelChartRefreshEngine.cs',
+      'src/InkCraft.Excel/Engine/ExcelChartAudit.cs',
+      'src/InkCraft.Wps/src/engine/wpsChartRefreshEngine.ts',
+      'src/InkCraft.Wps/src/engine/wpsChartAudit.ts'
+    ];
+    for (const rel of engineFiles) {
+      const content = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+      expect(content, `${rel} should use fluent_modern default instead of legacy ink_blue_orange`).not.toContain('ink_blue_orange');
+    }
+
+    const auxFiles = [
+      'src/InkCraft.Excel/Engine/ExcelTransactionalAuxManager.cs',
+      'src/InkCraft.Wps/src/engine/wpsTransactionalAuxManager.ts',
+      'src/InkCraft.Wps/src/poc2/wpsAuxWriter.ts'
+    ];
+    for (const rel of auxFiles) {
+      const content = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+      expect(content, `${rel} must not hardcode 微软雅黑 font`).not.toContain('微软雅黑');
+    }
+  });
 });

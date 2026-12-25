@@ -630,7 +630,7 @@ export function createWpsChartFromSelection(
   const sheetName = String(sheet.Name ?? '');
   const srcA1 = formatA1Rect(srcRect);
   const id = `IC_${req.chartType.toUpperCase()}_${Date.now()}`;
-  const themeId = req.themeId ?? 'ink_blue_orange';
+  const themeId = req.themeId ?? 'fluent_modern';
   const presetId = req.canvasPreset ?? 'standard_report';
 
   if (req.chartType === 'waffle') {
@@ -982,7 +982,7 @@ export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActio
     }
 
     // 4. Rebind series BEFORE clearing tail / old aux block!
-    const themeId = meta.themeId ?? 'ink_blue_orange';
+    const themeId = meta.themeId ?? 'fluent_modern';
     const degradedFlags = bindSeriesToAux(
       chartObj,
       meta.chartType,

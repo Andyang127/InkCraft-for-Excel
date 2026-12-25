@@ -52,4 +52,11 @@
 - **全量 WinUI 3 控件模板 (`WinUI3Theme.xaml` & `winui3.css`)**：完整重写 `ComboBox`（圆角浮层下拉菜单）、`ToggleSwitch` 药丸开关、`CheckBox`/`RadioButton`、现代细长双方向 `ScrollBar`、带放大镜与水印占位符的 `SearchBox`、`SettingsCard` 与分段选项卡 `SegmentedRadio`；并修复 Microsoft YaHei UI 在 `12.5px` 半像素下中文「一」字形溢出问题（统一整数 `12px`）。
 - **100% 清零旧系统原生弹窗（自动化门禁锁死）**：Excel 全面切换至无边框 `WinUiContentDialog`（含可视化选项卡片如 `K/M`、`hv/vh`、`I/I-MR`）与非抢焦浮层 `WinUiToastWindow`；WPS 补齐独立 `settings.html`、`about.html`、`choice-dialog.html`、`export-dialog.html`。全仓扫描验证 **0 处 `MessageBox.Show`**、**0 处 `alert()` / `confirm()` / `prompt()`**。
 - **完整 5 分区 WinUI 3「插件设置中心」与精排「关于墨语」**：Excel（`790×560`）与 WPS（`800×570`）双端对等提供「外观与图表（含实时 6 色块预览）」「数据与安全」「导出与交互（含命名模板实时预览）」「诊断与维护」「关于墨语（54px 品牌主标、版本/MIT 徽章、三栏离线隐私信任卡、作者与开源复制卡、脱敏诊断框）」。
-- **无头 WPF 离屏渲染截图验收（Excel-DNA `Assembly.Load(byte[])` 仿真）**：全部 6 张离屏渲染截图（设置-外观、设置-关于、无边框选型向导含 17 款矢量示意图、选项卡片 ContentDialog、趋势误差线窗、独立关于窗）均逐张目视确认零裁切、零重叠、零字形瑕疵。
+- **无头 WPF 离屏渲染截图验收（Excel-DNA `Assembly.Load(byte[])` 仿真）与 Win11 桌面实机核验**：全部 6 张 Excel 无边框窗口（`WS_CAPTION=False`、`NonClientMargins=(0,0,0,0)`、Win11 DWM 单层圆角细描边）及宿主右上角锚定 `WinUiToastWindow` 均实机截屏验证零裁切、零双边框、零字形瑕疵。
+
+## 6. M2 全量审核与鲁棒性加固闭环
+
+- **全量设置项真实链路打通**：`AutoOpenTaskPaneOnCreate`、`IncludeHiddenRows`、`StyleRollbackCapacity`、`DefaultFontFamily`、`ShowDataLabelsByDefault`、`AutoApplyPolishOnCreate` 均已双端（Ribbon + 侧边工作台 + 辅助区写入器 + 选型向导）全量生效；默认引擎主题统一收口至 `fluent_modern`。
+- **图表引擎鲁棒性**：整列/整行超大选区（如 `A:B` 104 万行）在读取 `.Value2` 前按 `UsedRange` 自动收敛防 OOM；所有建图/报错/刷新提示均输出中文规范图名；`spc_mr` 与 `panel` 刷新给出明确引导。
+- **WPS 12 深度适配与全量按钮验证**：升级为无外框停靠一体化 Pivot 工作台（`工作台` | `设置` | `关于` + 内置轻提示），`ShowDialog` 页面去除双重标题条，跨窗通信优先使用 WPS 官方 `PluginStorage`，严禁拆离原生 C++ 方法调用（根治 `nativex.dll` `Illegal invocation`），全部 31 个 Ribbon 按钮在 Excel 与 WPS 双端均配齐完整 `screentip` + `supertip`。
+- **最终自动化门禁**：`.NET Release` 构建 0 警告 0 错误，C# MSTest **94 / 94 通过**；WPS `tsc --noEmit` 0 错，Vitest **30 个文件 / 91 / 91 通过**，30 个 WPS 按钮严格 `this` 沙箱冒烟 0 异常。

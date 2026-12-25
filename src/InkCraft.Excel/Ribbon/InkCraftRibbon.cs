@@ -255,9 +255,10 @@ public sealed class InkCraftRibbon : ExcelRibbon
         catch { /* ignore */ }
     }
 
-    public void OnZeroYAxis(IRibbonControl control)
+    public void OnZeroYAxis(IRibbonControl control) => ExecuteRibbonSafe("纵轴归零", () =>
     {
         var settings = _settingsStore.Load();
+        ApplySettingsToRuntime(settings);
         var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
@@ -275,11 +276,12 @@ public sealed class InkCraftRibbon : ExcelRibbon
         }, suspendHostUi: true);
 
         ShowActionFeedback("纵轴归零", result, settings.SuccessFeedbackMode);
-    }
+    });
 
-    public void OnBarReverse(IRibbonControl control)
+    public void OnBarReverse(IRibbonControl control) => ExecuteRibbonSafe("条形逆序", () =>
     {
         var settings = _settingsStore.Load();
+        ApplySettingsToRuntime(settings);
         var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
@@ -291,11 +293,12 @@ public sealed class InkCraftRibbon : ExcelRibbon
         }, suspendHostUi: true);
 
         ShowActionFeedback("条形逆序", result, settings.SuccessFeedbackMode);
-    }
+    });
 
-    public void OnTrendOrErrorBar(IRibbonControl control)
+    public void OnTrendOrErrorBar(IRibbonControl control) => ExecuteRibbonSafe("趋势误差", () =>
     {
         var settings = _settingsStore.Load();
+        ApplySettingsToRuntime(settings);
         dynamic checkApp = ExcelDnaUtil.Application;
         if (!TryGetEmbeddedChart((object)checkApp, out _, out _, out dynamic checkCo))
         {
@@ -320,11 +323,12 @@ public sealed class InkCraftRibbon : ExcelRibbon
         }, suspendHostUi: true);
 
         ShowActionFeedback("趋势误差", result, settings.SuccessFeedbackMode);
-    }
+    });
 
-    public void OnSecondaryAxisColor(IRibbonControl control)
+    public void OnSecondaryAxisColor(IRibbonControl control) => ExecuteRibbonSafe("次轴同色", () =>
     {
         var settings = _settingsStore.Load();
+        ApplySettingsToRuntime(settings);
         var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
@@ -336,7 +340,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
         }, suspendHostUi: true);
 
         ShowActionFeedback("次轴同色", result, settings.SuccessFeedbackMode);
-    }
+    });
 
     public void OnOpenWizard(IRibbonControl control)
     {
@@ -479,7 +483,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
         }
     }
 
-    public void OnDenoise(IRibbonControl control)
+    public void OnDenoise(IRibbonControl control) => ExecuteRibbonSafe("样式提纯", () =>
     {
         var settings = _settingsStore.Load();
         ApplySettingsToRuntime(settings);
@@ -504,9 +508,9 @@ public sealed class InkCraftRibbon : ExcelRibbon
         }, suspendHostUi: true);
 
         ShowActionFeedback("样式提纯", result, settings.SuccessFeedbackMode);
-    }
+    });
 
-    public void OnCycleTheme(IRibbonControl control)
+    public void OnCycleTheme(IRibbonControl control) => ExecuteRibbonSafe("主题配色", () =>
     {
         var settings = _settingsStore.Load();
         ApplySettingsToRuntime(settings);
@@ -547,11 +551,12 @@ public sealed class InkCraftRibbon : ExcelRibbon
         }, suspendHostUi: true);
 
         ShowActionFeedback("主题配色", result, settings.SuccessFeedbackMode);
-    }
+    });
 
-    public void OnUnitScale(IRibbonControl control)
+    public void OnUnitScale(IRibbonControl control) => ExecuteRibbonSafe("量级缩写", () =>
     {
         var settings = _settingsStore.Load();
+        ApplySettingsToRuntime(settings);
         var unitKey = WinUiDialogService.ShowChoiceCards(
             "墨语 · 量级缩写",
             "选择无损自定义量级格式",
@@ -574,9 +579,9 @@ public sealed class InkCraftRibbon : ExcelRibbon
         }, suspendHostUi: true);
 
         ShowActionFeedback("量级缩写", result, settings.SuccessFeedbackMode);
-    }
+    });
 
-    public void OnRestoreStyle(IRibbonControl control)
+    public void OnRestoreStyle(IRibbonControl control) => ExecuteRibbonSafe("撤销样式", () =>
     {
         var settings = _settingsStore.Load();
         var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
@@ -590,9 +595,9 @@ public sealed class InkCraftRibbon : ExcelRibbon
         }, suspendHostUi: true);
 
         ShowActionFeedback("撤销样式", result, settings.SuccessFeedbackMode);
-    }
+    });
 
-    public void OnExportImage(IRibbonControl control)
+    public void OnExportImage(IRibbonControl control) => ExecuteRibbonSafe("导出图片", () =>
     {
         dynamic checkApp = ExcelDnaUtil.Application;
         if (!TryGetEmbeddedChart((object)checkApp, out _, out _, out dynamic checkCo))
@@ -650,7 +655,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
         {
             WinUiDialogService.ShowWarning("墨语 · 导出图片", $"[{exp.ErrorCode}] {exp.Message}");
         }
-    }
+    });
 
     public void OnSettings(IRibbonControl control)
     {
