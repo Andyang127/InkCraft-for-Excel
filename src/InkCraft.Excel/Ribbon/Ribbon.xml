@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<customUI xmlns="http://schemas.microsoft.com/office/2009/07/customui" onLoad="OnRibbonLoad">
+  <ribbon>
+    <tabs>
+      <tab id="ic_tab_main" label="墨语">
+        <group id="ic_grp_audit" label="规范校验" getVisible="GetVisible">
+          <button id="ic_btn_poc_pane" label="规范自检" size="large" imageMso="ReviewTrackChanges" onAction="OnToggleTaskPane" getVisible="GetVisible" screentip="墨语侧边任务窗格 (PoC-6)" supertip="打开或关闭 WPF 侧边任务窗格，实时检测选区/图表切换与高 DPI 渲染。" />
+        </group>
+        <group id="ic_grp_delivery" label="交付关于" getVisible="GetVisible">
+          <button id="ic_btn_poc_inspect" label="选区探活" size="large" imageMso="DataRefreshAll" onAction="OnInspectSelection" getVisible="GetVisible" screentip="宿主调用保护探活 (PoC-9)" supertip="经由 HostCallGuard 读取当前选区或图表，验证编辑态拦截 IC-E012 与状态恢复。" />
+          <button id="ic_btn_about" label="关于墨语" size="large" imageMso="Info" onAction="OnAbout" getVisible="GetVisible" screentip="关于墨语 · InkCraft" supertip="查看版本、开源协议与脱敏环境诊断信息。" />
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

@@ -1,0 +1,128 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using Newtonsoft.Json.Linq;
+
+namespace InkCraft.Core.Tests;
+
+[TestClass]
+public class SharedContractsTests
+{
+    private static string FindRepoRoot()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null)
+        {
+            if (Directory.Exists(Path.Combine(dir.FullName, "shared")) &&
+                File.Exists(Path.Combine(dir.FullName, "InkCraft.sln")))
+            {
+                return dir.FullName;
+            }
+            dir = dir.Parent;
+        }
+        throw new DirectoryNotFoundException("Could not locate repository root containing InkCraft.sln and shared/.");
+    }
+
+    [TestMethod]
+    public void ThemesJson_ContainsThreeThemesAndExactDefaultColors()
+    {
+        var path = Path.Combine(FindRepoRoot(), "shared", "rules", "themes.json");
+        var root = JObject.Parse(File.ReadAllText(path));
+
+        var themes = (JArray)root["themes"]!;
+        Assert.AreEqual(3, themes.Count);
+
+        var defaultTheme = themes.First(t => (string)t["id"]! == "ink_blue_orange");
+        CollectionAssert.AreEqual(
+            new[] { "#1F77B4", "#FF7F0E" },
+            defaultTheme["accent"]!.Select(x => (string)x!).ToArray());
+
+        var gauge = root["semantic"]!["gauge"]!;
+        Assert.AreEqual(3, ((JArray)gauge["bands3"]!).Count);
+        Assert.AreEqual(5, ((JArray)gauge["bands5"]!).Count);
+    }
+
+    [TestMethod]
+    public void RibbonConfig_HasSixPlainTextFourCharGroupsAndNoEmoji()
+    {
+        var path = Path.Combine(FindRepoRoot(), "shared", "rules", "ribbon-config.json");
+        var root = JObject.Parse(File.ReadAllText(path));
+
+        Assert.AreEqual("墨语", (string)root["tabLabel"]!);
+        Assert.IsNotNull(root["excludedControlIds"]);
+
+        var groups = (JArray)root["groups"]!;
+        Assert.AreEqual(6, groups.Count);
+        foreach (var g in groups)
+        {
+            var label = (string)g["label"]!;
+            Assert.AreEqual(4, label.Length, $"Group label '{label}' must be 4 chars.");
+            Assert.IsFalse(label.Any(char.IsSurrogate), $"Group label '{label}' must not contain emoji.");
+        }
+    }
+
+    [TestMethod]
+    public void NumberFormats_DefinesKAndMAndForbidsPureCustomWan()
+    {
+        var path = Path.Combine(FindRepoRoot(), "shared", "rules", "number-formats.json");
+        var root = JObject.Parse(File.ReadAllText(path));
+
+        Assert.AreEqual("0.0,\"K\"", (string)root["formats"]!["K"]!["formatCode"]!);
+        Assert.AreEqual("0.0,,\"M\"", (string)root["formats"]!["M"]!["formatCode"]!);
+        Assert.AreEqual("scaledHelperColumn", (string)root["formats"]!["wan"]!["mode"]!);
+        Assert.AreEqual(JTokenType.Null, root["formats"]!["wan"]!["formatCode"]!.Type);
+    }
+
+    [TestMethod]
+    public void DecisionTree_CoversAll14HighOrderCharts()
+    {
+        var path = Path.Combine(FindRepoRoot(), "shared", "decision-tree", "decision-tree.json");
+        var root = JObject.Parse(File.ReadAllText(path));
+
+        var keys = new HashSet<string>(
+            root["goals"]!
+                .SelectMany(g => g["branches"]!)
+                .SelectMany(b => b["charts"]!)
+                .Select(c => (string)c["key"]!));
+
+        var required14 = new[]
+        {
+            "gantt", "dumbbell", "tornado", "quadrant", "lollipop",
+            "slope", "step", "bullet", "gauge", "mekko",
+            "waffle", "rose", "panel", "spc"
+        };
+
+        foreach (var k in required14)
+        {
+            Assert.IsTrue(keys.Contains(k), $"Decision tree missing high-order chart '{k}'.");
+        }
+    }
+
+    [TestMethod]
+    public void ExcelRibbonXml_IsValidCustomUi2009AndUsesOnlyVerifiedExcelImageMso()
+    {
+        var path = Path.Combine(FindRepoRoot(), "src", "InkCraft.Excel", "Ribbon", "Ribbon.xml");
+        var doc = System.Xml.Linq.XDocument.Load(path);
+        var ns = (System.Xml.Linq.XNamespace)"http://schemas.microsoft.com/office/2009/07/customui";
+        Assert.AreEqual(ns + "customUI", doc.Root!.Name);
+
+        var verifiedExcelIcons = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "ReviewTrackChanges", "DataRefreshAll", "FindDialog", "Info",
+            "TableInsert", "ChartEditDataSource", "PropertySheet", "ControlProperties"
+        };
+
+        foreach (var el in doc.Descendants())
+        {
+            var imgAttr = el.Attribute("imageMso");
+            if (imgAttr != null)
+            {
+                Assert.IsTrue(
+                    verifiedExcelIcons.Contains(imgAttr.Value),
+                    $"Unverified or non-Excel imageMso '{imgAttr.Value}' on <{el.Name.LocalName} id='{el.Attribute("id")?.Value}'>.");
+            }
+        }
+    }
+}

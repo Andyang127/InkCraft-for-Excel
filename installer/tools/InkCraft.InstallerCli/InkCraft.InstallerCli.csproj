@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>InkCraft.InstallerCli</RootNamespace>
+    <AssemblyName>InkCraft.InstallerCli</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\InkCraft.Core\InkCraft.Core.csproj" />
+  </ItemGroup>
+</Project>

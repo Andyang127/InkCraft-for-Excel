@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "goals": [
+    {
+      "id": "comparison",
+      "label": "比较大小 / 排名 / 差值",
+      "branches": [
+        { "condition": "类别少 (<= 8)", "charts": [{ "key": "column", "name": "簇状柱形图", "tier": "native" }] },
+        { "condition": "类别多 / 名称长", "charts": [{ "key": "bar", "name": "簇状条形图", "tier": "native" }, { "key": "lollipop", "name": "棒棒糖图", "tier": "derived" }] },
+        { "condition": "两组对称镜像 / 敏感性对比", "charts": [{ "key": "tornado", "name": "旋风图", "tier": "derived" }] },
+        { "condition": "同一组项目期初 vs 期末差值对比", "charts": [{ "key": "dumbbell", "name": "哑铃图", "tier": "derived" }, { "key": "slope", "name": "坡度图", "tier": "derived" }] },
+        { "condition": "类别占比宽度 x 高度二维市场格局", "charts": [{ "key": "mekko", "name": "不等宽柱形图", "tier": "derived" }] },
+        { "condition": "多维度综合打分", "charts": [{ "key": "radar", "name": "雷达图", "tier": "native" }, { "key": "panel", "name": "面板图", "tier": "derived" }] }
+      ]
+    },
+    {
+      "id": "trend",
+      "label": "观察趋势 / 演变 / 进度",
+      "branches": [
+        { "condition": "单组或多组连续趋势", "charts": [{ "key": "line", "name": "折线图", "tier": "native" }] },
+        { "condition": "多地区 / 多产品线防交叉同步趋势", "charts": [{ "key": "panel", "name": "面板图", "tier": "derived" }] },
+        { "condition": "离散跳变趋势（阶梯电价 / 利率）", "charts": [{ "key": "step", "name": "阶梯图", "tier": "derived" }] },
+        { "condition": "趋势 + 总量/占比构成", "charts": [{ "key": "area", "name": "堆积面积图 / 百分比堆积面积图", "tier": "native" }] },
+        { "condition": "周期性数据（12个月 / 24小时）占比", "charts": [{ "key": "rose", "name": "南丁格尔玫瑰图", "tier": "derived" }] },
+        { "condition": "项目排期 / 持续时间", "charts": [{ "key": "gantt", "name": "甘特图", "tier": "derived" }] },
+        { "condition": "价格或区间波动", "charts": [{ "key": "stock", "name": "股价图", "tier": "native" }] }
+      ]
+    },
+    {
+      "id": "kpi_quality",
+      "label": "监控目标 / KPI / 过程质量",
+      "branches": [
+        { "condition": "单一核心指标达成刻度", "charts": [{ "key": "gauge", "name": "仪表盘图", "tier": "derived" }] },
+        { "condition": "实际值 vs 目标值 + 差/中/优阈值区间", "charts": [{ "key": "bullet", "name": "子弹图", "tier": "derived" }] },
+        { "condition": "过程稳定性与越界监控 (QC / SPC)", "charts": [{ "key": "spc", "name": "控制图", "tier": "stats" }] }
+      ]
+    },
+    {
+      "id": "composition",
+      "label": "拆解构成 / 占比 / 流程",
+      "branches": [
+        { "condition": "简单占比 (<= 5项)", "charts": [{ "key": "pie", "name": "饼图 / 圆环图", "tier": "native" }] },
+        { "condition": "单一百分比进度直观展示", "charts": [{ "key": "waffle", "name": "华夫饼图", "tier": "derived" }] },
+        { "condition": "多层级父子结构", "charts": [{ "key": "treemap", "name": "树状图", "tier": "native" }, { "key": "sunburst", "name": "旭日图", "tier": "native" }] },
+        { "condition": "增减累计过程", "charts": [{ "key": "waterfall", "name": "瀑布图", "tier": "native" }] },
+        { "condition": "单向流程转化", "charts": [{ "key": "funnel", "name": "漏斗图", "tier": "native" }] }
+      ]
+    },
+    {
+      "id": "distribution",
+      "label": "检验分布 / 离散 / 主因",
+      "branches": [
+        { "condition": "单变量频数分布", "charts": [{ "key": "histogram", "name": "直方图", "tier": "stats" }] },
+        { "condition": "寻找核心主因 (二八法则)", "charts": [{ "key": "pareto", "name": "排列图", "tier": "stats" }] },
+        { "condition": "多组离散度与异常值", "charts": [{ "key": "boxplot", "name": "箱形图", "tier": "stats" }] }
+      ]
+    },
+    {
+      "id": "relationship",
+      "label": "探索相关 / 关系",
+      "branches": [
+        { "condition": "双变量相关 / 象限定位", "charts": [{ "key": "scatter", "name": "XY 散点图", "tier": "native" }, { "key": "quadrant", "name": "四象限图", "tier": "derived" }] },
+        { "condition": "三变量关系", "charts": [{ "key": "bubble", "name": "气泡图", "tier": "native" }] },
+        { "condition": "二维矩阵寻优", "charts": [{ "key": "surface", "name": "曲面图", "tier": "native" }] }
+      ]
+    },
+    {
+      "id": "geo",
+      "label": "展示空间 / 地理",
+      "branches": [
+        { "condition": "行政区划聚合", "charts": [{ "key": "map", "name": "着色地图", "tier": "native" }] },
+        { "condition": "经纬度精准打点 / 动态", "charts": [{ "key": "3d_maps", "name": "三维地图", "tier": "native" }] }
+      ]
+    }
+  ]
+}

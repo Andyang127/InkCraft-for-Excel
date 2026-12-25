@@ -1,0 +1,15 @@
+<customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui" onLoad="OnAddinLoad">
+  <ribbon startFromScratch="false">
+    <tabs>
+      <tab id="ic_tab_main" label="墨语">
+        <group id="ic_grp_audit" label="规范校验" getVisible="GetVisible">
+          <button id="ic_btn_poc_pane" label="规范自检" size="large" onAction="OnToggleTaskPane" getVisible="GetVisible"/>
+        </group>
+        <group id="ic_grp_delivery" label="交付关于" getVisible="GetVisible">
+          <button id="ic_btn_poc_inspect" label="选区探活" size="large" onAction="OnInspectSelection" getVisible="GetVisible"/>
+          <button id="ic_btn_about" label="关于墨语" size="large" onAction="OnAbout" getVisible="GetVisible"/>
+        </group>
+      </tab>
+    </tabs>
+  </ribbon>
+</customUI>

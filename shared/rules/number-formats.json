@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "auditThresholdMinAbsMax": 10000,
+  "formats": {
+    "K": {
+      "mode": "customNumberFormat",
+      "formatCode": "0.0,\"K\"",
+      "description": "千位无损自定义格式"
+    },
+    "M": {
+      "mode": "customNumberFormat",
+      "formatCode": "0.0,,\"M\"",
+      "description": "百万位无损自定义格式"
+    },
+    "wan": {
+      "mode": "scaledHelperColumn",
+      "divisor": 10000,
+      "unitLabel": "万",
+      "formatCode": null,
+      "description": "严禁纯自定义格式“万”，必须经用户确认后复制新图并生成 /10000 缩放辅助列"
+    }
+  }
+}

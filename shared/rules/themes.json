@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "typography": {
+    "zhFont": "微软雅黑",
+    "latinFonts": ["Arial", "Calibri"],
+    "defaultCanvasPt": { "width": 480, "height": 300 },
+    "titlePt": 14,
+    "titleColor": "#1F2328",
+    "subtitlePt": 10,
+    "subtitleColor": "#656D76",
+    "axisAndLabelPt": 9,
+    "axisAndLabelColor": "#424A53",
+    "gridlineColor": "#E5E5E5",
+    "gridlineWidthPt": 0.75
+  },
+  "defaultThemeId": "ink_blue_orange",
+  "themes": [
+    {
+      "id": "ink_blue_orange",
+      "name": "墨语蓝橙（默认）",
+      "accent": ["#1F77B4", "#FF7F0E"],
+      "series": ["#1F77B4", "#FF7F0E", "#2CA02C", "#9467BD", "#17BECF", "#8C564B"],
+      "muted": ["#BFBFBF", "#D9D9D9"],
+      "alert": "#D62728"
+    },
+    {
+      "id": "academic_okabe",
+      "name": "学术色盲友好",
+      "accent": ["#0072B2", "#E69F00"],
+      "series": ["#0072B2", "#E69F00", "#56B4E9", "#009E73", "#CC79A7", "#D55E00"],
+      "muted": ["#BDBDBD", "#E0E0E0"],
+      "alert": "#D55E00"
+    },
+    {
+      "id": "business_slate",
+      "name": "商业灰阶高亮",
+      "accent": ["#0F4C81", "#E07A5F"],
+      "series": ["#0F4C81", "#E07A5F", "#4A7C59", "#6C757D", "#3D5A80", "#B5838D"],
+      "muted": ["#C8CDD2", "#E9ECEF"],
+      "alert": "#C1121F"
+    }
+  ],
+  "semantic": {
+    "bullet": {
+      "bands": ["#BFBFBF", "#D9D9D9", "#EFEFEF"],
+      "actual": "#1F2328",
+      "target": "#D62728"
+    },
+    "gauge": {
+      "bands3": ["#D55E00", "#F0E442", "#009E73"],
+      "bands5": ["#D55E00", "#E69F00", "#F0E442", "#56B4E9", "#009E73"]
+    }
+  }
+}

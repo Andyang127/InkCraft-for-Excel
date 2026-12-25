@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>InkCraft.Excel</RootNamespace>
+    <AssemblyName>InkCraft.Excel</AssemblyName>
+    <ExcelAddInFileName>InkCraft-AddIn</ExcelAddInFileName>
+    <ExcelAddInName>墨语 · InkCraft</ExcelAddInName>
+    <ExcelAddInInclude>InkCraft.Core.dll;Newtonsoft.Json.dll</ExcelAddInInclude>
+    <ExcelDnaPackManagedDependencies>true</ExcelDnaPackManagedDependencies>
+    <ExcelDnaPack32BitXllName>InkCraft-AddIn</ExcelDnaPack32BitXllName>
+    <ExcelDnaPack64BitXllName>InkCraft-AddIn64</ExcelDnaPack64BitXllName>
+    <ExcelDnaCreate32BitAddIn>true</ExcelDnaCreate32BitAddIn>
+    <ExcelDnaCreate64BitAddIn>true</ExcelDnaCreate64BitAddIn>
+    <ExcelDnaUnpack>false</ExcelDnaUnpack>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="ExcelDna.AddIn" Version="1.8.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="WindowsFormsIntegration" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\InkCraft.Core\InkCraft.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Ribbon\Ribbon.xml" />
+    <EmbeddedResource Include="..\..\shared\rules\ribbon-config.json" Link="Resources\ribbon-config.json" />
+  </ItemGroup>
+</Project>
