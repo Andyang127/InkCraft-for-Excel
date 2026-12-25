@@ -204,7 +204,8 @@ export function allocateAndWriteWpsAux(
   sheet.Cells.Item(row, col).Value2 = `[墨语辅助区 | ID: ${id} | ${chartType} | ${refreshMode} | 请勿手动修改结构]`;
   try {
     bannerRange.Interior.Color = rgb(0xf2, 0xf2, 0xf2);
-    bannerRange.Font.Size = 9;
+    bannerRange.Font.Name = '微软雅黑';
+    bannerRange.Font.Size = 8.5;
     bannerRange.Font.Color = rgb(0x65, 0x6d, 0x76);
   } catch {
     // ignore styling failure on restricted mock/host
@@ -213,6 +214,18 @@ export function allocateAndWriteWpsAux(
   // Single batched 2D Range.Value2 assignment — zero cell-by-cell loops!
   const dataRange = sheet.Range(sheet.Cells.Item(row + 1, col), sheet.Cells.Item(row + dataRows, col + dataCols - 1));
   dataRange.Value2 = matrix;
+  try {
+    dataRange.Font.Name = '微软雅黑';
+    dataRange.Font.Size = 9.5;
+    if (dataRows >= 2 && chartType !== 'waffle') {
+      const headerRange = sheet.Range(sheet.Cells.Item(row + 1, col), sheet.Cells.Item(row + 1, col + dataCols - 1));
+      headerRange.Interior.Color = rgb(0xf6, 0xf8, 0xfa);
+      headerRange.Font.Bold = true;
+      headerRange.Font.Color = rgb(0x1f, 0x23, 0x28);
+    }
+  } catch {
+    // ignore styling failure on restricted mock/host
+  }
 
   const fullRange = sheet.Range(sheet.Cells.Item(row, col), sheet.Cells.Item(row + dataRows, col + dataCols - 1));
   return {

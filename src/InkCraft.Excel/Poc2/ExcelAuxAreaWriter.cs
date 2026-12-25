@@ -93,11 +93,25 @@ public static class ExcelAuxAreaWriter
         var bannerRange = sheet.Range[sheet.Cells[row, col], sheet.Cells[row, col + dataCols - 1]];
         sheet.Cells[row, col].Value2 = $"[墨语辅助区 | ID: {id} | {chartType} | {refreshMode} | 请勿手动修改结构]";
         bannerRange.Interior.Color = Rgb(0xF2, 0xF2, 0xF2);
-        bannerRange.Font.Size = 9;
+        bannerRange.Font.Name = "微软雅黑";
+        bannerRange.Font.Size = 8.5;
         bannerRange.Font.Color = Rgb(0x65, 0x6D, 0x76);
 
         var dataRange = sheet.Range[sheet.Cells[row + 1, col], sheet.Cells[row + dataRows, col + dataCols - 1]];
         dataRange.Value2 = matrix;
+        try
+        {
+            dataRange.Font.Name = "微软雅黑";
+            dataRange.Font.Size = 9.5;
+            if (dataRows >= 2 && chartType != "waffle")
+            {
+                var headerRange = sheet.Range[sheet.Cells[row + 1, col], sheet.Cells[row + 1, col + dataCols - 1]];
+                headerRange.Interior.Color = Rgb(0xF6, 0xF8, 0xFA);
+                headerRange.Font.Bold = true;
+                headerRange.Font.Color = Rgb(0x1F, 0x23, 0x28);
+            }
+        }
+        catch { /* ignore styling errors */ }
 
         var fullRange = sheet.Range[sheet.Cells[row, col], sheet.Cells[row + dataRows, col + dataCols - 1]];
         return new AuxPlacement

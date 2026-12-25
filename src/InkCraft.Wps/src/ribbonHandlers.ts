@@ -84,12 +84,19 @@ window.OnInspectSelection = (): void => {
   }
 };
 
+let pocBuilderRunning = false;
+
 function runWpsPocBuilder(title: string, runner: (wb: WpsWorkbookLike) => string): void {
+  if (pocBuilderRunning) {
+    alert(`【${title}】正在执行中，请稍候完成后再操作。`);
+    return;
+  }
   const app = window.wps?.EtApplication?.();
   if (!app) {
     alert(`[IC-E009] 无法获取 WPS EtApplication 实例。`);
     return;
   }
+  pocBuilderRunning = true;
   const prevUpdating = app.ScreenUpdating;
   try {
     app.ScreenUpdating = false;
@@ -104,6 +111,7 @@ function runWpsPocBuilder(title: string, runner: (wb: WpsWorkbookLike) => string
     const detail = err instanceof Error ? err.message : String(err);
     alert(`【${title}】执行失败：\n${detail}`);
   } finally {
+    pocBuilderRunning = false;
     try {
       if (prevUpdating !== undefined) app.ScreenUpdating = prevUpdating;
     } catch {

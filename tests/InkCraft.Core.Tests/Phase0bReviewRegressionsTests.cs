@@ -107,11 +107,14 @@ public class Phase0bReviewRegressionsTests
         var wbXml = ReadEntryText(zip, "xl/workbook.xml");
         Assert.IsFalse(wbXml.Contains("absPath"), "xl/workbook.xml must not leak local filesystem absPath");
 
-        // 2. Dumbbell (chart3.xml): ONLY 1 errBars with errDir='x' (zero spurious Y error bars)
+        // 2. Dumbbell (chart3.xml): ONLY 1 errBars with errDir='x', noEndCap='1', and hidden numeric Y axis
         var chart3 = XDocument.Parse(ReadEntryText(zip, "xl/charts/chart3.xml"));
         var errBars3 = chart3.Descendants(c + "errBars").ToList();
         Assert.AreEqual(1, errBars3.Count, "Dumbbell must have exactly 1 errBars (X only, no bogus Y error bar)");
         Assert.AreEqual("x", errBars3[0].Element(c + "errDir")?.Attribute("val")?.Value);
+        Assert.AreEqual("1", errBars3[0].Element(c + "noEndCap")?.Attribute("val")?.Value, "Dumbbell connector must use xlNoCap");
+        var yAxes3 = chart3.Descendants(c + "valAx").Where(ax => ax.Element(c + "axPos")?.Attribute("val")?.Value == "l").ToList();
+        Assert.IsTrue(yAxes3.Any(ax => ax.Element(c + "tickLblPos")?.Attribute("val")?.Value == "none"), "Dumbbell must hide numeric Y axis tick labels");
 
         // 3. Bullet (chart6.xml): Target ErrorBar uses fixedVal (xlErrorBarTypeFixedValue = 1), not percentage
         var chart6 = XDocument.Parse(ReadEntryText(zip, "xl/charts/chart6.xml"));
@@ -119,7 +122,7 @@ public class Phase0bReviewRegressionsTests
         Assert.AreEqual(1, errBars6.Count);
         Assert.AreEqual("fixedVal", errBars6[0].Element(c + "errValType")?.Attribute("val")?.Value);
 
-        // 4. Rose (chart8.xml): 4 series, each with single-cell <c:tx> formula and ptCount == 360
+        // 4. Rose (chart8.xml): 4 series, each with single-cell <c:tx> formula, ptCount == 360, and hidden radial tick numbers
         var chart8 = XDocument.Parse(ReadEntryText(zip, "xl/charts/chart8.xml"));
         var roseSeries = chart8.Descendants(c + "radarChart").Descendants(c + "ser").ToList();
         Assert.AreEqual(4, roseSeries.Count, "Rose must have 4 sector series");
@@ -129,6 +132,16 @@ public class Phase0bReviewRegressionsTests
             Assert.IsFalse(txFormula.Contains(":"), $"Rose series tx must be a single cell, got: {txFormula}");
             var ptCount = ser.Element(c + "val")?.Descendants(c + "ptCount").FirstOrDefault()?.Attribute("val")?.Value;
             Assert.AreEqual("360", ptCount, "Rose series must plot all 360 vertices");
+        }
+        Assert.IsTrue(
+            chart8.Descendants(c + "valAx").Any(ax => ax.Element(c + "tickLblPos")?.Attribute("val")?.Value == "none"),
+            "Rose chart must hide distracting radial tick numbers");
+
+        // 5. All 12 charts enforce publication typography ('微软雅黑')
+        for (var i = 1; i <= 12; i++)
+        {
+            var xml = ReadEntryText(zip, $"xl/charts/chart{i}.xml");
+            Assert.IsTrue(xml.Contains("微软雅黑"), $"chart{i}.xml must apply 微软雅黑 publication typography");
         }
     }
 
