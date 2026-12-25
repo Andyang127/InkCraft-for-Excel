@@ -149,10 +149,14 @@ public static class ExcelAuxAreaWriter
 
     private static bool IsBlockFree(dynamic sheet, int row, int col, int rows, int cols)
     {
+        const int maxExcelRows = 1048576;
+        const int maxExcelCols = 16384;
         var r1 = Math.Max(1, row - 1);
         var c1 = Math.Max(1, col - 1);
         var r2 = row + rows;
         var c2 = col + cols;
+        if (r2 > maxExcelRows || c2 > maxExcelCols) return false;
+
         dynamic probe = sheet.Range[sheet.Cells[r1, c1], sheet.Cells[r2, c2]];
 
         try
@@ -161,7 +165,42 @@ public static class ExcelAuxAreaWriter
             if (merged is bool mb && mb) return false;
             if (merged == null || merged is DBNull) return false;
         }
-        catch { /* ignore */ }
+        catch
+        {
+            return false; // fail safe when MergeCells check fails
+        }
+
+        try
+        {
+            var hasFormula = probe.HasFormula;
+            if (hasFormula is bool hf && hf) return false;
+            if (hasFormula == null || hasFormula is DBNull) return false;
+        }
+        catch
+        {
+            return false;
+        }
+
+        try
+        {
+            var loCount = Convert.ToInt32(sheet.ListObjects.Count);
+            for (var i = 1; i <= loCount; i++)
+            {
+                dynamic loRange = sheet.ListObjects[i].Range;
+                var loR1 = Convert.ToInt32(loRange.Row);
+                var loC1 = Convert.ToInt32(loRange.Column);
+                var loR2 = loR1 + Convert.ToInt32(loRange.Rows.Count) - 1;
+                var loC2 = loC1 + Convert.ToInt32(loRange.Columns.Count) - 1;
+                if (r1 <= loR2 && r2 >= loR1 && c1 <= loC2 && c2 >= loC1)
+                {
+                    return false;
+                }
+            }
+        }
+        catch
+        {
+            // ignore only if worksheet does not expose ListObjects
+        }
 
         var raw = probe.Value2;
         if (raw is object[,] arr)

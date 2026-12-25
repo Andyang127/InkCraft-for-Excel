@@ -2,6 +2,7 @@ import type { SeriesRoleEntry } from '../charts/types';
 import {
   allocateAndWriteWpsAux,
   attachWpsChartMetadata,
+  buildSheetRangeRef,
   recreateWpsDemoSheet,
   rgb,
   type WpsWorkbookLike
@@ -54,7 +55,7 @@ export function buildWpsPoc3DemoSheet(wb: WpsWorkbookLike): string {
 
   let errorBarFellBack = false;
   try {
-    sPre.HasErrorBars = true;
+    // Do NOT toggle sPre.HasErrorBars = true first (adds spurious default Y ±1 error bar on XYScatter!)
     sPre.ErrorBar(XL_ERROR_BAR_DIR_X, XL_ERROR_BAR_INCLUDE_BOTH, XL_ERROR_BAR_TYPE_CUSTOM, plusRng, minusRng);
   } catch {
     errorBarFellBack = true;
@@ -75,20 +76,33 @@ export function buildWpsPoc3DemoSheet(wb: WpsWorkbookLike): string {
   try {
     const catRange = ws.Range(ws.Cells.Item(aux1.startRow + 1, aux1.startCol), ws.Cells.Item(aux1.startRow + 3, aux1.startCol));
     const dl = typeof sLabel.DataLabels === 'function' ? sLabel.DataLabels() : sLabel.DataLabels;
-    dl.Format.TextFrame2.TextRange.InsertChartField(7, catRange.Address);
+    const qualifiedRef = buildSheetRangeRef(sheetName, String(catRange.Address));
+    dl.Format.TextFrame2.TextRange.InsertChartField(7, qualifiedRef);
     dl.ShowValue = false;
     dl.ShowRange = true;
   } catch {
     degradedFlags.push('wpsStaticDataLabelFallback');
   }
 
-  // Fallback helper connector series when WPS blocks custom range-ref ErrorBar
+  // Fallback helper connector series when WPS blocks custom range-ref ErrorBar: write gap-separated rows into an aux range (avoid JS null array coercion to 0!)
   if (errorBarFellBack) {
+    const connMatrix: unknown[][] = [
+      ['连线X', '连线Y'],
+      [120000, 1],
+      [165000, 1],
+      ['', ''],
+      [180000, 2],
+      [145000, 2],
+      ['', ''],
+      [95000, 3],
+      [140000, 3]
+    ];
+    const connAux = allocateAndWriteWpsAux(ws, 1, aux1.startCol + aux1.cols + 2, connMatrix, 'dumbbell_conn', '静态快照', 'IC_POC3_DUMB_CONN');
     const sConn = dumbChart.SeriesCollection().NewSeries();
     sConn.Name = '差值连线辅助';
     sConn.ChartType = XL_XY_SCATTER_LINES_NO_MARKERS;
-    sConn.XValues = [120000, 165000, null, 180000, 145000, null, 95000, 140000];
-    sConn.Values = [1, 1, null, 2, 2, null, 3, 3];
+    sConn.XValues = ws.Range(ws.Cells.Item(connAux.startRow + 1, connAux.startCol), ws.Cells.Item(connAux.startRow + 8, connAux.startCol));
+    sConn.Values = ws.Range(ws.Cells.Item(connAux.startRow + 1, connAux.startCol + 1), ws.Cells.Item(connAux.startRow + 8, connAux.startCol + 1));
     sConn.Format.Line.ForeColor.RGB = rgb(0x8b, 0x94, 0x9e);
     roles.push({ index: 4, role: 'referenceLine' });
   }
@@ -101,7 +115,7 @@ export function buildWpsPoc3DemoSheet(wb: WpsWorkbookLike): string {
     objectModel: 'Chart',
     chartType: 'dumbbell',
     sourceSheet: { name: sheetName },
-    sourceRange: 'A2:G5',
+    sourceRange: aux1.address,
     auxMode: 'sameSheetRight',
     auxSheet: { name: sheetName },
     auxRange: aux1.address,
@@ -139,7 +153,7 @@ export function buildWpsPoc3DemoSheet(wb: WpsWorkbookLike): string {
     objectModel: 'Chart',
     chartType: 'bar_reverse',
     sourceSheet: { name: sheetName },
-    sourceRange: 'A11:B14',
+    sourceRange: aux2.address,
     auxMode: 'sameSheetRight',
     auxSheet: { name: sheetName },
     auxRange: aux2.address,

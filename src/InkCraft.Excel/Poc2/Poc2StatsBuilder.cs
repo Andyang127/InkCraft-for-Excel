@@ -153,7 +153,7 @@ public static class Poc2StatsBuilder
             sOut.MarkerBackgroundColor = ExcelAuxAreaWriter.Rgb(0xD6, 0x27, 0x28);
         }
 
-        ExcelAuxAreaWriter.AttachMetadata(boxObj, "IC_POC2_BOX", "Chart", "boxplot", sheetName, "A14:G16", boxAux, "staticSnapshot", boxRes.SeriesRoles);
+        ExcelAuxAreaWriter.AttachMetadata(boxObj, "IC_POC2_BOX", "Chart", "boxplot", sheetName, boxAux.Address, boxAux, "staticSnapshot", boxRes.SeriesRoles);
 
         return $"PoC-2 已在工作表「{sheetName}」生成：直方图（{hPlan.Bins.Count} 箱，COUNTIFS）+ 箱形图（{bPlan.Groups.Count} 组，QUARTILE.INC，离群点 {outX.Count} 个）。";
     }

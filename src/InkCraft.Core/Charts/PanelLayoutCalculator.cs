@@ -81,13 +81,28 @@ public static class PanelLayoutCalculator
             }
         }
 
+        var warnings = new List<ChartWarning>();
+        if (yMin == yMax)
+        {
+            var pad = Math.Max(1.0, Math.Abs(yMin) * 0.1);
+            yMin -= pad;
+            yMax += pad;
+            warnings.Add(new ChartWarning
+            {
+                Code = ErrorCodes.BoundaryDegradationWarning,
+                Message = "面板图全部 Y 值为常数，已自动扩展纵轴范围以避免宿主坐标轴上下限相等报错。"
+            });
+        }
+
         var defaultCols = Math.Min(3, (int)Math.Ceiling(Math.Sqrt(series.Count)));
         var cols = overrideCols.HasValue && overrideCols.Value >= 1 ? Math.Min(series.Count, overrideCols.Value) : defaultCols;
         var rows = (int)Math.Ceiling((double)series.Count / cols);
 
+        var epochMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var suffix = Guid.NewGuid().ToString("N").Substring(0, 4);
         var plan = new PanelLayoutPlan
         {
-            GroupId = "IC_GRP_" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff"),
+            GroupId = $"IC_GRP_{epochMs}_{suffix}",
             GridCols = cols,
             GridRows = rows,
             XMin = xValues.Min(),
@@ -114,6 +129,6 @@ public static class PanelLayoutCalculator
         }
 
         var roles = new List<SeriesRoleEntry> { new() { Index = 1, Role = "primary" } };
-        return ChartCalculationResult<PanelLayoutPlan>.Ok(plan, roles);
+        return ChartCalculationResult<PanelLayoutPlan>.Ok(plan, roles, warnings);
     }
 }

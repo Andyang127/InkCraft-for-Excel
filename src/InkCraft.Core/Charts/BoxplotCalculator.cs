@@ -124,16 +124,30 @@ public static class BoxplotCalculator
             plan.Groups.Add(summary);
         }
 
+        var warnings = new List<ChartWarning>();
+        var hasOutliers = plan.Groups.Any(g => g.Outliers.Count > 0);
+        if (plan.Groups.Any(g => g.Q1 < 0))
+        {
+            warnings.Add(new ChartWarning
+            {
+                Code = ErrorCodes.BoundaryDegradationWarning,
+                Message = "存在负值下四分位数（Q1 < 0），堆积柱形底座跨越 0 轴时可能偏移，将在 M1 生产渲染器中提供偏移基线适配。"
+            });
+        }
+
         var roles = new List<SeriesRoleEntry>
         {
             new() { Index = 1, Role = "transparentSpacer" },
             new() { Index = 2, Role = "primary" },
             new() { Index = 3, Role = "primary" },
-            new() { Index = 4, Role = "accent" },
-            new() { Index = 5, Role = "outlier" }
+            new() { Index = 4, Role = "accent" }
         };
+        if (hasOutliers)
+        {
+            roles.Add(new SeriesRoleEntry { Index = 5, Role = "outlier" });
+        }
 
-        return ChartCalculationResult<BoxplotPlan>.Ok(plan, roles);
+        return ChartCalculationResult<BoxplotPlan>.Ok(plan, roles, warnings);
     }
 
     private static double ComputeQuartile(double[] sorted, double p, QuartileMode mode)

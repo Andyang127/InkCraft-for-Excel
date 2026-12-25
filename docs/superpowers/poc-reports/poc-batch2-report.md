@@ -1,6 +1,6 @@
 # Phase 0B · PoC 批次二（`PoC-8 + PoC-3 + PoC-2`）验证与门禁报告
 
-- **版本**：`v0.1.0-poc2`（安装包：`installer/Output/InkCraft-Setup-0.1.0-poc2.exe`，`2,950,436` 字节）
+- **版本**：`v0.1.0-poc2`（安装包：`installer/Output/InkCraft-Setup-0.1.0-poc2.exe`，`2,953,563` 字节）
 - **开发分支**：`phase0b-poc-batch2`
 - **基准规格**：[InkCraft · 墨语开发规划与 v0.1.0工程规格说明书.md](../../InkCraft%20·%20墨语开发规划与%20v0.1.0工程规格说明书.md)（`v0.1.0-draft-r7`）与 [Excel (2016–365) 与 WPS 表格图表及数据可视化知识库 v1.0.md](../../Excel%20(2016–365)%20与%20WPS%20表格图表及数据可视化知识库%20v1.0.md)（`v1.1`）
 - **生成工作簿基准**：[InkCraft_Benchmark.xlsx](../../../tests/fixtures/InkCraft_Benchmark.xlsx)（由实机 Microsoft Excel 2024 COM 无头实测生成并保存）
@@ -14,9 +14,9 @@
 | 验证维度 | 命令 | 实测结果 |
 | :--- | :--- | :--- |
 | C# 全量构建 + 双 `.xll` 打包 | `dotnet build InkCraft.sln -c Release` | **PASS**（0 警告 / 0 错误，产出 `InkCraft-AddIn.xll` 与 `InkCraft-AddIn64.xll`） |
-| C# 单元测试（含 8 组基准向量 & Ribbon `imageMso` 校验） | `dotnet test InkCraft.sln -c Release --no-build` | **PASS**（50/50 通过，失败 0，跳过 0） |
+| C# 单元测试（含 8 组基准向量、Ribbon `imageMso` & OOXML 审计） | `dotnet test InkCraft.sln -c Release --no-build` | **PASS**（57/57 通过，失败 0，跳过 0） |
 | WPS TypeScript 类型检查 | `npm --prefix src/InkCraft.Wps run typecheck` | **PASS**（`tsc --noEmit` 0 错误） |
-| WPS 单元测试（含 8 组基准向量 + 批读写/降级探针） | `npm --prefix src/InkCraft.Wps test` | **PASS**（7 文件，21/21 通过） |
+| WPS 单元测试（含 8 组基准向量 + 批读写/降级探针 + 跨端回归） | `npm --prefix src/InkCraft.Wps test` | **PASS**（8 文件，27/27 通过） |
 | WPS 离线包构建 | `npm --prefix src/InkCraft.Wps run build` | **PASS**（`src/InkCraft.Wps/dist/` 完整产出） |
 | Win11 中文安装程序打包 | `ISCC.exe installer\InkCraft.iss` | **PASS**（UTF-8 BOM `EF BB BF`，`InkCraft-Setup-0.1.0-poc2.exe` 编译成功） |
 
@@ -31,12 +31,13 @@
 - **Excel 2016 兼容 `COUNTIFS` 实时求值**：`PoC2_统计图验证` 工作表经 `CalculateFull()` 实算频数总和 = `10`（与 10 条原始样本完全吻合，零 `FREQUENCY()` 数组公式）。
 - **华夫饼防污染落位**：写入独立 `_InkCraft_Data` 表（`RowHeight=18, ColumnWidth=2.6, NumberFormat=";;;"`, 条件格式 `<= 13`），注册命名区域 `_InkCraft_Range_IC_POC8_WAFFLE = _InkCraft_Data!$A$2:$J$11`。
 
-### 实机 COM 捕获并闭环修复的 4 项真实缺陷
+### 实机 COM 与整分支 OOXML 深度审计捕获并闭环修复的关键缺陷
 
-1. **水平子弹图组合限制（重要裁决）**：实机 Excel 2024 COM 严格禁止 `xlBarStacked (58)` 与 `xlXYScatter (-4169)` 混排（抛出 `HRESULT: 0xB0D70194`）。已裁决并同步至双端构建器：目标竖线改由次轴 `xlBarClustered (57)`（`Overlap=100, GapWidth=180`）叠加 `xlX (-4168)` 误差线（`FixedValue=0.01`, `EndStyle=xlCap`, `#D62728`, `2.5pt`）绘制，Excel 2024 零报错原生渲染。
-2. **晚绑定 `ErrorBar` 缺省参数**：C# `dynamic` 向 `Series.ErrorBar` 传递 `Type.Missing` 会触发 `0x800A03EC`；改为传数值 `0` 后，箱形图上下须自定义区域误差线实测通过。
-3. **`SetSourceData` 小样本行列翻转**：当辅助区列数多于行数（如 2 组箱形图或 2 行子弹图）时，Excel 默认按 `xlRows` 拆系列；双端全部显式传入 `PlotBy = xlColumns (2)` 根除越界。
-4. **Mekko / 玫瑰图首列误识别为数据系列**：首行首列含文本表头时 Excel 将分类列计作额外系列；将矩阵 `[0, 0]` 置空 `""` 后，Mekko（3 系列）与玫瑰图（4 系列）实现 `Series == Roles` 100% 对齐。
+1. **水平子弹图组合限制与误差线枚举修正（重要裁决）**：实机 Excel 2024 COM 严格禁止 `xlBarStacked (58)` 与 `xlXYScatter (-4169)` 混排（抛出 `HRESULT: 0xB0D70194`）。已裁决并同步至双端构建器：目标竖线改由次轴 `xlBarClustered (57)`（`Overlap=100, GapWidth=180`）叠加 `xlY (1)` + `xlErrorBarTypeFixedValue (1)` 误差线（`FixedValue=0.01`, `EndStyle=xlCap`, `#D62728`, `2.5pt`）绘制，OOXML 审计确认 `chart6.xml` 为 `<c:errValType val="fixedVal"/>`；WPS 端 `ErrorBar` 抛错时自动启用红色边框兜底。
+2. **南丁格尔玫瑰图稀疏标签截断修复**：`SetSourceData` 在首列前 44 行为空标签时会将 45 行误判为多行系列标题，导致第一扇区截断（仅绘 316/360 顶点）；双端改用显式 `SeriesCollection().NewSeries()` 绑定 `.Name`/`.XValues`/`.Values`，OOXML 审计确认 `chart8.xml` 4 个系列均为单单元格 `<c:tx>` 且 `ptCount="360"`。
+3. **哑铃图多余默认 Y 误差线消除**：`xlXYScatter` 在 `ErrorBar(xlX, ...)` 前调用 `HasErrorBars = true` 会额外生成默认 `fixedVal=1` 的 Y 向误差线；移除前置开关后，OOXML 审计确认 `chart3.xml` 仅保留 1 组 `<c:errDir val="x"/>`。
+4. **双端元数据信封与工作表转义对齐**：统一 WPS 写入 `<!--INKCRAFT:{...}-->`（与 Excel `MetadataEnvelope` 完全互通），对齐 `escapeSheetName` 无条件单引号转义；补齐辅助区 `HasFormula` + `ListObjects` + 表格行列边界防覆盖探测；脱敏清除 `InkCraft_Benchmark.xlsx` 中 Excel 自动保存的本机 `absPath`。
+5. **边界数值与小样本防御**：`HistogramCalculator` / `histogram.ts` 增加 1000 箱上限拦截（防止极小 `binWidth` 整数溢出/死循环）与动态小数标签精度；`BoxplotCalculator` 无离群点时裁剪多余第 5 角色并对 `Q1 < 0` 发出 `IC-W001`；`PanelLayoutCalculator` 对常数 Y 自动扩展纵轴上下限防止 COM `MinimumScale == MaximumScale` 报错。
 
 ---
 

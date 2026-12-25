@@ -24,6 +24,9 @@ const XL_PRIMARY = 1;
 const XL_SECONDARY = 2;
 const XL_VALUE = 2;
 const XL_COLUMNS = 2;
+const XL_ERROR_BAR_DIR_Y = 1;
+const XL_ERROR_BAR_INCLUDE_BOTH = 1;
+const XL_ERROR_BAR_TYPE_FIXED = 1;
 
 export function buildWpsPoc8DemoSheets(wb: WpsWorkbookLike): string {
   const ws = recreateWpsDemoSheet(wb, 'PoC8_高风险衍生图门禁');
@@ -87,7 +90,7 @@ function buildWpsGauge(ws: any, sheetName: string): void {
     objectModel: 'Chart',
     chartType: 'gauge',
     sourceSheet: { name: sheetName },
-    sourceRange: 'A2:C6',
+    sourceRange: aux.address,
     auxMode: 'sameSheetRight',
     auxSheet: { name: sheetName },
     auxRange: aux.address,
@@ -138,12 +141,15 @@ function buildWpsBullet(ws: any, sheetName: string): void {
   sTgt.Format.Fill.Visible = 0;
   sTgt.Format.Line.Visible = 0;
   try {
-    sTgt.HasErrorBars = true;
-    sTgt.ErrorBar(-4168, 1, 2, 0.01, 0.01);
+    sTgt.ErrorBar(XL_ERROR_BAR_DIR_Y, XL_ERROR_BAR_INCLUDE_BOTH, XL_ERROR_BAR_TYPE_FIXED, 0.01, 0.01);
     sTgt.ErrorBars.EndStyle = 1;
     sTgt.ErrorBars.Format.Line.ForeColor.RGB = rgb(0xd6, 0x27, 0x28);
     sTgt.ErrorBars.Format.Line.Weight = 2.5;
   } catch {
+    // Fallback visual marker so Target never disappears silently if WPS ErrorBar throws
+    sTgt.Format.Line.Visible = 1;
+    sTgt.Format.Line.ForeColor.RGB = rgb(0xd6, 0x27, 0x28);
+    sTgt.Format.Line.Weight = 2;
     degradedFlags.push('wpsStaticOrHelperErrorBar');
   }
 
@@ -161,7 +167,7 @@ function buildWpsBullet(ws: any, sheetName: string): void {
     objectModel: 'Chart',
     chartType: 'bullet',
     sourceSheet: { name: sheetName },
-    sourceRange: 'F2:K4',
+    sourceRange: aux.address,
     auxMode: 'sameSheetRight',
     auxSheet: { name: sheetName },
     auxRange: aux.address,
@@ -201,7 +207,7 @@ function buildWpsMekko(ws: any, sheetName: string): void {
     objectModel: 'Chart',
     chartType: 'mekko',
     sourceSheet: { name: sheetName },
-    sourceRange: 'N2:Q102',
+    sourceRange: aux.address,
     auxMode: 'sameSheetRight',
     auxSheet: { name: sheetName },
     auxRange: aux.address,
@@ -235,10 +241,17 @@ function buildWpsRose(ws: any, sheetName: string): void {
   const obj = ws.ChartObjects().Add(400, 380, 380, 240);
   const ch = obj.Chart;
   ch.ChartType = XL_RADAR_FILLED;
-  ch.SetSourceData(
-    ws.Range(ws.Cells.Item(aux.startRow, aux.startCol), ws.Cells.Item(aux.startRow + plan.vertices.length, aux.startCol + cols - 1)),
-    XL_COLUMNS
-  );
+  // Explicit NewSeries() binding prevents SetSourceData from misinterpreting sparse leading empty labels as multi-row headers
+  const labelRange = ws.Range(ws.Cells.Item(aux.startRow + 1, aux.startCol), ws.Cells.Item(aux.startRow + plan.vertices.length, aux.startCol));
+  for (let s = 0; s < plan.sectors.length; s++) {
+    const ser = ch.SeriesCollection().NewSeries();
+    ser.Name = ws.Cells.Item(aux.startRow, aux.startCol + 1 + s);
+    ser.XValues = labelRange;
+    ser.Values = ws.Range(
+      ws.Cells.Item(aux.startRow + 1, aux.startCol + 1 + s),
+      ws.Cells.Item(aux.startRow + plan.vertices.length, aux.startCol + 1 + s)
+    );
+  }
   ch.HasTitle = true;
   ch.ChartTitle.Text = 'PoC-8 #4 南丁格尔玫瑰图（360 点填充雷达扇面，面积比例）';
 
@@ -248,7 +261,7 @@ function buildWpsRose(ws: any, sheetName: string): void {
     objectModel: 'Chart',
     chartType: 'rose',
     sourceSheet: { name: sheetName },
-    sourceRange: 'T2:X362',
+    sourceRange: aux.address,
     auxMode: 'sameSheetRight',
     auxSheet: { name: sheetName },
     auxRange: aux.address,

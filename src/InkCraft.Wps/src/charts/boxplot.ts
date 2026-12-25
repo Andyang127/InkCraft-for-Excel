@@ -1,4 +1,4 @@
-import { calcFail, calcOk, ErrorCodes, type ChartCalculationResult } from './types';
+import { calcFail, calcOk, ErrorCodes, type ChartCalculationResult, type ChartWarning, type SeriesRoleEntry } from './types';
 
 export type QuartileMode = 'INC' | 'EXC';
 
@@ -111,14 +111,24 @@ export function calculateBoxplot(
     });
   }
 
-  return calcOk(
-    { quartileMode: mode, groups: summaries },
-    [
-      { index: 1, role: 'transparentSpacer' },
-      { index: 2, role: 'primary' },
-      { index: 3, role: 'primary' },
-      { index: 4, role: 'accent' },
-      { index: 5, role: 'outlier' }
-    ]
-  );
+  const warnings: ChartWarning[] = [];
+  const hasOutliers = summaries.some((g) => g.outliers.length > 0);
+  if (summaries.some((g) => g.q1 < 0)) {
+    warnings.push({
+      code: ErrorCodes.BoundaryDegradationWarning,
+      message: '存在负值下四分位数（Q1 < 0），堆积柱形底座跨越 0 轴时可能偏移，将在 M1 生产渲染器中提供偏移基线适配。'
+    });
+  }
+
+  const roles: SeriesRoleEntry[] = [
+    { index: 1, role: 'transparentSpacer' },
+    { index: 2, role: 'primary' },
+    { index: 3, role: 'primary' },
+    { index: 4, role: 'accent' }
+  ];
+  if (hasOutliers) {
+    roles.push({ index: 5, role: 'outlier' });
+  }
+
+  return calcOk({ quartileMode: mode, groups: summaries }, roles, warnings);
 }

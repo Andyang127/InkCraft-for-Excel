@@ -31,8 +31,15 @@ function fmtNum(v: number): string {
   return Number.isInteger(v) ? String(v) : v.toPrecision(15).replace(/\.?0+$/, '');
 }
 
-function fmtLabel(v: number): string {
-  return String(Math.round(v * 100) / 100);
+function computeLabelDecimals(binWidth: number): number {
+  if (!Number.isFinite(binWidth) || binWidth <= 0) return 2;
+  const needed = Math.ceil(-Math.log10(binWidth)) + 1;
+  return Math.max(2, Math.min(6, needed));
+}
+
+function fmtLabel(v: number, decimals = 2): string {
+  const factor = Math.pow(10, decimals);
+  return String(Math.round(v * factor) / factor);
 }
 
 export function calculateHistogram(
@@ -49,6 +56,17 @@ export function calculateHistogram(
   for (const v of values) {
     if (!Number.isFinite(v)) {
       return calcFail(ErrorCodes.InvalidNumericOrDomainValue, '直方图数据包含非有限数值。');
+    }
+  }
+
+  const MAX_BINS = 1000;
+  if (mode === 'binWidth') {
+    if (options.binWidth === undefined || !Number.isFinite(options.binWidth) || options.binWidth <= 0) {
+      return calcFail(ErrorCodes.InvalidNumericOrDomainValue, '手动箱宽必须为大于 0 的有限数值。');
+    }
+  } else if (mode === 'binCount') {
+    if (options.binCount === undefined || !Number.isInteger(options.binCount) || options.binCount < 1 || options.binCount > MAX_BINS) {
+      return calcFail(ErrorCodes.InvalidNumericOrDomainValue, `手动箱数必须为 1 至 ${MAX_BINS} 之间的整数。`);
     }
   }
 
@@ -95,16 +113,14 @@ export function calculateHistogram(
   let binCount: number;
 
   if (mode === 'binWidth') {
-    if (options.binWidth === undefined || !Number.isFinite(options.binWidth) || options.binWidth <= 0) {
-      return calcFail(ErrorCodes.InvalidNumericOrDomainValue, '手动箱宽必须为大于 0 的有限数值。');
+    binWidth = options.binWidth!;
+    const rawCount = Math.ceil(range / binWidth);
+    if (!Number.isFinite(rawCount) || rawCount > MAX_BINS) {
+      return calcFail(ErrorCodes.InvalidNumericOrDomainValue, `按当前箱宽计算的分箱数量超过上限（${MAX_BINS} 箱），请增大箱宽。`);
     }
-    binWidth = options.binWidth;
-    binCount = Math.max(1, Math.ceil(range / binWidth));
+    binCount = Math.max(1, rawCount);
   } else if (mode === 'binCount') {
-    if (options.binCount === undefined || !Number.isInteger(options.binCount) || options.binCount < 1) {
-      return calcFail(ErrorCodes.InvalidNumericOrDomainValue, '手动箱数必须为 >= 1 的整数。');
-    }
-    binCount = options.binCount;
+    binCount = options.binCount!;
     binWidth = range / binCount;
   } else {
     if (n < 5) {
@@ -116,10 +132,21 @@ export function calculateHistogram(
       });
     } else {
       binWidth = (3.49 * stdDev) / Math.pow(n, 1 / 3);
-      binCount = Math.max(1, Math.ceil(range / binWidth));
+      const rawAutoCount = Math.ceil(range / binWidth);
+      if (!Number.isFinite(rawAutoCount) || rawAutoCount > MAX_BINS) {
+        binCount = MAX_BINS;
+        binWidth = range / binCount;
+        warnings.push({
+          code: ErrorCodes.BoundaryDegradationWarning,
+          message: `自动分箱数超过上限，已钳位至 ${MAX_BINS} 箱。`
+        });
+      } else {
+        binCount = Math.max(1, rawAutoCount);
+      }
     }
   }
 
+  const labelDecimals = computeLabelDecimals(binWidth);
   const eps = 1e-12 * Math.max(1, Math.abs(max));
   const bins: HistogramBin[] = [];
 
@@ -145,7 +172,7 @@ export function calculateHistogram(
       upper,
       lowerInclusive: isFirst,
       count,
-      label: `${isFirst ? '[' : '('}${fmtLabel(lower)}, ${fmtLabel(upper)}]`,
+      label: `${isFirst ? '[' : '('}${fmtLabel(lower, labelDecimals)}, ${fmtLabel(upper, labelDecimals)}]`,
       countIfsFormula: `=COUNTIFS(${srcRef},"${lowerOp}${fLower}",${srcRef},"<=${fUpper}")`
     });
   }

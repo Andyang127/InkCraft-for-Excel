@@ -37,12 +37,11 @@ public static class Poc3PrimitivesBuilder
         dumbChart.HasTitle = true;
         dumbChart.ChartTitle.Text = "PoC-3 哑铃图（区域误差线 + 单元格值标签 + K 单位）";
 
-        // Series 1: Pre values with custom horizontal error bar connecting to Post
+        // Series 1: Pre values with custom horizontal error bar connecting to Post (do NOT toggle HasErrorBars=true first, which adds a bogus Y fixedVal=1 error bar!)
         dynamic sPre = dumbChart.SeriesCollection().NewSeries();
         sPre.Name = "前期值";
         sPre.XValues = ws.Range[ws.Cells[aux1.StartRow + 1, aux1.StartCol + 2], ws.Cells[aux1.StartRow + 3, aux1.StartCol + 2]];
         sPre.Values = ws.Range[ws.Cells[aux1.StartRow + 1, aux1.StartCol + 1], ws.Cells[aux1.StartRow + 3, aux1.StartCol + 1]];
-        sPre.HasErrorBars = true;
         dynamic plusRng = ws.Range[ws.Cells[aux1.StartRow + 1, aux1.StartCol + 4], ws.Cells[aux1.StartRow + 3, aux1.StartCol + 4]];
         dynamic minusRng = ws.Range[ws.Cells[aux1.StartRow + 1, aux1.StartCol + 5], ws.Cells[aux1.StartRow + 3, aux1.StartCol + 5]];
         sPre.ErrorBar(XlErrorBarDirectionX, XlErrorBarIncludeBoth, XlErrorBarTypeCustom, plusRng, minusRng);
@@ -74,7 +73,7 @@ public static class Poc3PrimitivesBuilder
             "Chart",
             "dumbbell",
             sheetName,
-            "A2:G5",
+            aux1.Address,
             aux1,
             "liveFormula",
             new List<SeriesRoleEntry>
@@ -114,7 +113,7 @@ public static class Poc3PrimitivesBuilder
             "Chart",
             "bar_reverse",
             sheetName,
-            "A11:B14",
+            aux2.Address,
             aux2,
             "liveFormula",
             new List<SeriesRoleEntry> { new() { Index = 1, Role = "primary" } });

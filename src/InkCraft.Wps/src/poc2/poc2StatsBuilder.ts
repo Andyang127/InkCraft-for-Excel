@@ -190,7 +190,7 @@ export function buildWpsPoc2DemoSheet(wb: WpsWorkbookLike): string {
     objectModel: 'Chart',
     chartType: 'boxplot',
     sourceSheet: { name: sheetName },
-    sourceRange: 'A14:G16',
+    sourceRange: boxAux.address,
     auxMode: 'sameSheetRight',
     auxSheet: { name: sheetName },
     auxRange: boxAux.address,

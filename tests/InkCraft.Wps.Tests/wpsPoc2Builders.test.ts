@@ -36,6 +36,7 @@ function createMockWpsWorkbook(options: { throwOnCustomErrorBar?: boolean; prefi
       const rng: any = {
         Address: addr,
         MergeCells: false,
+        HasFormula: false,
         RowHeight: 15,
         ColumnWidth: 8.43,
         NumberFormat: 'General',
@@ -367,7 +368,7 @@ describe('WPS PoC Batch 2 builders (batched IPC & fallback probes)', () => {
     const poc8Charts = wb._createdCharts.filter((c) => c.sheet === 'PoC8_高风险衍生图门禁');
     expect(poc8Charts).toHaveLength(8);
     for (const c of poc8Charts) {
-      expect(c.shapeAltText).toContain('InkCraftMeta:v1');
+      expect(c.shapeAltText).toContain('<!--INKCRAFT:{');
     }
   });
 

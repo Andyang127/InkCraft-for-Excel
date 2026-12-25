@@ -1,4 +1,4 @@
-import { calcFail, calcOk, ErrorCodes, type ChartCalculationResult } from './types';
+import { calcFail, calcOk, ErrorCodes, type ChartCalculationResult, type ChartWarning } from './types';
 
 export interface PanelSeriesInput {
   name: string;
@@ -61,9 +61,24 @@ export function calculatePanelLayout(
     }
   }
 
+  const warnings: ChartWarning[] = [];
+  if (yMin === yMax) {
+    const pad = Math.max(1, Math.abs(yMin) * 0.1);
+    yMin -= pad;
+    yMax += pad;
+    warnings.push({
+      code: ErrorCodes.BoundaryDegradationWarning,
+      message: '面板图全部 Y 值为常数，已自动扩展纵轴范围以避免宿主坐标轴上下限相等报错。'
+    });
+  }
+
   const defaultCols = Math.min(3, Math.ceil(Math.sqrt(series.length)));
   const gridCols = overrideCols && overrideCols >= 1 ? Math.min(series.length, overrideCols) : defaultCols;
   const gridRows = Math.ceil(series.length / gridCols);
+  const suffix = Math.floor(Math.random() * 0xffff)
+    .toString(16)
+    .padStart(4, '0');
+  const groupId = `IC_GRP_${Date.now()}_${suffix}`;
 
   const subplots: PanelSubplotRect[] = series.map((s, i) => {
     const gridRow = Math.floor(i / gridCols);
@@ -82,7 +97,7 @@ export function calculatePanelLayout(
 
   return calcOk(
     {
-      groupId: `IC_GRP_${Date.now()}`,
+      groupId,
       gridCols,
       gridRows,
       xMin: Math.min(...xValues),
@@ -91,6 +106,7 @@ export function calculatePanelLayout(
       yMax,
       subplots
     },
-    [{ index: 1, role: 'primary' }]
+    [{ index: 1, role: 'primary' }],
+    warnings
   );
 }

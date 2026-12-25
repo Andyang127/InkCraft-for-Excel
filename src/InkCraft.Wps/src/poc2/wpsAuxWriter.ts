@@ -35,6 +35,8 @@ export interface WpsMetadataPayload {
   refreshMode: 'liveFormula' | 'staticSnapshot';
   seriesRoles: SeriesRoleEntry[];
   degradedFlags: string[];
+  memberIds?: string[];
+  params?: Record<string, unknown>;
 }
 
 export function rgb(r: number, g: number, b: number): number {
@@ -42,23 +44,32 @@ export function rgb(r: number, g: number, b: number): number {
 }
 
 export function escapeSheetName(sheetName: string): string {
-  const needsQuotes = /[^A-Za-z0-9_\u4e00-\u9fff]/.test(sheetName) || /^\d/.test(sheetName);
-  if (!needsQuotes) return sheetName;
+  if (!sheetName || !sheetName.trim()) {
+    throw new Error('Sheet name cannot be empty.');
+  }
   return `'${sheetName.replace(/'/g, "''")}'`;
 }
 
 export function buildSheetRangeRef(sheetName: string, localRange: string): string {
-  return `${escapeSheetName(sheetName)}!${localRange}`;
+  if (!localRange || !localRange.trim()) {
+    throw new Error('Range reference cannot be empty.');
+  }
+  return `${escapeSheetName(sheetName)}!${localRange.trim()}`;
 }
 
 export function appendOrReplaceMetadataEnvelope(existingAlt: string, meta: WpsMetadataPayload): string {
-  // Escape <, >, & like Newtonsoft StringEscapeHandling.EscapeHtml so '-->' can never prematurely close the comment
-  const json = JSON.stringify(meta)
+  const normalized: WpsMetadataPayload = {
+    ...meta,
+    memberIds: meta.memberIds ?? [],
+    params: meta.params ?? {}
+  };
+  // Escape <, >, & identically to Newtonsoft StringEscapeHandling.EscapeHtml so '-->' can never close the comment
+  const json = JSON.stringify(normalized)
     .replace(/&/g, '\\u0026')
     .replace(/</g, '\\u003c')
     .replace(/>/g, '\\u003e');
-  const block = `<!--InkCraftMeta:v1 ${json}-->`;
-  const re = /<!--InkCraftMeta:v1\s+[\s\S]*?-->/;
+  const block = `<!--INKCRAFT:${json}-->`;
+  const re = /<!--INKCRAFT:[\s\S]*?-->/;
   if (re.test(existingAlt)) {
     return existingAlt.replace(re, block);
   }
@@ -98,17 +109,47 @@ export function recreateWpsDemoSheet(wb: WpsWorkbookLike, sheetName: string): an
 }
 
 function isBlockFree(sheet: any, row: number, col: number, rows: number, cols: number): boolean {
+  const MAX_ROWS = 1048576;
+  const MAX_COLS = 16384;
   const r1 = Math.max(1, row - 1);
   const c1 = Math.max(1, col - 1);
   const r2 = row + rows;
   const c2 = col + cols;
+  if (r2 > MAX_ROWS || c2 > MAX_COLS) return false;
+
   const probe = sheet.Range(sheet.Cells.Item(r1, c1), sheet.Cells.Item(r2, c2));
 
   try {
     const merged = probe.MergeCells;
     if (merged === true || merged === null) return false;
   } catch {
-    // ignore if host does not support MergeCells on multi-area
+    return false;
+  }
+
+  try {
+    const hasFormula = probe.HasFormula;
+    if (hasFormula === true || hasFormula === null) return false;
+  } catch {
+    return false;
+  }
+
+  try {
+    const listObjects = sheet.ListObjects;
+    if (listObjects && typeof listObjects.Count === 'number') {
+      for (let i = 1; i <= listObjects.Count; i++) {
+        const loRange = listObjects.Item(i)?.Range;
+        if (!loRange) continue;
+        const loR1 = Number(loRange.Row);
+        const loC1 = Number(loRange.Column);
+        const loR2 = loR1 + Number(loRange.Rows?.Count ?? 1) - 1;
+        const loC2 = loC1 + Number(loRange.Columns?.Count ?? 1) - 1;
+        if (r1 <= loR2 && r2 >= loR1 && c1 <= loC2 && c2 >= loC1) {
+          return false;
+        }
+      }
+    }
+  } catch {
+    // ignore only if worksheet does not expose ListObjects
   }
 
   const raw = probe.Value2;

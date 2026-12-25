@@ -20,6 +20,9 @@ public static class Poc8DerivedBuilder
     private const int XlValue = 2;
     private const int XlCategory = 1;
     private const int XlColumns = 2;
+    private const int XlErrorBarDirectionY = 1;
+    private const int XlErrorBarIncludeBoth = 1;
+    private const int XlErrorBarTypeFixedValue = 1;
 
     public static string BuildPoc8DemoSheets(dynamic wb)
     {
@@ -95,7 +98,7 @@ public static class Poc8DerivedBuilder
         sPtr.Points(3).Format.Fill.Visible = 0;
         sPtr.Points(3).Format.Line.Visible = 0;
 
-        ExcelAuxAreaWriter.AttachMetadata(obj, "IC_POC8_GAUGE", "Chart", "gauge", sheetName, "A2:C6", aux, "staticSnapshot", res.SeriesRoles);
+        ExcelAuxAreaWriter.AttachMetadata(obj, "IC_POC8_GAUGE", "Chart", "gauge", sheetName, aux.Address, aux, "staticSnapshot", res.SeriesRoles);
     }
 
     private static void BuildBullet(dynamic ws, string sheetName)
@@ -153,8 +156,7 @@ public static class Poc8DerivedBuilder
         sTgt.ChartType = XlBarClustered;
         sTgt.Format.Fill.Visible = 0;
         sTgt.Format.Line.Visible = 0;
-        sTgt.HasErrorBars = true;
-        sTgt.ErrorBar(-4168, 1, 2, 0.01, 0.01); // xlX=-4168, Both, Fixed=0.01 -> vertical cap tick at Target
+        sTgt.ErrorBar(XlErrorBarDirectionY, XlErrorBarIncludeBoth, XlErrorBarTypeFixedValue, 0.01, 0.01); // xlY=1, Both=1, FixedValue=1 -> crisp vertical cap tick at Target
         sTgt.ErrorBars.EndStyle = 1; // xlCap
         sTgt.ErrorBars.Format.Line.ForeColor.RGB = ExcelAuxAreaWriter.Rgb(0xD6, 0x27, 0x28);
         sTgt.ErrorBars.Format.Line.Weight = 2.5f;
@@ -168,7 +170,7 @@ public static class Poc8DerivedBuilder
         ch.Axes(XlValue, XlSecondary).MaximumScale = plan.AxisMax;
         ch.Axes(XlValue, XlSecondary).TickLabelPosition = -4142; // xlNone
 
-        ExcelAuxAreaWriter.AttachMetadata(obj, "IC_POC8_BULLET", "Chart", "bullet", sheetName, "F2:K4", aux, "liveFormula", res.SeriesRoles);
+        ExcelAuxAreaWriter.AttachMetadata(obj, "IC_POC8_BULLET", "Chart", "bullet", sheetName, aux.Address, aux, "liveFormula", res.SeriesRoles);
     }
 
     private static void BuildMekko(dynamic ws, string sheetName)
@@ -200,7 +202,7 @@ public static class Poc8DerivedBuilder
         ch.HasTitle = true;
         ch.ChartTitle.Text = "PoC-8 #3 不等宽柱 Mekko（100 行最大余数法）";
 
-        ExcelAuxAreaWriter.AttachMetadata(obj, "IC_POC8_MEKKO", "Chart", "mekko", sheetName, "N2:Q102", aux, "staticSnapshot", res.SeriesRoles);
+        ExcelAuxAreaWriter.AttachMetadata(obj, "IC_POC8_MEKKO", "Chart", "mekko", sheetName, aux.Address, aux, "staticSnapshot", res.SeriesRoles);
     }
 
     private static void BuildRose(dynamic ws, string sheetName)
@@ -234,13 +236,19 @@ public static class Poc8DerivedBuilder
         dynamic obj = ws.ChartObjects().Add(400, 380, 380, 240);
         dynamic ch = obj.Chart;
         ch.ChartType = XlRadarFilled;
-        ch.SetSourceData(
-            ws.Range[ws.Cells[aux.StartRow, aux.StartCol], ws.Cells[aux.StartRow + plan.Vertices.Count, aux.StartCol + cols - 1]],
-            XlColumns);
+        // Explicit NewSeries() binding prevents SetSourceData from misinterpreting sparse leading empty labels as multi-row headers
+        dynamic labelRange = ws.Range[ws.Cells[aux.StartRow + 1, aux.StartCol], ws.Cells[aux.StartRow + plan.Vertices.Count, aux.StartCol]];
+        for (var s = 0; s < plan.Sectors.Count; s++)
+        {
+            dynamic ser = ch.SeriesCollection().NewSeries();
+            ser.Name = ws.Cells[aux.StartRow, aux.StartCol + 1 + s];
+            ser.XValues = labelRange;
+            ser.Values = ws.Range[ws.Cells[aux.StartRow + 1, aux.StartCol + 1 + s], ws.Cells[aux.StartRow + plan.Vertices.Count, aux.StartCol + 1 + s]];
+        }
         ch.HasTitle = true;
         ch.ChartTitle.Text = "PoC-8 #4 南丁格尔玫瑰图（360 点填充雷达扇面，面积比例）";
 
-        ExcelAuxAreaWriter.AttachMetadata(obj, "IC_POC8_ROSE", "Chart", "rose", sheetName, "T2:X362", aux, "staticSnapshot", res.SeriesRoles);
+        ExcelAuxAreaWriter.AttachMetadata(obj, "IC_POC8_ROSE", "Chart", "rose", sheetName, aux.Address, aux, "staticSnapshot", res.SeriesRoles);
     }
 
     private static void BuildPanelGroup(dynamic ws, string sheetName)

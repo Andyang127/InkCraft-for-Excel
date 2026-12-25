@@ -66,6 +66,26 @@ public static class HistogramCalculator
             }
         }
 
+        const int maxBins = 1000;
+        if (options.Mode == HistogramBinMode.BinWidth)
+        {
+            if (!options.BinWidth.HasValue || options.BinWidth.Value <= 0 || double.IsNaN(options.BinWidth.Value) || double.IsInfinity(options.BinWidth.Value))
+            {
+                return ChartCalculationResult<HistogramPlan>.Fail(
+                    ErrorCodes.InvalidNumericOrDomainValue,
+                    "手动箱宽必须为大于 0 的有限数值。");
+            }
+        }
+        else if (options.Mode == HistogramBinMode.BinCount)
+        {
+            if (!options.BinCount.HasValue || options.BinCount.Value < 1 || options.BinCount.Value > maxBins)
+            {
+                return ChartCalculationResult<HistogramPlan>.Fail(
+                    ErrorCodes.InvalidNumericOrDomainValue,
+                    $"手动箱数必须为 1 至 {maxBins} 之间的整数。");
+            }
+        }
+
         var n = values.Count;
         var min = values.Min();
         var max = values.Max();
@@ -113,24 +133,19 @@ public static class HistogramCalculator
         switch (options.Mode)
         {
             case HistogramBinMode.BinWidth:
-                if (!options.BinWidth.HasValue || options.BinWidth.Value <= 0 || double.IsNaN(options.BinWidth.Value) || double.IsInfinity(options.BinWidth.Value))
+                binWidth = options.BinWidth!.Value;
+                var rawBinWidthCount = Math.Ceiling(range / binWidth);
+                if (double.IsNaN(rawBinWidthCount) || double.IsInfinity(rawBinWidthCount) || rawBinWidthCount > maxBins)
                 {
                     return ChartCalculationResult<HistogramPlan>.Fail(
                         ErrorCodes.InvalidNumericOrDomainValue,
-                        "手动箱宽必须为大于 0 的有限数值。");
+                        $"按当前箱宽计算的分箱数量超过上限（{maxBins} 箱），请增大箱宽。");
                 }
-                binWidth = options.BinWidth.Value;
-                binCount = Math.Max(1, (int)Math.Ceiling(range / binWidth));
+                binCount = Math.Max(1, (int)rawBinWidthCount);
                 break;
 
             case HistogramBinMode.BinCount:
-                if (!options.BinCount.HasValue || options.BinCount.Value < 1)
-                {
-                    return ChartCalculationResult<HistogramPlan>.Fail(
-                        ErrorCodes.InvalidNumericOrDomainValue,
-                        "手动箱数必须为 >= 1 的整数。");
-                }
-                binCount = options.BinCount.Value;
+                binCount = options.BinCount!.Value;
                 binWidth = range / binCount;
                 break;
 
@@ -148,12 +163,27 @@ public static class HistogramCalculator
                 else
                 {
                     binWidth = 3.49 * stdDev / Math.Pow(n, 1.0 / 3.0);
-                    binCount = Math.Max(1, (int)Math.Ceiling(range / binWidth));
+                    var rawAutoCount = Math.Ceiling(range / binWidth);
+                    if (double.IsNaN(rawAutoCount) || double.IsInfinity(rawAutoCount) || rawAutoCount > maxBins)
+                    {
+                        binCount = maxBins;
+                        binWidth = range / binCount;
+                        warnings.Add(new ChartWarning
+                        {
+                            Code = ErrorCodes.BoundaryDegradationWarning,
+                            Message = $"自动分箱数超过上限，已钳位至 {maxBins} 箱。"
+                        });
+                    }
+                    else
+                    {
+                        binCount = Math.Max(1, (int)rawAutoCount);
+                    }
                 }
                 break;
         }
 
         plan.BinWidth = binWidth;
+        var labelDecimals = ComputeLabelDecimals(binWidth);
         var eps = 1e-12 * Math.Max(1.0, Math.Abs(max));
 
         for (var i = 0; i < binCount; i++)
@@ -184,7 +214,7 @@ public static class HistogramCalculator
                 Upper = upper,
                 LowerInclusive = isFirst,
                 Count = count,
-                Label = $"{(isFirst ? "[" : "(")}{FormatLabel(lower)}, {FormatLabel(upper)}]",
+                Label = $"{(isFirst ? "[" : "(")}{FormatLabel(lower, labelDecimals)}, {FormatLabel(upper, labelDecimals)}]",
                 CountIfsFormula = $"=COUNTIFS({srcRef},\"{lowerOp}{fLower}\",{srcRef},\"<={fUpper}\")"
             });
         }
@@ -194,5 +224,13 @@ public static class HistogramCalculator
 
     private static string FormatNumber(double value) => value.ToString("G17", CultureInfo.InvariantCulture);
 
-    private static string FormatLabel(double value) => Math.Round(value, 2).ToString("G", CultureInfo.InvariantCulture);
+    private static int ComputeLabelDecimals(double binWidth)
+    {
+        if (binWidth <= 0 || double.IsNaN(binWidth) || double.IsInfinity(binWidth)) return 2;
+        var needed = (int)Math.Ceiling(-Math.Log10(binWidth)) + 1;
+        return Math.Max(2, Math.Min(6, needed));
+    }
+
+    private static string FormatLabel(double value, int decimals = 2) =>
+        Math.Round(value, decimals).ToString("G", CultureInfo.InvariantCulture);
 }
