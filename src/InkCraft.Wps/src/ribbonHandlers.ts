@@ -124,7 +124,18 @@ function createM1Chart(chartType: SupportedChartType, label: string): void {
 }
 
 window.OnAddinLoad = (ribbonUI: unknown): boolean => {
-  if (window.wps) window.wps.ribbonUI = ribbonUI;
+  if (window.wps) {
+    window.wps.ribbonUI = ribbonUI;
+    try {
+      const apiEvent = (window.wps as any).ApiEvent;
+      if (apiEvent && typeof apiEvent.AddApiEventListener === 'function') {
+        apiEvent.AddApiEventListener('WorkbookBeforeClose', (wb: any) => {
+          const wbId = String(wb?.FullName || wb?.Name || '').trim();
+          if (wbId) globalWpsStyleSnapshotStore.removeByWorkbook(wbId);
+        });
+      }
+    } catch { /* ignore if WPS build omits ApiEvent */ }
+  }
   return true;
 };
 
@@ -156,6 +167,33 @@ window.OnCreateTornado = () => createM1Chart('tornado', '旋风图');
 window.OnCreateQuadrant = () => createM1Chart('quadrant', '四象限图');
 window.OnCreateLollipop = () => createM1Chart('lollipop', '棒棒糖图');
 
+function getWpsSettingsContext() {
+  let settingsPath = '';
+  try {
+    const env = (window.wps as any)?.Env;
+    const localAppData = typeof env?.GetAppDataPath === 'function' ? String(env.GetAppDataPath()) : '';
+    if (localAppData) settingsPath = `${localAppData}\\InkCraft\\settings.json`;
+  } catch { /* fallback to localStorage */ }
+  return { settingsPath };
+}
+
+function resolveWpsChartOrGroup(sheet: any, co: any): any[] {
+  const meta = extractWpsMetadata(String(co?.ShapeRange?.AlternativeText ?? ''));
+  if (meta?.groupId && sheet) {
+    const members: any[] = [];
+    try {
+      const count = Number(sheet.ChartObjects?.()?.Count ?? 0);
+      for (let i = 1; i <= count; i++) {
+        const item = sheet.ChartObjects(i);
+        const m = extractWpsMetadata(String(item?.ShapeRange?.AlternativeText ?? ''));
+        if (m?.groupId && m.groupId.toLowerCase() === meta.groupId.toLowerCase()) members.push(item);
+      }
+    } catch { /* ignore */ }
+    if (members.length > 0) return members;
+  }
+  return [co];
+}
+
 window.OnDenoise = () =>
   runGuarded('一键去噪', (app) => {
     const co = getEmbeddedChart(app);
@@ -163,11 +201,19 @@ window.OnDenoise = () =>
       alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
       return;
     }
+    const meta = extractWpsMetadata(String(co.ShapeRange?.AlternativeText ?? ''));
+    if (meta?.objectModel === 'RangeVisual') {
+      alert('[IC-E006] 区域微图（华夫饼）不支持一键去噪。');
+      return;
+    }
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
-    captureAndRestoreWpsStyle.capture(globalWpsStyleSnapshotStore, key, co);
-    const { settings } = loadWpsSettings();
-    applyWpsOneClickPolish(co, settings.defaultThemeId);
-    alert('已完成出版级一键去噪（已保存恢复快照）。');
+    captureAndRestoreWpsStyle.capture(globalWpsStyleSnapshotStore, key, co, app.ActiveSheet);
+    const { settings } = loadWpsSettings(getWpsSettingsContext());
+    for (const target of resolveWpsChartOrGroup(app.ActiveSheet, co)) {
+      const targetMeta = extractWpsMetadata(String(target.ShapeRange?.AlternativeText ?? '')) ?? undefined;
+      applyWpsOneClickPolish(target, settings.defaultThemeId, targetMeta);
+    }
+    alert('已完成出版级一键去噪（已保护辅助系列并保存恢复快照）。');
   });
 
 window.OnCycleTheme = () =>
@@ -177,16 +223,23 @@ window.OnCycleTheme = () =>
       alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
       return;
     }
+    const rootMeta = extractWpsMetadata(String(co.ShapeRange?.AlternativeText ?? ''));
+    if (rootMeta?.objectModel === 'RangeVisual') {
+      alert('[IC-E006] 区域微图（华夫饼）不支持主题配色。');
+      return;
+    }
     themeCycleIdx = (themeCycleIdx + 1) % THEME_CYCLE.length;
     const nextTheme = THEME_CYCLE[themeCycleIdx];
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
-    captureAndRestoreWpsStyle.capture(globalWpsStyleSnapshotStore, key, co);
-    const meta = extractWpsMetadata(String(co.ShapeRange?.AlternativeText ?? ''));
-    if (meta) {
-      restyleWpsChart(co, meta, nextTheme);
-      attachWpsChartMetadata(co, { ...meta, themeId: nextTheme });
-    } else {
-      applyWpsOneClickPolish(co, nextTheme);
+    captureAndRestoreWpsStyle.capture(globalWpsStyleSnapshotStore, key, co, app.ActiveSheet);
+    for (const target of resolveWpsChartOrGroup(app.ActiveSheet, co)) {
+      const m = extractWpsMetadata(String(target.ShapeRange?.AlternativeText ?? ''));
+      if (m) {
+        restyleWpsChart(target, m, nextTheme);
+        attachWpsChartMetadata(target, { ...m, themeId: nextTheme });
+      } else {
+        applyWpsOneClickPolish(target, nextTheme);
+      }
     }
     alert(`已切换色盲友好主题「${nextTheme}」（辅助系列已保护）。`);
   });
@@ -198,9 +251,16 @@ window.OnUnitScale = () =>
       alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
       return;
     }
-    const unit = confirm('确定：应用千位 K（0.0,"K"）\n取消：应用百万位 M（0.0,,"M"）') ? 'K' : 'M';
+    // Important #4: Cancelable prompt so clicking Cancel NEVER mutates the chart!
+    const raw = prompt('请输入无损单位减负格式（输入 K 表示千位，输入 M 表示百万位；点击取消不做修改）：', 'K');
+    if (raw === null || !raw.trim()) return;
+    const unit = raw.trim().toUpperCase();
+    if (unit !== 'K' && unit !== 'M') {
+      alert('[IC-E006] 仅支持无损格式 K 或 M，未修改原图。');
+      return;
+    }
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
-    captureAndRestoreWpsStyle.capture(globalWpsStyleSnapshotStore, key, co);
+    captureAndRestoreWpsStyle.capture(globalWpsStyleSnapshotStore, key, co, app.ActiveSheet);
     const res = applyWpsUnitScale(co, unit);
     alert(res.success ? res.message : `[${res.errorCode}] ${res.message}`);
   });
@@ -213,7 +273,7 @@ window.OnRestoreStyle = () =>
       return;
     }
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
-    const res = captureAndRestoreWpsStyle.restore(globalWpsStyleSnapshotStore, key, co);
+    const res = captureAndRestoreWpsStyle.restore(globalWpsStyleSnapshotStore, key, co, app.ActiveSheet);
     alert(res.success ? res.message : `[${res.errorCode}] ${res.message}`);
   });
 

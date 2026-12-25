@@ -67,9 +67,11 @@ public class M1SettingsAndLoggerTests
             var logPath = Path.Combine(dir, "inkcraft.log");
             var logger = new RollingFileLogger(logPath, maxBytes: 512, maxArchives: 3, minLevel: InkCraftLogLevel.Info);
 
+            var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var userLeaf = Path.GetFileName(userProfile.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
             for (var i = 0; i < 30; i++)
             {
-                logger.Error($"Failed reading C:\\Users\\Mr.yang\\Documents\\secret_{i}.xlsx with payload {new string('X', 80)}");
+                logger.Error($"Failed reading {Path.Combine(userProfile, "Documents", $"secret_{i}.xlsx")} with payload {new string('X', 80)}");
             }
 
             Assert.IsTrue(File.Exists(logPath));
@@ -78,7 +80,10 @@ public class M1SettingsAndLoggerTests
 
             var lastRedacted = logger.ReadLastErrorRedacted();
             Assert.IsFalse(string.IsNullOrEmpty(lastRedacted));
-            Assert.IsFalse(lastRedacted.Contains("Mr.yang"), "Diagnostics must redact username from paths");
+            if (!string.IsNullOrEmpty(userLeaf))
+            {
+                Assert.IsFalse(lastRedacted.Contains(userLeaf), "Diagnostics must redact OS username from paths");
+            }
         }
         finally
         {

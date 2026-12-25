@@ -76,6 +76,12 @@ public sealed class StyleSnapshotStore
         return false;
     }
 
+    public void Clear()
+    {
+        _lru.Clear();
+        _map.Clear();
+    }
+
     public void RemoveByWorkbook(string workbookId)
     {
         var toRemove = _map.Values

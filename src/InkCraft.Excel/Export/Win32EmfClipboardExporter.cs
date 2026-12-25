@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Specialized;
+using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Forms;
@@ -7,7 +9,8 @@ namespace InkCraft.Excel.Export;
 
 /// <summary>
 /// Extracts lossless CF_ENHMETAFILE bytes placed on the clipboard by Excel CopyPicture(xlScreen, xlPicture),
-/// while backing up and restoring the user's prior clipboard text in a guaranteed finally block.
+/// while backing up and restoring multi-format user clipboard payloads (Text, RTF, HTML, Image, FileDrop)
+/// inside a guaranteed finally block.
 /// </summary>
 public static class Win32EmfClipboardExporter
 {
@@ -30,20 +33,63 @@ public static class Win32EmfClipboardExporter
     [DllImport("gdi32.dll", SetLastError = true)]
     private static extern uint GetEnhMetaFileBits(IntPtr hemf, uint cbBuffer, byte[]? lpbBuffer);
 
-    public static byte[] CaptureEmfBytesFromCopyPicture(Action invokeCopyPicture)
+    private static DataObject? SnapshotClipboard()
     {
-        string? priorText = null;
         try
         {
-            if (Clipboard.ContainsText()) priorText = Clipboard.GetText();
+            var data = new DataObject();
+            var hasAny = false;
+            if (Clipboard.ContainsText(TextDataFormat.UnicodeText))
+            {
+                data.SetText(Clipboard.GetText(TextDataFormat.UnicodeText), TextDataFormat.UnicodeText);
+                hasAny = true;
+            }
+            if (Clipboard.ContainsText(TextDataFormat.Rtf))
+            {
+                data.SetText(Clipboard.GetText(TextDataFormat.Rtf), TextDataFormat.Rtf);
+                hasAny = true;
+            }
+            if (Clipboard.ContainsText(TextDataFormat.Html))
+            {
+                data.SetText(Clipboard.GetText(TextDataFormat.Html), TextDataFormat.Html);
+                hasAny = true;
+            }
+            if (Clipboard.ContainsFileDropList())
+            {
+                var files = Clipboard.GetFileDropList();
+                var copy = new StringCollection();
+                foreach (string? f in files) if (f != null) copy.Add(f);
+                if (copy.Count > 0)
+                {
+                    data.SetFileDropList(copy);
+                    hasAny = true;
+                }
+            }
+            if (Clipboard.ContainsImage())
+            {
+                using var img = Clipboard.GetImage();
+                if (img != null)
+                {
+                    data.SetImage(new Bitmap(img));
+                    hasAny = true;
+                }
+            }
+            return hasAny ? data : null;
         }
-        catch { /* clipboard may be empty or non-text */ }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public static byte[] CaptureEmfBytesFromCopyPicture(Action invokeCopyPicture)
+    {
+        var priorSnapshot = SnapshotClipboard();
 
         try
         {
             invokeCopyPicture();
 
-            // Retry OpenClipboard briefly in case clipboard manager transiently holds it
             for (var attempt = 0; attempt < 5; attempt++)
             {
                 if (OpenClipboard(IntPtr.Zero))
@@ -87,9 +133,9 @@ public static class Win32EmfClipboardExporter
         }
         finally
         {
-            if (priorText != null)
+            if (priorSnapshot != null)
             {
-                try { Clipboard.SetDataObject(priorText, true, 5, 40); } catch { /* ignore */ }
+                try { Clipboard.SetDataObject(priorSnapshot, true, 5, 40); } catch { /* ignore */ }
             }
         }
     }

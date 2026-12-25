@@ -65,11 +65,13 @@ public partial class SettingsDialog : Window
 
     private void OnSaveClick(object sender, RoutedEventArgs e)
     {
+        var existing = _store.Load();
         var dpi = int.TryParse(GetTag(CmbExportDpi, "300"), out var parsedDpi) ? parsedDpi : 300;
         var updated = new InkCraftSettings
         {
             DefaultAuxMode = GetTag(CmbAuxMode, "sameSheetRight"),
             DefaultThemeId = GetTag(CmbTheme, "ink_blue_orange"),
+            DefaultCanvasPreset = existing.DefaultCanvasPreset,
             DefaultExportDpi = dpi,
             LogLevel = GetTag(CmbLogLevel, "Warn"),
             IncludeHiddenRows = ChkIncludeHidden.IsChecked == true

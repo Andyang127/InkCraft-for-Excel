@@ -91,9 +91,15 @@ public static class SpcCalculator
                 $"控制图有效样本量不足（仅 {valid.Count} 个，至少需要 2 个）。");
         }
 
+        var allEqual = true;
+        double firstVal = valid[0].Value;
         double sum = 0.0;
-        for (var i = 0; i < valid.Count; i++) sum += valid[i].Value;
-        var cl = sum / valid.Count;
+        for (var i = 0; i < valid.Count; i++)
+        {
+            sum += valid[i].Value;
+            if (valid[i].Value != firstVal) allEqual = false;
+        }
+        var cl = allEqual ? firstVal : sum / valid.Count;
 
         double mrSum = 0.0;
         var mrs = new double?[valid.Count];
@@ -103,7 +109,7 @@ public static class SpcCalculator
             mrs[i] = mr;
             mrSum += mr;
         }
-        var mrBar = mrSum / (valid.Count - 1);
+        var mrBar = allEqual ? 0.0 : mrSum / (valid.Count - 1);
 
         double sqSum = 0.0;
         for (var i = 0; i < valid.Count; i++)
@@ -111,16 +117,18 @@ public static class SpcCalculator
             var d = valid[i].Value - cl;
             sqSum += d * d;
         }
-        var stdDev = Math.Sqrt(sqSum / (valid.Count - 1));
+        var stdDev = allEqual ? 0.0 : Math.Sqrt(sqSum / (valid.Count - 1));
 
         double ucl;
         double lcl;
+        bool zeroVariance = false;
         var warnings = new List<ChartWarning>();
         if (options.Mode == SpcMode.Imr)
         {
-            ucl = cl + ConstantE2 * mrBar;
-            lcl = cl - ConstantE2 * mrBar;
-            if (mrBar == 0.0)
+            zeroVariance = allEqual || mrBar == 0.0;
+            ucl = zeroVariance ? cl : cl + ConstantE2 * mrBar;
+            lcl = zeroVariance ? cl : cl - ConstantE2 * mrBar;
+            if (zeroVariance)
             {
                 warnings.Add(new ChartWarning
                 {
@@ -131,9 +139,10 @@ public static class SpcCalculator
         }
         else
         {
-            ucl = cl + 3.0 * stdDev;
-            lcl = cl - 3.0 * stdDev;
-            if (stdDev == 0.0)
+            zeroVariance = allEqual || stdDev == 0.0;
+            ucl = zeroVariance ? cl : cl + 3.0 * stdDev;
+            lcl = zeroVariance ? cl : cl - 3.0 * stdDev;
+            if (zeroVariance)
             {
                 warnings.Add(new ChartWarning
                 {
@@ -164,8 +173,8 @@ public static class SpcCalculator
         for (var i = 0; i < valid.Count; i++)
         {
             var val = valid[i].Value;
-            var isOut = val > ucl || val < lcl;
-            var isMrOut = mrs[i].HasValue && mrs[i]!.Value > uclMr;
+            var isOut = !zeroVariance && (val > ucl || val < lcl);
+            var isMrOut = !zeroVariance && mrs[i].HasValue && mrs[i]!.Value > uclMr;
             if (isOut) plan.OutlierIndices.Add(i);
             if (isMrOut) plan.MrOutlierIndices.Add(i);
             plan.Points.Add(new SpcComputedPoint

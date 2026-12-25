@@ -84,7 +84,24 @@ public static class ExcelChartRefreshEngine
         }
         catch { /* ignore */ }
 
-        var rawGrid = Normalize2D(selectionRange.Value2);
+        var sheetName = Convert.ToString(sheet.Name) ?? string.Empty;
+        string? rawAddr = Convert.ToString(selectionRange.Address);
+        GridRect srcRect = ExcelTransactionalAuxManager.ParseA1Rect(rawAddr)
+            ?? new GridRect(Convert.ToInt32(selectionRange.Row), Convert.ToInt32(selectionRange.Column),
+                Convert.ToInt32(selectionRange.Rows.Count), Convert.ToInt32(selectionRange.Columns.Count));
+
+        // Important #8: Resolve Excel ListObject BEFORE reading rawGrid so data, fingerprint, and SourceRange match 100%
+        var loBinding = ExcelListObjectResolver.TryResolve((object)sheet, srcRect.StartRow, srcRect.StartCol);
+        dynamic effectiveSelection = selectionRange;
+        if (loBinding != null && loBinding.Cols == srcRect.Cols && loBinding.Rows >= srcRect.Rows)
+        {
+            srcRect = new GridRect(loBinding.StartRow, loBinding.StartCol, loBinding.Rows, loBinding.Cols);
+            effectiveSelection = sheet.Range[
+                sheet.Cells[srcRect.StartRow, srcRect.StartCol],
+                sheet.Cells[srcRect.EndRow, srcRect.EndCol]];
+        }
+
+        var rawGrid = Normalize2D(effectiveSelection.Value2);
         var totalCols = rawGrid.GetLength(1);
         var minCols = GetMinColsForChart(req.ChartType);
         if (totalCols < minCols)
@@ -106,18 +123,6 @@ public static class ExcelChartRefreshEngine
         if (!sanitized.Success)
         {
             return new EngineActionResult { Success = false, ErrorCode = sanitized.ErrorCode, Message = sanitized.ErrorMessage ?? "数据校验失败。" };
-        }
-
-        var sheetName = Convert.ToString(sheet.Name) ?? string.Empty;
-        string? rawAddr = Convert.ToString(selectionRange.Address);
-        GridRect srcRect = ExcelTransactionalAuxManager.ParseA1Rect(rawAddr)
-            ?? new GridRect(Convert.ToInt32(selectionRange.Row), Convert.ToInt32(selectionRange.Column), rawGrid.GetLength(0), totalCols);
-
-        // Wire ExcelListObjectResolver: if selection is inside an Excel Table, record live table bounds
-        var loBinding = ExcelListObjectResolver.TryResolve((object)sheet, srcRect.StartRow, srcRect.StartCol);
-        if (loBinding != null && loBinding.Cols == srcRect.Cols && loBinding.Rows >= srcRect.Rows)
-        {
-            srcRect = new GridRect(loBinding.StartRow, loBinding.StartCol, loBinding.Rows, loBinding.Cols);
         }
 
         var srcA1 = ExcelTransactionalAuxManager.FormatA1Rect(srcRect);
@@ -207,6 +212,13 @@ public static class ExcelChartRefreshEngine
             AuxRange = aux.Address,
             RefreshMode = payload.RefreshMode,
             SeriesRoles = payload.Roles,
+            Params = new Newtonsoft.Json.Linq.JObject
+            {
+                ["spcMode"] = req.SpcMode,
+                ["clampLclToZero"] = req.ClampLclToZero,
+                ["includeMrChart"] = req.IncludeMrChart,
+                ["quadrantCrosshairMode"] = req.QuadrantCrosshairMode
+            },
             SourceFingerprint = sanitized.Fingerprint,
             SourceRows = srcRect.Rows,
             SourceCols = srcRect.Cols,
@@ -217,7 +229,12 @@ public static class ExcelChartRefreshEngine
 
         if (isSpcGroup && payload.M1Payload?.SpcPlan != null)
         {
-            dynamic mrObj = sheet.ChartObjects().Add(slot.LeftPt, slot.TopPt + slot.HeightPt + 14.0, slot.WidthPt, Math.Max(180.0, slot.HeightPt * 0.65));
+            var mrOccupied = CollectOccupiedRects(sheet);
+            var mrSlot = CanvasLayoutEngine.FindSlot(
+                new CanvasRect(slot.LeftPt, slot.TopPt + slot.HeightPt + 14.0, slot.WidthPt, Math.Max(180.0, slot.HeightPt * 0.65)),
+                mrOccupied,
+                req.CanvasPreset);
+            dynamic mrObj = sheet.ChartObjects().Add(mrSlot.LeftPt, mrSlot.TopPt, mrSlot.WidthPt, Math.Max(180.0, slot.HeightPt * 0.65));
             ExcelM1ChartBinder.BindSpcMrSubchart(mrObj, aux, payload.M1Payload.SpcPlan, req.ThemeId, title);
             var mrMeta = new InkCraftMetadata
             {
@@ -237,8 +254,10 @@ public static class ExcelChartRefreshEngine
                 {
                     new() { Index = 1, Role = "primary" },
                     new() { Index = 2, Role = "referenceLine" },
-                    new() { Index = 3, Role = "referenceLine" }
+                    new() { Index = 3, Role = "referenceLine" },
+                    new() { Index = 4, Role = "outlier" }
                 },
+                Params = meta.Params,
                 SourceFingerprint = sanitized.Fingerprint,
                 SourceRows = srcRect.Rows,
                 SourceCols = srcRect.Cols,
@@ -390,10 +409,18 @@ public static class ExcelChartRefreshEngine
 
         var savedState = ExcelChartStatePreserver.Capture(chartObj);
         var newSrcA1 = ExcelTransactionalAuxManager.FormatA1Rect(change.NewRect);
+        var refreshReq = new CreateChartRequest
+        {
+            ChartType = meta.ChartType,
+            SpcMode = meta.Params?["spcMode"]?.ToString() ?? "IMR",
+            ClampLclToZero = meta.Params?["clampLclToZero"]?.ToObject<bool>() ?? false,
+            IncludeMrChart = meta.Params?["includeMrChart"]?.ToObject<bool>() ?? false,
+            QuadrantCrosshairMode = meta.Params?["quadrantCrosshairMode"]?.ToString() ?? "mean"
+        };
         BuiltAuxPayload payload;
         try
         {
-            payload = BuildAuxPayload(meta.ChartType, sanitized, meta.SourceSheet.Name, change.NewRect, new CreateChartRequest { ChartType = meta.ChartType });
+            payload = BuildAuxPayload(meta.ChartType, sanitized, meta.SourceSheet.Name, change.NewRect, refreshReq);
         }
         catch (Exception ex)
         {

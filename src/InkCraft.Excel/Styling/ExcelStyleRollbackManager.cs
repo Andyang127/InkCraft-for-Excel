@@ -16,6 +16,8 @@ public static class ExcelStyleRollbackManager
 
     public static void ClearWorkbook(string workbookId) => Store.RemoveByWorkbook(workbookId);
 
+    public static void ClearAll() => Store.Clear();
+
     public static void CaptureBeforeMutation(dynamic wb, dynamic sheet, dynamic chartObj)
     {
         var (key, meta) = BuildKeyForChart((object)wb, (object)sheet, (object)chartObj);
@@ -160,9 +162,21 @@ public static class ExcelStyleRollbackManager
         dynamic sheet = sheetObj;
         var meta = ExtractMeta(chartObjRef);
         string wbId = string.Empty;
-        try { wbId = Convert.ToString(wb.FullName) ?? Convert.ToString(wb.Name) ?? "wb"; } catch { wbId = "wb"; }
+        try
+        {
+            string? full = Convert.ToString(wb.FullName);
+            string? name = Convert.ToString(wb.Name);
+            wbId = !string.IsNullOrWhiteSpace(full) ? full! : (!string.IsNullOrWhiteSpace(name) ? name! : "wb");
+        }
+        catch { wbId = "wb"; }
         string sheetId = string.Empty;
-        try { sheetId = Convert.ToString(sheet.CodeName) ?? Convert.ToString(sheet.Name) ?? "sheet"; } catch { sheetId = "sheet"; }
+        try
+        {
+            string? codeName = Convert.ToString(sheet.CodeName);
+            string? sheetName = Convert.ToString(sheet.Name);
+            sheetId = !string.IsNullOrWhiteSpace(codeName) ? codeName! : (!string.IsNullOrWhiteSpace(sheetName) ? sheetName! : "sheet");
+        }
+        catch { sheetId = "sheet"; }
         string objId = !string.IsNullOrWhiteSpace(meta?.GroupId) ? meta!.GroupId! : (!string.IsNullOrWhiteSpace(meta?.Id) ? meta!.Id : SafeChartName(chartObjRef));
         string kind = meta?.ObjectModel ?? "Chart";
         return (StyleSnapshotStore.BuildKey(wbId, sheetId, objId, kind), meta);

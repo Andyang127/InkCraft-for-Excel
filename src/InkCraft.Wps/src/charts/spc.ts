@@ -78,7 +78,9 @@ export function calculateSpc(
     );
   }
 
-  const cl = valid.reduce((acc, p) => acc + p.value, 0) / valid.length;
+  const firstVal = valid[0].value;
+  const allEqual = valid.every((p) => p.value === firstVal);
+  const cl = allEqual ? firstVal : valid.reduce((acc, p) => acc + p.value, 0) / valid.length;
   const mrs: Array<number | null> = new Array(valid.length).fill(null);
   let mrSum = 0;
   for (let i = 1; i < valid.length; i++) {
@@ -86,31 +88,34 @@ export function calculateSpc(
     mrs[i] = mr;
     mrSum += mr;
   }
-  const mrBar = mrSum / (valid.length - 1);
+  const mrBar = allEqual ? 0 : mrSum / (valid.length - 1);
 
   let sqSum = 0;
   for (let i = 0; i < valid.length; i++) {
     const d = valid[i].value - cl;
     sqSum += d * d;
   }
-  const sampleStdDev = Math.sqrt(sqSum / (valid.length - 1));
+  const sampleStdDev = allEqual ? 0 : Math.sqrt(sqSum / (valid.length - 1));
 
   let ucl: number;
   let lcl: number;
+  let zeroVariance = false;
   const warnings: ChartWarning[] = [];
   if (mode === 'IMR') {
-    ucl = cl + SPC_CONSTANT_E2 * mrBar;
-    lcl = cl - SPC_CONSTANT_E2 * mrBar;
-    if (mrBar === 0) {
+    zeroVariance = allEqual || mrBar === 0;
+    ucl = zeroVariance ? cl : cl + SPC_CONSTANT_E2 * mrBar;
+    lcl = zeroVariance ? cl : cl - SPC_CONSTANT_E2 * mrBar;
+    if (zeroVariance) {
       warnings.push({
         code: ErrorCodes.BoundaryDegradationWarning,
         message: '数据无变异（MR̄ = 0），控制限已退化为与中心线重合。'
       });
     }
   } else {
-    ucl = cl + 3 * sampleStdDev;
-    lcl = cl - 3 * sampleStdDev;
-    if (sampleStdDev === 0) {
+    zeroVariance = allEqual || sampleStdDev === 0;
+    ucl = zeroVariance ? cl : cl + 3 * sampleStdDev;
+    lcl = zeroVariance ? cl : cl - 3 * sampleStdDev;
+    if (zeroVariance) {
       warnings.push({
         code: ErrorCodes.BoundaryDegradationWarning,
         message: '数据无变异（样本标准差 s = 0），控制限已退化为与中心线重合。'
@@ -129,9 +134,9 @@ export function calculateSpc(
 
   for (let i = 0; i < valid.length; i++) {
     const val = valid[i].value;
-    const isOutlier = val > ucl || val < lcl;
+    const isOutlier = !zeroVariance && (val > ucl || val < lcl);
     const mr = mrs[i];
-    const isMrOutlier = mr !== null && mr > uclMr;
+    const isMrOutlier = !zeroVariance && mr !== null && mr > uclMr;
     if (isOutlier) outlierIndices.push(i);
     if (isMrOutlier) mrOutlierIndices.push(i);
     points.push({

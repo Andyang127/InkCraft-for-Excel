@@ -587,6 +587,12 @@ export function createWpsChartFromSelection(
     refreshMode: payload.refreshMode,
     seriesRoles: payload.roles,
     degradedFlags,
+    params: {
+      spcMode: req.spcMode ?? 'IMR',
+      clampLclToZero: Boolean(req.clampLclToZero),
+      includeMrChart: Boolean(req.includeMrChart),
+      quadrantCrosshairMode: req.quadrantCrosshairMode ?? 'mean'
+    },
     sourceFingerprint: sanitized.fingerprint,
     sourceRows: srcRect.rows,
     sourceCols: srcRect.cols,
@@ -596,7 +602,13 @@ export function createWpsChartFromSelection(
   attachWpsChartMetadata(chartObj, meta);
 
   if (isSpcGroup && mrId && payload.m1Payload?.spcPlan) {
-    const mrObj = sheet.ChartObjects().Add(slot.leftPt, slot.topPt + slot.heightPt + 14, slot.widthPt, Math.max(180, slot.heightPt * 0.65));
+    const mrOccupied = collectOccupiedRects(sheet);
+    const mrSlot = findCanvasSlot(
+      { leftPt: slot.leftPt, topPt: slot.topPt + slot.heightPt + 14, widthPt: slot.widthPt, heightPt: Math.max(180, slot.heightPt * 0.65) },
+      mrOccupied,
+      presetId
+    );
+    const mrObj = sheet.ChartObjects().Add(mrSlot.leftPt, mrSlot.topPt, mrSlot.widthPt, Math.max(180, slot.heightPt * 0.65));
     bindWpsSpcMrSubchart(mrObj, aux, payload.m1Payload.spcPlan, themeId, titleText);
     attachWpsChartMetadata(mrObj, {
       ...meta,
@@ -605,7 +617,8 @@ export function createWpsChartFromSelection(
       seriesRoles: [
         { index: 1, role: 'primary' },
         { index: 2, role: 'referenceLine' },
-        { index: 3, role: 'referenceLine' }
+        { index: 3, role: 'referenceLine' },
+        { index: 4, role: 'outlier' }
       ]
     });
   }
@@ -722,9 +735,16 @@ export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActio
   // 2. Capture user visual state (position, size, custom title, non-InkCraft AltText)
   const savedState = captureWpsChartState(chartObj);
   const newSrcA1 = formatA1Rect(change.newRect);
+  const refreshReq: CreateChartRequest = {
+    chartType: meta.chartType as SupportedChartType,
+    spcMode: meta.params?.spcMode === 'ThreeSigma' ? 'ThreeSigma' : 'IMR',
+    clampLclToZero: Boolean(meta.params?.clampLclToZero),
+    includeMrChart: Boolean(meta.params?.includeMrChart),
+    quadrantCrosshairMode: meta.params?.quadrantCrosshairMode === 'median' ? 'median' : 'mean'
+  };
   let payload;
   try {
-    payload = buildAuxPayloadForChart(meta.chartType, sanitized, meta.sourceSheet.name, change.newRect);
+    payload = buildAuxPayloadForChart(meta.chartType, sanitized, meta.sourceSheet.name, change.newRect, refreshReq);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const codeMatch = /^\[(IC-[A-Z]\d+)\]/.exec(msg);

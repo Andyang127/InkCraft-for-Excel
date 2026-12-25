@@ -158,9 +158,17 @@ public sealed class InkCraftRibbon : ExcelRibbon
             {
                 return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中工作表中的嵌入式图表。" };
             }
+            var meta = TryExtractMeta((object)co);
+            if (meta != null && string.Equals(meta.ObjectModel, "RangeVisual", StringComparison.OrdinalIgnoreCase))
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E006", Message = "区域微图（华夫饼）不支持一键去噪。" };
+            }
             ExcelStyleRollbackManager.CaptureBeforeMutation(wb, ws, co);
-            ExcelChartAudit.ApplyOneClickPolish(co, settings.DefaultThemeId);
-            return new EngineActionResult { Success = true, Message = "已完成出版级一键去噪与规范精修（已自动保存恢复快照）。" };
+            foreach (var target in ResolveChartOrGroup((object)ws, (object)co, meta))
+            {
+                ExcelChartAudit.ApplyOneClickPolish(target, settings.DefaultThemeId, TryExtractMeta(target));
+            }
+            return new EngineActionResult { Success = true, Message = "已完成出版级一键去噪与规范精修（已保护辅助系列并保存恢复快照）。" };
         }, suspendHostUi: true);
 
         ShowActionFeedback("一键去噪", result);
@@ -178,19 +186,29 @@ public sealed class InkCraftRibbon : ExcelRibbon
             {
                 return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中工作表中的嵌入式图表。" };
             }
-            ExcelStyleRollbackManager.CaptureBeforeMutation(wb, ws, co);
-            string alt = string.Empty;
-            try { alt = Convert.ToString(co.ShapeRange.AlternativeText) ?? string.Empty; } catch { /* ignore */ }
-            var meta = MetadataEnvelope.TryExtract(alt);
-            if (meta != null)
+            var rootMeta = TryExtractMeta((object)co);
+            if (rootMeta != null && string.Equals(rootMeta.ObjectModel, "RangeVisual", StringComparison.OrdinalIgnoreCase))
             {
-                ExcelChartThemeStyler.RestyleChart(co, meta, nextTheme);
-                meta.ThemeId = nextTheme;
-                co.ShapeRange.AlternativeText = MetadataEnvelope.AppendOrReplace(string.Empty, meta);
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E006", Message = "区域微图（华夫饼）不支持主题配色。" };
             }
-            else
+            ExcelStyleRollbackManager.CaptureBeforeMutation(wb, ws, co);
+            foreach (var targetObj in ResolveChartOrGroup((object)ws, (object)co, rootMeta))
             {
-                ExcelChartAudit.ApplyOneClickPolish(co, nextTheme);
+                dynamic target = targetObj;
+                string alt = string.Empty;
+                try { alt = Convert.ToString(target.ShapeRange.AlternativeText) ?? string.Empty; } catch { /* ignore */ }
+                var meta = MetadataEnvelope.TryExtract(alt);
+                if (meta != null)
+                {
+                    ExcelChartThemeStyler.RestyleChart(target, meta, nextTheme);
+                    meta.ThemeId = nextTheme;
+                    // Important #3: preserve user-authored AlternativeText prefix!
+                    target.ShapeRange.AlternativeText = MetadataEnvelope.AppendOrReplace(alt, meta);
+                }
+                else
+                {
+                    ExcelChartAudit.ApplyOneClickPolish(target, nextTheme);
+                }
             }
             return new EngineActionResult { Success = true, Message = $"已切换主题「{nextTheme}」（辅助系列已保护，支持一键恢复样式）。" };
         }, suspendHostUi: true);
@@ -331,6 +349,42 @@ public sealed class InkCraftRibbon : ExcelRibbon
         var body = act.Success ? act.Message : $"[{act.ErrorCode}] {act.Message}";
         if (act.Warnings.Count > 0) body += "\n\n警告：\n- " + string.Join("\n- ", act.Warnings);
         MessageBox.Show(body, $"墨语 · {title}", MessageBoxButtons.OK, act.Success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+    }
+
+    private static InkCraftMetadata? TryExtractMeta(object chartObj)
+    {
+        try
+        {
+            dynamic co = chartObj;
+            string alt = Convert.ToString(co.ShapeRange.AlternativeText) ?? string.Empty;
+            return MetadataEnvelope.TryExtract(alt);
+        }
+        catch { return null; }
+    }
+
+    private static List<object> ResolveChartOrGroup(object sheetObj, object chartObj, InkCraftMetadata? meta)
+    {
+        if (meta != null && !string.IsNullOrWhiteSpace(meta.GroupId))
+        {
+            var members = new List<object>();
+            try
+            {
+                dynamic ws = sheetObj;
+                var count = Convert.ToInt32(ws.ChartObjects().Count);
+                for (var i = 1; i <= count; i++)
+                {
+                    object item = ws.ChartObjects(i);
+                    var m = TryExtractMeta(item);
+                    if (m != null && string.Equals(m.GroupId, meta.GroupId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        members.Add(item);
+                    }
+                }
+            }
+            catch { /* ignore */ }
+            if (members.Count > 0) return members;
+        }
+        return new List<object> { chartObj };
     }
 
     private static bool TryGetEmbeddedChart(object appObj, out dynamic wb, out dynamic ws, out dynamic co)

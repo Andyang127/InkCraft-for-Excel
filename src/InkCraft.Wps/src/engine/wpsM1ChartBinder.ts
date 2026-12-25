@@ -113,11 +113,11 @@ export function buildM1WpsPayload(
           p.ucl,
           p.cl,
           p.lcl,
-          pt.isOutlier ? pt.value : '',
-          pt.movingRange ?? '',
+          pt.isOutlier ? pt.value : null,
+          pt.movingRange ?? null,
           p.uclMr,
           p.mrBar,
-          pt.isMrOutlier && pt.movingRange !== null ? pt.movingRange : ''
+          pt.isMrOutlier && pt.movingRange !== null ? pt.movingRange : null
         ])
       ];
       return {
@@ -143,7 +143,7 @@ export function buildM1WpsPayload(
         ['任务', '起始占位', '工期(天)'],
         ...p.tasks.map((t) => [t.name, t.startSerial, t.durationDays])
       ];
-      return { matrix, roles: res.seriesRoles, refreshMode: 'liveFormula', ganttPlan: p, calcWarnings: [] };
+      return { matrix, roles: res.seriesRoles, refreshMode: 'staticSnapshot', ganttPlan: p, calcWarnings: [] };
     }
 
     case 'dumbbell': {
@@ -177,7 +177,7 @@ export function buildM1WpsPayload(
         [sanitized.headers[0] ?? '分类', sanitized.headers[1] ?? '左侧', sanitized.headers[2] ?? '右侧'],
         ...p.items.map((it) => [it.category, it.leftNegated, it.rightValue])
       ];
-      return { matrix, roles: res.seriesRoles, refreshMode: 'liveFormula', tornadoPlan: p, calcWarnings: [] };
+      return { matrix, roles: res.seriesRoles, refreshMode: 'staticSnapshot', tornadoPlan: p, calcWarnings: [] };
     }
 
     case 'quadrant': {
@@ -195,7 +195,7 @@ export function buildM1WpsPayload(
         ['名称', sanitized.headers[1] ?? 'X', sanitized.headers[2] ?? 'Y', '象限'],
         ...p.points.map((pt) => [pt.label, pt.x, pt.y, `Q${pt.quadrant}`])
       ];
-      return { matrix, roles: res.seriesRoles, refreshMode: 'liveFormula', quadrantPlan: p, calcWarnings: [] };
+      return { matrix, roles: res.seriesRoles, refreshMode: 'staticSnapshot', quadrantPlan: p, calcWarnings: [] };
     }
 
     case 'lollipop': {
@@ -211,7 +211,7 @@ export function buildM1WpsPayload(
         ['分类', '序号X', '数值', '下杆误差', '上杆误差', '标签Y锚点'],
         ...p.items.map((it) => [it.category, it.xIndex, it.value, it.minusStemError, it.plusStemError, 0])
       ];
-      return { matrix, roles: res.seriesRoles, refreshMode: 'liveFormula', lollipopPlan: p, calcWarnings: [] };
+      return { matrix, roles: res.seriesRoles, refreshMode: 'staticSnapshot', lollipopPlan: p, calcWarnings: [] };
     }
 
     default:
@@ -399,7 +399,20 @@ export function bindM1WpsChart(
       sLbl.Name = '标签辅助';
       sLbl.XValues = ws.Range(ws.Cells.Item(r1, aux.startCol + 6), ws.Cells.Item(r2, aux.startCol + 6));
       sLbl.Values = yRng;
-      try { sLbl.MarkerStyle = XL_MARKER_NONE; } catch { /* ignore */ }
+      try {
+        sLbl.MarkerStyle = XL_MARKER_NONE;
+        sLbl.HasDataLabels = true;
+        const dl = typeof sLbl.DataLabels === 'function' ? sLbl.DataLabels() : sLbl.DataLabels;
+        dl.ShowValue = false;
+        dl.ShowRange = true;
+        dl.Format.TextFrame2.TextRange.InsertChartField(
+          7,
+          ws.Range(ws.Cells.Item(r1, aux.startCol), ws.Cells.Item(r2, aux.startCol)).Address,
+          0
+        );
+      } catch {
+        degradedFlags.push('wpsManualCategoryLabels');
+      }
 
       applyWpsChartBaseStyle(ch, title, 13.5, true);
       styleWpsAxis(ch, XL_CATEGORY, XL_PRIMARY, { showMajorGridlines: true, showAxisLine: true });
@@ -518,7 +531,20 @@ export function bindM1WpsChart(
       sLbl.Name = '分类标签';
       sLbl.XValues = xRng;
       sLbl.Values = ws.Range(ws.Cells.Item(r1, aux.startCol + 5), ws.Cells.Item(r2, aux.startCol + 5));
-      try { sLbl.MarkerStyle = XL_MARKER_NONE; } catch { /* ignore */ }
+      try {
+        sLbl.MarkerStyle = XL_MARKER_NONE;
+        sLbl.HasDataLabels = true;
+        const dl = typeof sLbl.DataLabels === 'function' ? sLbl.DataLabels() : sLbl.DataLabels;
+        dl.ShowValue = false;
+        dl.ShowRange = true;
+        dl.Format.TextFrame2.TextRange.InsertChartField(
+          7,
+          ws.Range(ws.Cells.Item(r1, aux.startCol), ws.Cells.Item(r2, aux.startCol)).Address,
+          0
+        );
+      } catch {
+        degradedFlags.push('wpsManualCategoryLabels');
+      }
 
       applyWpsChartBaseStyle(ch, title, 13.5, false);
       styleWpsAxis(ch, XL_CATEGORY, XL_PRIMARY, { showMajorGridlines: false, showAxisLine: true });
@@ -561,6 +587,20 @@ export function bindWpsSpcMrSubchart(mrChartObj: any, aux: WpsAuxPlacement, plan
   sCl.XValues = xRng;
   sCl.Values = ws.Range(ws.Cells.Item(r1, aux.startCol + 8), ws.Cells.Item(r2, aux.startCol + 8));
   sCl.Format.Line.ForeColor.RGB = theme.mutedRgb[0];
+
+  // Important #6: bind column 9 (MR越界) outlier markers
+  const sMrOut = ch.SeriesCollection().NewSeries();
+  sMrOut.ChartType = XL_LINE_MARKERS;
+  sMrOut.Name = 'MR越界点';
+  sMrOut.XValues = xRng;
+  sMrOut.Values = ws.Range(ws.Cells.Item(r1, aux.startCol + 9), ws.Cells.Item(r2, aux.startCol + 9));
+  try {
+    sMrOut.Format.Line.Visible = 0;
+    sMrOut.MarkerStyle = XL_MARKER_CIRCLE;
+    sMrOut.MarkerSize = 8;
+    sMrOut.MarkerForegroundColor = theme.alertRgb;
+    sMrOut.MarkerBackgroundColor = theme.alertRgb;
+  } catch { /* ignore */ }
 
   applyWpsChartBaseStyle(ch, `${title} · MR 移动极差副图`, 12.5, true);
   styleWpsAxis(ch, XL_CATEGORY, XL_PRIMARY, { showMajorGridlines: false, showAxisLine: true });

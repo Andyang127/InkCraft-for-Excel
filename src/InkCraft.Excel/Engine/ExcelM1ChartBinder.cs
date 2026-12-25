@@ -118,7 +118,7 @@ internal static class ExcelM1ChartBinder
                 });
                 if (!res.Success) throw new InvalidOperationException($"[{res.ErrorCode}] {res.ErrorMessage}");
                 var p = res.Value!;
-                var m = new object[p.Points.Count + 1, 10];
+                var m = new object?[p.Points.Count + 1, 10];
                 m[0, 0] = "序号"; m[0, 1] = "观测值"; m[0, 2] = "UCL"; m[0, 3] = "CL"; m[0, 4] = "LCL"; m[0, 5] = "越界点";
                 m[0, 6] = "移动极差MR"; m[0, 7] = "UCL_MR"; m[0, 8] = "CL_MR"; m[0, 9] = "MR越界";
                 for (var i = 0; i < p.Points.Count; i++)
@@ -129,13 +129,13 @@ internal static class ExcelM1ChartBinder
                     m[i + 1, 2] = p.Ucl;
                     m[i + 1, 3] = p.Cl;
                     m[i + 1, 4] = p.Lcl;
-                    m[i + 1, 5] = pt.IsOutlier ? (object)pt.Value : "";
-                    m[i + 1, 6] = pt.MovingRange.HasValue ? (object)pt.MovingRange.Value : "";
+                    m[i + 1, 5] = pt.IsOutlier ? (object?)pt.Value : null;
+                    m[i + 1, 6] = pt.MovingRange.HasValue ? (object?)pt.MovingRange.Value : null;
                     m[i + 1, 7] = p.UclMr;
                     m[i + 1, 8] = p.MrBar;
-                    m[i + 1, 9] = pt.IsMrOutlier && pt.MovingRange.HasValue ? (object)pt.MovingRange.Value : "";
+                    m[i + 1, 9] = pt.IsMrOutlier && pt.MovingRange.HasValue ? (object?)pt.MovingRange.Value : null;
                 }
-                var payload = new M1BuiltPayload { Matrix = m, Roles = res.SeriesRoles, RefreshMode = "staticSnapshot", SpcPlan = p };
+                var payload = new M1BuiltPayload { Matrix = m!, Roles = res.SeriesRoles, RefreshMode = "staticSnapshot", SpcPlan = p };
                 foreach (var w in res.Warnings) payload.Warnings.Add(w.Message);
                 return payload;
             }
@@ -159,7 +159,7 @@ internal static class ExcelM1ChartBinder
                     m[i + 1, 1] = p.Tasks[i].StartSerial;
                     m[i + 1, 2] = p.Tasks[i].DurationDays;
                 }
-                return new M1BuiltPayload { Matrix = m, Roles = res.SeriesRoles, RefreshMode = "liveFormula", GanttPlan = p };
+                return new M1BuiltPayload { Matrix = m, Roles = res.SeriesRoles, RefreshMode = "staticSnapshot", GanttPlan = p };
             }
 
             case "dumbbell":
@@ -210,7 +210,7 @@ internal static class ExcelM1ChartBinder
                     m[i + 1, 1] = p.Items[i].LeftNegated;
                     m[i + 1, 2] = p.Items[i].RightValue;
                 }
-                return new M1BuiltPayload { Matrix = m, Roles = res.SeriesRoles, RefreshMode = "liveFormula", TornadoPlan = p };
+                return new M1BuiltPayload { Matrix = m, Roles = res.SeriesRoles, RefreshMode = "staticSnapshot", TornadoPlan = p };
             }
 
             case "quadrant":
@@ -237,7 +237,7 @@ internal static class ExcelM1ChartBinder
                     m[i + 1, 2] = p.Points[i].Y;
                     m[i + 1, 3] = $"Q{p.Points[i].Quadrant}";
                 }
-                return new M1BuiltPayload { Matrix = m, Roles = res.SeriesRoles, RefreshMode = "liveFormula", QuadrantPlan = p };
+                return new M1BuiltPayload { Matrix = m, Roles = res.SeriesRoles, RefreshMode = "staticSnapshot", QuadrantPlan = p };
             }
 
             case "lollipop":
@@ -261,7 +261,7 @@ internal static class ExcelM1ChartBinder
                     m[i + 1, 4] = p.Items[i].PlusStemError;
                     m[i + 1, 5] = 0.0;
                 }
-                return new M1BuiltPayload { Matrix = m, Roles = res.SeriesRoles, RefreshMode = "liveFormula", LollipopPlan = p };
+                return new M1BuiltPayload { Matrix = m, Roles = res.SeriesRoles, RefreshMode = "staticSnapshot", LollipopPlan = p };
             }
 
             default:
@@ -335,6 +335,22 @@ internal static class ExcelM1ChartBinder
         sCl.XValues = xRng;
         sCl.Values = ws.Range[ws.Cells[r1, aux.StartCol + 8], ws.Cells[r2, aux.StartCol + 8]];
         sCl.Format.Line.ForeColor.RGB = theme.MutedRgb[0];
+
+        // Important #6: bind column 9 (MR越界) outlier red markers
+        dynamic sMrOut = ch.SeriesCollection().NewSeries();
+        sMrOut.ChartType = XlLineMarkers;
+        sMrOut.Name = "MR越界点";
+        sMrOut.XValues = xRng;
+        sMrOut.Values = ws.Range[ws.Cells[r1, aux.StartCol + 9], ws.Cells[r2, aux.StartCol + 9]];
+        try
+        {
+            sMrOut.Format.Line.Visible = 0;
+            sMrOut.MarkerStyle = XlMarkerStyleCircle;
+            sMrOut.MarkerSize = 8;
+            sMrOut.MarkerForegroundColor = theme.AlertRgb;
+            sMrOut.MarkerBackgroundColor = theme.AlertRgb;
+        }
+        catch { /* ignore */ }
 
         ExcelChartThemeStyler.ApplyBaseStyle(ch, $"{title} · MR 移动极差副图", 12.5f, showLegend: true);
         ExcelChartThemeStyler.StyleAxis(ch, XlCategory, XlPrimary, showMajorGridlines: false, showAxisLine: true);

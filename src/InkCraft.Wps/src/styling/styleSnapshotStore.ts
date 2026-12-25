@@ -13,6 +13,7 @@ export interface ChartStyleSnapshot {
   hasMajorGridlines?: boolean;
   valueAxisNumberFormat?: string;
   seriesColors: SeriesStyleSnapshot[];
+  groupMembers?: Record<string, ChartStyleSnapshot>;
 }
 
 export function buildSnapshotKey(
