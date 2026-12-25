@@ -227,16 +227,36 @@ public sealed class InstallerTransactionService
                 manualRepair: true);
         }
 
-        var url = string.IsNullOrWhiteSpace(overrideUrl)
-            ? WpsPublishXmlHelper.ToWpsFileUrl(wpsDistDir)
-            : overrideUrl!;
+        var normalizedVersion = WpsPublishXmlHelper.NormalizeWpsVersion(appVersion);
+        var jsaddonsDir = Path.GetDirectoryName(publishXmlPath)!;
+        Directory.CreateDirectory(jsaddonsDir);
+
+        string? deployedPluginDir = null;
+        string url;
+        if (string.IsNullOrWhiteSpace(overrideUrl))
+        {
+            // Deploy offline bundle into WPS standard %APPDATA%\kingsoft\wps\jsaddons\<name>_<version>\
+            deployedPluginDir = Path.Combine(jsaddonsDir, $"InkCraft_{normalizedVersion}");
+            if (Directory.Exists(wpsDistDir))
+            {
+                CopyDirectoryRecursive(wpsDistDir, deployedPluginDir);
+            }
+            url = WpsPublishXmlHelper.ToWpsFileUrl(deployedPluginDir);
+        }
+        else
+        {
+            url = overrideUrl!;
+        }
+
         var usesLoopback = url.StartsWith("http://127.0.0.1", StringComparison.OrdinalIgnoreCase);
 
         var existedBefore = File.Exists(publishXmlPath);
         byte[]? priorBytes = existedBefore ? File.ReadAllBytes(publishXmlPath) : null;
         var existingXml = existedBefore ? Encoding.UTF8.GetString(priorBytes!) : null;
-        var updatedXml = WpsPublishXmlHelper.Upsert(existingXml, "InkCraft", "et", url, appVersion);
+        var updatedXml = WpsPublishXmlHelper.Upsert(existingXml, "InkCraft", "et", url, normalizedVersion);
         WpsPublishXmlHelper.WriteAtomicUtf8NoBom(publishXmlPath, updatedXml);
+
+        var previousDeployedDir = loadRes.Manifest?.Wps?.DeployedPluginDir;
 
         try
         {
@@ -248,9 +268,18 @@ public sealed class InstallerTransactionService
                 PublishXmlPath = publishXmlPath,
                 PluginName = "InkCraft",
                 PluginUrl = url,
+                DeployedPluginDir = deployedPluginDir,
                 UsesLoopback = usesLoopback
             };
             InstallManifestStore.SaveAtomic(manifestPath, manifest);
+
+            if (!string.IsNullOrWhiteSpace(previousDeployedDir) &&
+                !string.Equals(previousDeployedDir, deployedPluginDir, StringComparison.OrdinalIgnoreCase) &&
+                Directory.Exists(previousDeployedDir))
+            {
+                try { Directory.Delete(previousDeployedDir, recursive: true); } catch { /* ignore */ }
+            }
+
             return InstallerOpResult.Ok($"WPS publish.xml 已注册：{url}");
         }
         catch (Exception ex)
@@ -288,13 +317,33 @@ public sealed class InstallerTransactionService
             }
         }
 
+        var deployedDir = loadRes.Manifest?.Wps?.DeployedPluginDir;
+        if (!string.IsNullOrWhiteSpace(deployedDir) && Directory.Exists(deployedDir))
+        {
+            try { Directory.Delete(deployedDir, recursive: true); } catch { /* best-effort cleanup */ }
+        }
+
         if (loadRes.Manifest != null)
         {
             loadRes.Manifest.Wps = null;
             InstallManifestStore.SaveAtomic(manifestPath, loadRes.Manifest);
         }
 
-        return InstallerOpResult.Ok("WPS publish.xml 中的 InkCraft 节点已安全移除。");
+        return InstallerOpResult.Ok("WPS publish.xml 中的 InkCraft 节点及离线插件目录已安全移除。");
+    }
+
+    private static void CopyDirectoryRecursive(string sourceDir, string targetDir)
+    {
+        Directory.CreateDirectory(targetDir);
+        foreach (var file in Directory.GetFiles(sourceDir))
+        {
+            var dest = Path.Combine(targetDir, Path.GetFileName(file));
+            File.Copy(file, dest, overwrite: true);
+        }
+        foreach (var subDir in Directory.GetDirectories(sourceDir))
+        {
+            CopyDirectoryRecursive(subDir, Path.Combine(targetDir, Path.GetFileName(subDir)));
+        }
     }
 
     private static OpenRegistryPlan BuildDiffPlan(

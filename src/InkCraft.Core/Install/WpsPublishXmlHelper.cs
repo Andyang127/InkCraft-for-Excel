@@ -12,6 +12,16 @@ public static class WpsPublishXmlHelper
 {
     private static readonly Encoding Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
+    public static string NormalizeWpsVersion(string version)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            return "0.1.0";
+        }
+        var match = Regex.Match(version.Trim(), @"^\d+\.\d+\.\d+");
+        return match.Success ? match.Value : "0.1.0";
+    }
+
     public static string ToWpsFileUrl(string localDirPath)
     {
         var fullPath = Path.GetFullPath(localDirPath);
@@ -32,14 +42,18 @@ public static class WpsPublishXmlHelper
     {
         var doc = ParseOrCreateDocument(existingXml);
         var root = doc.Root!;
+        var normalizedVersion = NormalizeWpsVersion(version);
+        var isHttp = url.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ||
+                     url.StartsWith("https://", StringComparison.OrdinalIgnoreCase);
 
         RemoveNodesByName(root, name);
         root.Add(new XElement(
-            "jsplugin",
+            isHttp ? "jspluginonline" : "jsplugin",
             new XAttribute("name", name),
             new XAttribute("type", type),
             new XAttribute("url", url),
-            new XAttribute("version", version)));
+            new XAttribute("version", normalizedVersion),
+            new XAttribute("enable", "true")));
 
         return SerializeUtf8(doc);
     }
@@ -72,7 +86,7 @@ public static class WpsPublishXmlHelper
         {
             var doc = XDocument.Parse(existingXml);
             return doc.Root?.Elements()
-                .Any(e => string.Equals(e.Name.LocalName, "jsplugin", StringComparison.OrdinalIgnoreCase) &&
+                .Any(e => IsPluginElement(e) &&
                           string.Equals((string?)e.Attribute("name"), pluginName, StringComparison.OrdinalIgnoreCase)) == true;
         }
         catch
@@ -107,6 +121,10 @@ public static class WpsPublishXmlHelper
         }
     }
 
+    private static bool IsPluginElement(XElement e) =>
+        string.Equals(e.Name.LocalName, "jsplugin", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(e.Name.LocalName, "jspluginonline", StringComparison.OrdinalIgnoreCase);
+
     private static XDocument ParseOrCreateDocument(string? existingXml)
     {
         if (!string.IsNullOrWhiteSpace(existingXml))
@@ -126,7 +144,7 @@ public static class WpsPublishXmlHelper
     private static int RemoveNodesByName(XElement root, string pluginName)
     {
         var matches = root.Elements()
-            .Where(e => string.Equals(e.Name.LocalName, "jsplugin", StringComparison.OrdinalIgnoreCase) &&
+            .Where(e => IsPluginElement(e) &&
                         string.Equals((string?)e.Attribute("name"), pluginName, StringComparison.OrdinalIgnoreCase))
             .ToList();
 

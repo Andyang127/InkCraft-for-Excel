@@ -30,6 +30,7 @@ describe('publishXml', () => {
       const text = rawBytes.toString('utf8');
       expect(text).toContain('name="InkCraft"');
       expect(text).toContain('type="et"');
+      expect(text).toContain('enable="true"');
     } finally {
       fs.rmSync(tmpRoot, { recursive: true, force: true });
     }

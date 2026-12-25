@@ -1,4 +1,4 @@
-#define MyAppName "墨语 · InkCraft"
+﻿#define MyAppName "墨语 · InkCraft"
 #define MyAppVersion "0.1.0-poc1"
 #define MyAppPublisher "andy127"
 #define MyAppURL "https://github.com/Andyang127/"
@@ -21,7 +21,7 @@ WizardStyle=modern
 UninstallDisplayName={#MyAppName}
 
 [Languages]
-Name: "english"; MessagesFile: "compiler:Default.isl"
+Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
 
 [Files]
 Source: "..\src\InkCraft.Excel\bin\Release\net48\publish\InkCraft-AddIn.xll"; DestDir: "{app}"; Flags: ignoreversion

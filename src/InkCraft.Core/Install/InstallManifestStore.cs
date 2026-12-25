@@ -42,6 +42,9 @@ public sealed class WpsInstallRecord
     [JsonProperty("pluginUrl")]
     public string PluginUrl { get; set; } = string.Empty;
 
+    [JsonProperty("deployedPluginDir")]
+    public string? DeployedPluginDir { get; set; }
+
     [JsonProperty("usesLoopback")]
     public bool UsesLoopback { get; set; }
 }

@@ -31,11 +31,14 @@ export function toWpsFileUrl(localDirPath: string): string {
 }
 
 export function upsertPublishXml(existingXml: string | null, entry: WpsPluginEntry): string {
+  const isHttp = /^https?:\/\//i.test(entry.url);
+  const tag = isHttp ? 'jspluginonline' : 'jsplugin';
   const nodeLine =
-    `  <jsplugin name="${escapeXmlAttr(entry.name)}" ` +
+    `  <${tag} name="${escapeXmlAttr(entry.name)}" ` +
     `type="${escapeXmlAttr(entry.type)}" ` +
     `url="${escapeXmlAttr(entry.url)}" ` +
-    `version="${escapeXmlAttr(entry.version)}"/>`;
+    `version="${escapeXmlAttr(entry.version)}" ` +
+    `enable="true"/>`;
 
   if (!existingXml || !/<jsplugins\b/i.test(existingXml)) {
     return `<?xml version="1.0" encoding="UTF-8"?>\n<jsplugins>\n${nodeLine}\n</jsplugins>\n`;
@@ -49,9 +52,9 @@ export function upsertPublishXml(existingXml: string | null, entry: WpsPluginEnt
 
 export function removePublishXml(existingXml: string, pluginName: string): string {
   const escapedName = escapeRegExp(escapeXmlAttr(pluginName));
-  // Matches both self-closing <jsplugin .../> and paired <jsplugin ...>...</jsplugin>, double or single quotes, inline or multi-line
+  // Matches both <jsplugin> and <jspluginonline>, self-closing or paired, double or single quotes
   const pattern = new RegExp(
-    `[ \\t]*<jsplugin\\b[^>]*\\bname=(?:"${escapedName}"|'${escapedName}')[^>]*(?:\\/>|>[\\s\\S]*?<\\/jsplugin>)[ \\t]*\\r?\\n?`,
+    `[ \\t]*<jsplugin(?:online)?\\b[^>]*\\bname=(?:"${escapedName}"|'${escapedName}')[^>]*(?:\\/>|>[\\s\\S]*?<\\/jsplugin(?:online)?>)[ \\t]*\\r?\\n?`,
     'gi'
   );
   return existingXml.replace(pattern, '');

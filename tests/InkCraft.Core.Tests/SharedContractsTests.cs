@@ -99,4 +99,30 @@ public class SharedContractsTests
             Assert.IsTrue(keys.Contains(k), $"Decision tree missing high-order chart '{k}'.");
         }
     }
+
+    [TestMethod]
+    public void ExcelRibbonXml_IsValidCustomUi2009AndUsesOnlyVerifiedExcelImageMso()
+    {
+        var path = Path.Combine(FindRepoRoot(), "src", "InkCraft.Excel", "Ribbon", "Ribbon.xml");
+        var doc = System.Xml.Linq.XDocument.Load(path);
+        var ns = (System.Xml.Linq.XNamespace)"http://schemas.microsoft.com/office/2009/07/customui";
+        Assert.AreEqual(ns + "customUI", doc.Root!.Name);
+
+        var verifiedExcelIcons = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "ReviewTrackChanges", "DataRefreshAll", "FindDialog", "Info",
+            "TableInsert", "ChartEditDataSource", "PropertySheet", "ControlProperties"
+        };
+
+        foreach (var el in doc.Descendants())
+        {
+            var imgAttr = el.Attribute("imageMso");
+            if (imgAttr != null)
+            {
+                Assert.IsTrue(
+                    verifiedExcelIcons.Contains(imgAttr.Value),
+                    $"Unverified or non-Excel imageMso '{imgAttr.Value}' on <{el.Name.LocalName} id='{el.Attribute("id")?.Value}'>.");
+            }
+        }
+    }
 }

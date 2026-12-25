@@ -11,7 +11,7 @@ declare global {
       ribbonUI?: unknown;
     };
     OnAddinLoad?: (ribbonUI: unknown) => boolean;
-    GetVisible?: (control: { Id?: string }) => boolean;
+    GetVisible?: (control: { Id?: string; id?: string }) => boolean;
     OnToggleTaskPane?: () => void;
     OnInspectSelection?: () => void;
     OnAbout?: () => void;
@@ -32,8 +32,8 @@ window.OnAddinLoad = (ribbonUI: unknown): boolean => {
   return true;
 };
 
-window.GetVisible = (control: { Id?: string }): boolean =>
-  isRibbonControlVisible(ribbonConfig, control?.Id);
+window.GetVisible = (control: { Id?: string; id?: string }): boolean =>
+  isRibbonControlVisible(ribbonConfig, control?.Id ?? control?.id);
 
 window.OnToggleTaskPane = (): void => {
   const wps = window.wps;

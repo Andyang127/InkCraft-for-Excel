@@ -109,17 +109,26 @@ public class InstallerCliIntegrationTests
             new UTF8Encoding(false));
 
         var wpsDir = Path.Combine(_tempDir, "wps");
+        Directory.CreateDirectory(wpsDir);
+        File.WriteAllText(Path.Combine(wpsDir, "ribbon.xml"), "<customUI/>");
+        File.WriteAllText(Path.Combine(wpsDir, "index.html"), "<html/>");
+
         var manifestPath = Path.Combine(_tempDir, "install-manifest.json");
         var svc = new InstallerTransactionService(runningHostsProvider: () => Array.Empty<string>());
 
         var installRes = svc.InstallWps(publishXmlPath, wpsDir, manifestPath, "0.1.0-poc1", overrideUrl: null);
         Assert.IsTrue(installRes.Success, installRes.Message);
 
+        var deployedAddonDir = Path.Combine(Path.GetDirectoryName(publishXmlPath)!, "InkCraft_0.1.0");
+        Assert.IsTrue(File.Exists(Path.Combine(deployedAddonDir, "ribbon.xml")), "WPS offline bundle must be deployed to jsaddons/<name>_<version>/");
+
         var bytes = File.ReadAllBytes(publishXmlPath);
         Assert.IsFalse(bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF, "publish.xml must not have UTF-8 BOM.");
         var xml = Encoding.UTF8.GetString(bytes);
         Assert.IsTrue(xml.Contains("name=\"OtherAddin\""));
         Assert.IsTrue(xml.Contains("name=\"InkCraft\""));
+        Assert.IsTrue(xml.Contains("enable=\"true\""), "publish.xml entry must set enable=\"true\".");
+        Assert.IsTrue(xml.Contains("version=\"0.1.0\""), "WPS version must normalize prerelease suffix to SemVer 0.1.0.");
         Assert.IsTrue(xml.Contains("%E6%B5%8B%E8%AF%95%E7%94%A8%E6%88%B7"), "Chinese path must be URI-encoded.");
 
         var uninstallRes = svc.UninstallWps(publishXmlPath, manifestPath);
@@ -128,6 +137,7 @@ public class InstallerCliIntegrationTests
         var xmlAfter = File.ReadAllText(publishXmlPath, Encoding.UTF8);
         Assert.IsTrue(xmlAfter.Contains("name=\"OtherAddin\""));
         Assert.IsFalse(xmlAfter.Contains("name=\"InkCraft\""));
+        Assert.IsFalse(Directory.Exists(deployedAddonDir), "Uninstall must clean up deployed jsaddons/<name>_<version> folder.");
     }
 
     [TestMethod]
