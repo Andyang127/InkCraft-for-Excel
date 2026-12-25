@@ -2,6 +2,13 @@
   <ribbon startFromScratch="false">
     <tabs>
       <tab id="ic_tab_main" label="墨语">
+        <group id="ic_grp_native" label="原生增强" getVisible="GetVisible">
+          <button id="ic_btn_zero_y" label="Y轴归零" size="large" getImage="GetImage" onAction="OnZeroYAxis" getVisible="GetVisible"/>
+          <button id="ic_btn_bar_reverse" label="条形逆序" size="large" getImage="GetImage" onAction="OnBarReverse" getVisible="GetVisible"/>
+          <button id="ic_btn_trend_error" label="趋势误差" size="large" getImage="GetImage" onAction="OnTrendOrErrorBar" getVisible="GetVisible"/>
+          <button id="ic_btn_secondary_color" label="次轴同色" size="large" getImage="GetImage" onAction="OnSecondaryAxisColor" getVisible="GetVisible"/>
+        </group>
+
         <group id="ic_grp_stats" label="统计图表" getVisible="GetVisible">
           <button id="ic_btn_pareto" label="排列图" size="large" getImage="GetImage" onAction="OnCreatePareto" getVisible="GetVisible"/>
           <button id="ic_btn_spc" label="控制图" size="large" getImage="GetImage" onAction="OnCreateSpc" getVisible="GetVisible"/>
@@ -16,6 +23,14 @@
           <menu id="ic_menu_more_derived" label="更多衍生" size="large" getImage="GetImage" getVisible="GetVisible">
             <button id="ic_btn_quadrant" label="四象限" getImage="GetImage" onAction="OnCreateQuadrant" getVisible="GetVisible"/>
             <button id="ic_btn_lollipop" label="棒棒糖" getImage="GetImage" onAction="OnCreateLollipop" getVisible="GetVisible"/>
+            <button id="ic_btn_slope" label="坡度图" getImage="GetImage" onAction="OnCreateSlope" getVisible="GetVisible"/>
+            <button id="ic_btn_step" label="阶梯图" getImage="GetImage" onAction="OnCreateStep" getVisible="GetVisible"/>
+            <button id="ic_btn_bullet" label="子弹图" getImage="GetImage" onAction="OnCreateBullet" getVisible="GetVisible"/>
+            <button id="ic_btn_gauge" label="仪表盘" getImage="GetImage" onAction="OnCreateGauge" getVisible="GetVisible"/>
+            <button id="ic_btn_mekko" label="不等宽柱" getImage="GetImage" onAction="OnCreateMekko" getVisible="GetVisible"/>
+            <button id="ic_btn_waffle" label="华夫饼" getImage="GetImage" onAction="OnCreateWaffle" getVisible="GetVisible"/>
+            <button id="ic_btn_rose" label="玫瑰图" getImage="GetImage" onAction="OnCreateRose" getVisible="GetVisible"/>
+            <button id="ic_btn_panel" label="面板图" getImage="GetImage" onAction="OnCreatePanel" getVisible="GetVisible"/>
           </menu>
         </group>
 
@@ -29,6 +44,7 @@
 
         <group id="ic_grp_delivery" label="交付关于" getVisible="GetVisible">
           <button id="ic_btn_export" label="导出图片" size="large" getImage="GetImage" onAction="OnExportImage" getVisible="GetVisible"/>
+          <button id="ic_btn_wizard" label="选型向导" size="large" getImage="GetImage" onAction="OnOpenWizard" getVisible="GetVisible"/>
           <button id="ic_btn_settings" label="插件设置" size="large" getImage="GetImage" onAction="OnSettings" getVisible="GetVisible"/>
           <button id="ic_btn_about" label="关于墨语" size="large" getImage="GetImage" onAction="OnAbout" getVisible="GetVisible"/>
         </group>

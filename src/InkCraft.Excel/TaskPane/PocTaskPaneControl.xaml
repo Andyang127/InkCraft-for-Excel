@@ -7,7 +7,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="14">
             <TextBlock Text="墨语 · InkCraft" FontSize="15" FontWeight="Bold" Foreground="#1F2328" />
-            <TextBlock Text="出版级图表 · 实时联动 · 规范自检 (v0.1.0-m1)" FontSize="11" Foreground="#656D76" Margin="0,2,0,10" />
+            <TextBlock Text="出版级图表 · 实时联动 · 规范自检 (v0.1.0-m2)" FontSize="11" Foreground="#656D76" Margin="0,2,0,10" />
 
             <!-- Context Status Card -->
             <Border Background="#F6F8FA" BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="5" Padding="10" Margin="0,0,0,10">
@@ -34,9 +34,15 @@
                         <ComboBoxItem Tag="tornado" Content="旋风图（左右对称正负去号）" />
                         <ComboBoxItem Tag="quadrant" Content="四象限图（均值/中位数十字线）" />
                         <ComboBoxItem Tag="lollipop" Content="棒棒糖图（0 基线垂直杆）" />
-                        <ComboBoxItem Tag="bar_reverse" Content="条形逆序排名图（数值轴置顶）" />
+                        <ComboBoxItem Tag="slope" Content="坡度图（期初/期末语义升跌色）" />
+                        <ComboBoxItem Tag="step" Content="阶梯图（2n-1 节点 hv/vh 阶梯）" />
+                        <ComboBoxItem Tag="bullet" Content="子弹图（实时 MAX(0,...) KPI 阈值带）" />
+                        <ComboBoxItem Tag="gauge" Content="仪表盘图（半圆三段刻度 + 指针钳位）" />
                         <ComboBoxItem Tag="mekko" Content="不等宽柱形图 Mekko（100 行）" />
+                        <ComboBoxItem Tag="waffle" Content="华夫饼图（10×10 区域微图）" />
                         <ComboBoxItem Tag="rose" Content="南丁格尔玫瑰图（360 点扇面）" />
+                        <ComboBoxItem Tag="panel" Content="面板图组（全局锁定统一纵轴）" />
+                        <ComboBoxItem Tag="bar_reverse" Content="条形逆序排名图（数值轴置顶）" />
                     </ComboBox>
 
                     <TextBlock Text="色盲友好主题" FontSize="11" Foreground="#424A53" Margin="0,0,0,2" />

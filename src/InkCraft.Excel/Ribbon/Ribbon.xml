@@ -3,6 +3,13 @@
   <ribbon>
     <tabs>
       <tab id="ic_tab_main" label="墨语">
+        <group id="ic_grp_native" label="原生增强" getVisible="GetVisible">
+          <button id="ic_btn_zero_y" label="Y轴归零" size="large" getImage="GetButtonImage" onAction="OnZeroYAxis" getVisible="GetVisible" screentip="强制 Y 轴从 0 开始" supertip="智能识别全正/全负/混合符号数据并保存回滚快照，拒绝 3D/对数/百分比堆积误操作。" />
+          <button id="ic_btn_bar_reverse" label="条形逆序" size="large" getImage="GetButtonImage" onAction="OnBarReverse" getVisible="GetVisible" screentip="2D 条形图分类轴倒序" supertip="将 2D 水平条形图分类轴逆序使第一名置顶；存在负值时自动将标签移至低位防遮挡。" />
+          <button id="ic_btn_trend_error" label="趋势误差" size="large" getImage="GetButtonImage" onAction="OnTrendOrErrorBar" getVisible="GetVisible" screentip="趋势线与误差线" supertip="为 2D 图表添加线性/对数/指数/幂函数/多项式趋势线（含定义域前置校验）或标准差误差线。" />
+          <button id="ic_btn_secondary_color" label="次轴同色" size="large" getImage="GetButtonImage" onAction="OnSecondaryAxisColor" getVisible="GetVisible" screentip="主/次纵轴同色同步" supertip="自动提取主/次坐标轴有效业务序列配色并同步至对应轴线、刻度与标题，忽略辅助系列。" />
+        </group>
+
         <group id="ic_grp_stats" label="统计图表" getVisible="GetVisible">
           <button id="ic_btn_pareto" label="排列图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="排列图（帕累托图）" supertip="自动降序合并分类、固定“其他”置右并绘制 0–100% 累计曲线与 80% 基准线。" />
           <button id="ic_btn_spc" label="控制图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="控制图 (SPC · I-MR)" supertip="按 GB/T 4091 常量绘制单值控制图（UCL/CL/LCL + 越界点标红），可选附加 MR 移动极差副图。" />
@@ -14,9 +21,17 @@
           <button id="ic_btn_gantt" label="甘特图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="甘特图" supertip="基于任务名、开始日期与工期生成透明占位堆积条形甘特图。" />
           <button id="ic_btn_dumbbell" label="哑铃图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="哑铃图" supertip="对比前期/后期值变化，实时 MAX(0,...) 误差线连接与空心/实心标记区分。" />
           <button id="ic_btn_tornado" label="旋风图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="旋风图" supertip="左右对称对比条形图（Overlap 100%、0;0;0 隐藏负号、分类贴左防遮挡）。" />
-          <menu id="ic_menu_more_derived" label="更多衍生" size="large" getImage="GetButtonImage" getVisible="GetVisible" screentip="更多高阶衍生图" supertip="包含四象限图与棒棒糖图（M2 将持续扩充更多高阶衍生图）。">
+          <menu id="ic_menu_more_derived" label="更多衍生" size="large" getImage="GetButtonImage" getVisible="GetVisible" screentip="全部 10 款高阶衍生图表" supertip="包含四象限、棒棒糖、坡度图、阶梯图、子弹图、仪表盘、不等宽柱、华夫饼、玫瑰图与面板图。">
             <button id="ic_btn_quadrant" label="四象限" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="四象限散点图" />
             <button id="ic_btn_lollipop" label="棒棒糖" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="棒棒糖图" />
+            <button id="ic_btn_slope" label="坡度图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="坡度图（期初/期末语义升跌色）" />
+            <button id="ic_btn_step" label="阶梯图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="阶梯图（2n-1 节点 hv/vh 阶梯）" />
+            <button id="ic_btn_bullet" label="子弹图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="子弹图（实时 MAX(0,...) KPI 阈值带）" />
+            <button id="ic_btn_gauge" label="仪表盘" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="仪表盘图（半圆三段刻度 + 指针钳位）" />
+            <button id="ic_btn_mekko" label="不等宽柱" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="不等宽柱形图 (Marimekko)" />
+            <button id="ic_btn_waffle" label="华夫饼" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="华夫饼图（10×10 区域微图）" />
+            <button id="ic_btn_rose" label="玫瑰图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="南丁格尔玫瑰图（面积平方根映射）" />
+            <button id="ic_btn_panel" label="面板图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="面板图组（全局锁定统一纵轴）" />
           </menu>
         </group>
 
@@ -30,6 +45,7 @@
 
         <group id="ic_grp_delivery" label="交付关于" getVisible="GetVisible">
           <button id="ic_btn_export" label="导出图片" size="large" getImage="GetButtonImage" onAction="OnExportImage" getVisible="GetVisible" screentip="高清 PNG (300 DPI) / 无损 EMF 导出" supertip="通过 CopyPicture + CF_ENHMETAFILE + GDI+ 管线导出无损矢量 EMF 或高分辨率 PNG，不改变原图尺寸。" />
+          <button id="ic_btn_wizard" label="选型向导" size="large" getImage="GetButtonImage" onAction="OnOpenWizard" getVisible="GetVisible" screentip="图表选型向导（7 大分析目的决策树）" supertip="按分析目的与数据场景推荐最合适图表并说明所需列结构，支持一键生成。" />
           <button id="ic_btn_settings" label="插件设置" size="large" getImage="GetButtonImage" onAction="OnSettings" getVisible="GetVisible" screentip="墨语插件偏好设置" supertip="配置默认辅助区模式、主题配色、导出 DPI（150/300/600）与本地日志级别。" />
           <button id="ic_btn_about" label="关于墨语" size="large" getImage="GetButtonImage" onAction="OnAbout" getVisible="GetVisible" screentip="关于墨语 · InkCraft" supertip="查看版本信息、纯本地离线隐私承诺与脱敏环境诊断信息。" />
         </group>

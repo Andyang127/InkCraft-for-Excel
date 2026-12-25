@@ -3,6 +3,12 @@ import { loadWpsSettings, saveWpsSettings } from './config/wpsSettingsStore';
 import { applyWpsOneClickPolish } from './engine/wpsChartAudit';
 import { createWpsChartFromSelection, type SupportedChartType } from './engine/wpsChartRefreshEngine';
 import { exportWpsChart } from './export/wpsChartExportService';
+import {
+  applyWpsTrendlineOrErrorBar,
+  reverseWpsBarCategories,
+  syncWpsSecondaryAxisColor,
+  zeroWpsYAxis
+} from './native/wpsNativeEnhancementService';
 import { attachWpsChartMetadata, extractWpsMetadata, type WpsWorkbookLike } from './poc2/wpsAuxWriter';
 import { resolveWpsControlImage } from './ribbonIcons';
 import { isRibbonControlVisible } from './ribbonVisibility';
@@ -11,7 +17,7 @@ import { captureAndRestoreWpsStyle, globalWpsStyleSnapshotStore } from './stylin
 import { applyWpsUnitScale } from './styling/wpsUnitScaleService';
 import type { WpsAppLike } from './wpsBatchAdapter';
 
-const APP_VERSION = '0.1.0-m1';
+const APP_VERSION = '0.1.0-m2';
 const THEME_CYCLE = ['ink_blue_orange', 'academic_okabe', 'business_slate'];
 let themeCycleIdx = 0;
 
@@ -28,6 +34,7 @@ declare global {
         ScreenUpdating?: boolean;
       };
       CreateTaskPane?: (url: string, title?: string) => { Visible: boolean; DockPosition?: number; Width?: number };
+      ShowDialog?: (url: string, title: string, width: number, height: number, showTaskBar?: boolean) => void;
       PluginStorage?: { getItem: (k: string) => string; setItem: (k: string, v: string) => void };
       FileSystem?: { Exists: (p: string) => boolean; ReadFile: (p: string) => string; WriteFile: (p: string, c: string) => void };
       ribbonUI?: unknown;
@@ -36,6 +43,10 @@ declare global {
     GetVisible?: (control: { Id?: string; id?: string }) => boolean;
     GetImage?: (control: { Id?: string; id?: string }) => string;
     OnToggleTaskPane?: () => void;
+    OnZeroYAxis?: () => void;
+    OnBarReverse?: () => void;
+    OnTrendOrErrorBar?: () => void;
+    OnSecondaryAxisColor?: () => void;
     OnCreatePareto?: () => void;
     OnCreateSpc?: () => void;
     OnCreateHistogram?: () => void;
@@ -45,11 +56,20 @@ declare global {
     OnCreateTornado?: () => void;
     OnCreateQuadrant?: () => void;
     OnCreateLollipop?: () => void;
+    OnCreateSlope?: () => void;
+    OnCreateStep?: () => void;
+    OnCreateBullet?: () => void;
+    OnCreateGauge?: () => void;
+    OnCreateMekko?: () => void;
+    OnCreateWaffle?: () => void;
+    OnCreateRose?: () => void;
+    OnCreatePanel?: () => void;
     OnDenoise?: () => void;
     OnCycleTheme?: () => void;
     OnUnitScale?: () => void;
     OnRestoreStyle?: () => void;
     OnExportImage?: () => void;
+    OnOpenWizard?: () => void;
     OnSettings?: () => void;
     OnAbout?: () => void;
   }
@@ -112,12 +132,19 @@ function createM1Chart(chartType: SupportedChartType, label: string): void {
       chartType === 'spc'
         ? confirm('默认生成 I 图（单值控制图）。是否同时附加 MR 移动极差副图组成控制图组？')
         : false;
+    let stepMode: 'step-after' | 'step-before' = 'step-after';
+    if (chartType === 'step') {
+      const rawStep = prompt('请输入阶梯模式（输入 hv 表示先平后跳默认，输入 vh 表示先跳后平；取消返回）：', 'hv');
+      if (rawStep === null) return;
+      stepMode = rawStep.trim().toLowerCase() === 'vh' ? 'step-before' : 'step-after';
+    }
     const res = createWpsChartFromSelection(wb, ws, sel, {
       chartType,
       themeId: settings.defaultThemeId,
       canvasPreset: settings.defaultCanvasPreset,
       auxMode: settings.defaultAuxMode,
-      includeMrChart
+      includeMrChart,
+      stepMode
     });
     let msg = res.success ? res.message : `[${res.errorCode}] ${res.message}`;
     if (res.warnings && res.warnings.length > 0) msg += `\n\n警告：\n- ${res.warnings.join('\n- ')}`;
@@ -162,6 +189,62 @@ window.OnToggleTaskPane = (): void => {
   }
 };
 
+window.OnZeroYAxis = () =>
+  runGuarded('Y轴归零', (app) => {
+    const co = getEmbeddedChart(app);
+    if (!co) {
+      alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
+      return;
+    }
+    const res = zeroWpsYAxis(app.ActiveWorkbook, app.ActiveSheet, co, () =>
+      confirm('检测到当前图表数据全部为负值，是否将纵轴上限归零（MaximumScale = 0）？')
+    );
+    alert(res.success ? res.message : `[${res.errorCode}] ${res.message}`);
+  });
+
+window.OnBarReverse = () =>
+  runGuarded('条形逆序', (app) => {
+    const co = getEmbeddedChart(app);
+    if (!co) {
+      alert('[IC-E005] 请先选中工作表中的 2D 条形图。');
+      return;
+    }
+    const res = reverseWpsBarCategories(app.ActiveWorkbook, app.ActiveSheet, co);
+    alert(res.success ? res.message : `[${res.errorCode}] ${res.message}`);
+  });
+
+window.OnTrendOrErrorBar = () =>
+  runGuarded('趋势误差', (app) => {
+    const co = getEmbeddedChart(app);
+    if (!co) {
+      alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
+      return;
+    }
+    const raw = prompt('请输入要添加的辅助线类型（trend = 线性趋势线，error = 1倍标准差误差线；取消返回）：', 'trend');
+    if (raw === null || !raw.trim()) return;
+    const mode = raw.trim().toLowerCase().startsWith('e') ? 'errorBar' : 'trendline';
+    const res = applyWpsTrendlineOrErrorBar(app.ActiveWorkbook, app.ActiveSheet, co, {
+      mode,
+      trendlineKind: 'linear',
+      displayEquation: true,
+      displayRSquared: true,
+      errorBarKind: 'stdDev',
+      errorBarAmount: 1
+    });
+    alert(res.success ? res.message : `[${res.errorCode}] ${res.message}`);
+  });
+
+window.OnSecondaryAxisColor = () =>
+  runGuarded('次轴同色', (app) => {
+    const co = getEmbeddedChart(app);
+    if (!co) {
+      alert('[IC-E005] 请先选中包含次坐标轴的嵌入式图表。');
+      return;
+    }
+    const res = syncWpsSecondaryAxisColor(app.ActiveWorkbook, app.ActiveSheet, co);
+    alert(res.success ? res.message : `[${res.errorCode}] ${res.message}`);
+  });
+
 window.OnCreatePareto = () => createM1Chart('pareto', '排列图');
 window.OnCreateSpc = () => createM1Chart('spc', '控制图 (SPC)');
 window.OnCreateHistogram = () => createM1Chart('histogram', '直方图');
@@ -171,6 +254,23 @@ window.OnCreateDumbbell = () => createM1Chart('dumbbell', '哑铃图');
 window.OnCreateTornado = () => createM1Chart('tornado', '旋风图');
 window.OnCreateQuadrant = () => createM1Chart('quadrant', '四象限图');
 window.OnCreateLollipop = () => createM1Chart('lollipop', '棒棒糖图');
+window.OnCreateSlope = () => createM1Chart('slope', '坡度图');
+window.OnCreateStep = () => createM1Chart('step', '阶梯图');
+window.OnCreateBullet = () => createM1Chart('bullet', '子弹图');
+window.OnCreateGauge = () => createM1Chart('gauge', '仪表盘');
+window.OnCreateMekko = () => createM1Chart('mekko', '不等宽柱形图');
+window.OnCreateWaffle = () => createM1Chart('waffle', '华夫饼图');
+window.OnCreateRose = () => createM1Chart('rose', '南丁格尔玫瑰图');
+window.OnCreatePanel = () => createM1Chart('panel', '面板图');
+
+window.OnOpenWizard = () => {
+  const url = `${getPluginBaseUrl()}wizard.html`;
+  if (typeof window.wps?.ShowDialog === 'function') {
+    window.wps.ShowDialog(url, '墨语 · 图表选型向导', 760, 520, false);
+  } else {
+    window.open(url, 'InkCraftWizard', 'width=760,height=520');
+  }
+};
 
 function getWpsSettingsContext() {
   let settingsPath = '';

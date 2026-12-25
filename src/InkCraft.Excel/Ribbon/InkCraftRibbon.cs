@@ -11,10 +11,12 @@ using ExcelDna.Integration.CustomUI;
 using InkCraft.Core.Config;
 using InkCraft.Core.Diagnostics;
 using InkCraft.Core.Metadata;
+using InkCraft.Core.Native;
 using InkCraft.Core.Ribbon;
 using InkCraft.Excel.Dialogs;
 using InkCraft.Excel.Engine;
 using InkCraft.Excel.Export;
+using InkCraft.Excel.Native;
 using InkCraft.Excel.Styling;
 using InkCraft.Excel.TaskPane;
 
@@ -23,11 +25,15 @@ namespace InkCraft.Excel.Ribbon;
 [ComVisible(true)]
 public sealed class InkCraftRibbon : ExcelRibbon
 {
-    private const string AppVersion = "0.1.0-m1";
+    private const string AppVersion = "0.1.0-m2";
     private static readonly string[] ThemeCycleOrder = { "ink_blue_orange", "academic_okabe", "business_slate" };
 
     private static readonly Dictionary<string, string> ControlIconMap = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["ic_btn_zero_y"] = "zero_y.png",
+        ["ic_btn_bar_reverse"] = "bar_reverse.png",
+        ["ic_btn_trend_error"] = "trend_error.png",
+        ["ic_btn_secondary_color"] = "secondary_color.png",
         ["ic_btn_pareto"] = "pareto.png",
         ["ic_btn_spc"] = "spc.png",
         ["ic_btn_histogram"] = "histogram.png",
@@ -38,6 +44,14 @@ public sealed class InkCraftRibbon : ExcelRibbon
         ["ic_menu_more_derived"] = "more_derived.png",
         ["ic_btn_quadrant"] = "quadrant.png",
         ["ic_btn_lollipop"] = "lollipop.png",
+        ["ic_btn_slope"] = "slope.png",
+        ["ic_btn_step"] = "step.png",
+        ["ic_btn_bullet"] = "bullet.png",
+        ["ic_btn_gauge"] = "gauge.png",
+        ["ic_btn_mekko"] = "mekko.png",
+        ["ic_btn_waffle"] = "waffle.png",
+        ["ic_btn_rose"] = "rose.png",
+        ["ic_btn_panel"] = "panel.png",
         ["ic_btn_poc_pane"] = "audit_pane.png",
         ["ic_btn_audit_pane"] = "audit_pane.png",
         ["ic_btn_denoise"] = "denoise.png",
@@ -45,6 +59,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
         ["ic_btn_unit_scale"] = "unit_scale.png",
         ["ic_btn_restore_style"] = "restore_style.png",
         ["ic_btn_export"] = "export.png",
+        ["ic_btn_wizard"] = "wizard.png",
         ["ic_btn_settings"] = "settings.png",
         ["ic_btn_about"] = "about.png"
     };
@@ -59,7 +74,15 @@ public sealed class InkCraftRibbon : ExcelRibbon
         ["ic_btn_dumbbell"] = "dumbbell",
         ["ic_btn_tornado"] = "tornado",
         ["ic_btn_quadrant"] = "quadrant",
-        ["ic_btn_lollipop"] = "lollipop"
+        ["ic_btn_lollipop"] = "lollipop",
+        ["ic_btn_slope"] = "slope",
+        ["ic_btn_step"] = "step",
+        ["ic_btn_bullet"] = "bullet",
+        ["ic_btn_gauge"] = "gauge",
+        ["ic_btn_mekko"] = "mekko",
+        ["ic_btn_waffle"] = "waffle",
+        ["ic_btn_rose"] = "rose",
+        ["ic_btn_panel"] = "panel"
     };
 
     private IRibbonUI? _ribbonUi;
@@ -113,6 +136,11 @@ public sealed class InkCraftRibbon : ExcelRibbon
     public void OnCreateM1Chart(IRibbonControl control)
     {
         if (control == null || !ControlChartMap.TryGetValue(control.Id, out var chartType)) return;
+        CreateChartByType(chartType);
+    }
+
+    private void CreateChartByType(string chartType)
+    {
         var settings = _settingsStore.Load();
 
         var includeMr = false;
@@ -123,6 +151,18 @@ public sealed class InkCraftRibbon : ExcelRibbon
                 "墨语 · 控制图 (SPC)",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question) == DialogResult.Yes;
+        }
+
+        var stepMode = "step-after";
+        if (string.Equals(chartType, "step", StringComparison.OrdinalIgnoreCase))
+        {
+            var choice = MessageBox.Show(
+                "选择阶梯跳变模式：\n• 点击「是」：先平后跳（step-after / hv，默认）\n• 点击「否」：先跳后平（step-before / vh）\n• 点击「取消」返回",
+                "墨语 · 阶梯图",
+                MessageBoxButtons.YesNoCancel,
+                MessageBoxIcon.Question);
+            if (choice == DialogResult.Cancel) return;
+            stepMode = choice == DialogResult.No ? "step-before" : "step-after";
         }
 
         var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
@@ -141,11 +181,105 @@ public sealed class InkCraftRibbon : ExcelRibbon
                 ThemeId = settings.DefaultThemeId,
                 CanvasPreset = settings.DefaultCanvasPreset,
                 AuxMode = settings.DefaultAuxMode,
-                IncludeMrChart = includeMr
+                IncludeMrChart = includeMr,
+                StepMode = stepMode
             });
         }, suspendHostUi: true);
 
         ShowActionFeedback($"生成 {chartType}", result);
+    }
+
+    public void OnZeroYAxis(IRibbonControl control)
+    {
+        var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            if (!TryGetEmbeddedChart((object)app, out dynamic wb, out dynamic ws, out dynamic co))
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中工作表中的嵌入式图表。" };
+            }
+            return ExcelNativeEnhancementService.ZeroYAxis((object)wb, (object)ws, (object)co, new Func<bool>(() =>
+                MessageBox.Show(
+                    "检测到当前图表数据全部为负值，是否将纵轴上限归零（MaximumScale = 0）？",
+                    "墨语 · Y轴归零",
+                    MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question) == DialogResult.Yes));
+        }, suspendHostUi: true);
+
+        ShowActionFeedback("Y轴归零", result);
+    }
+
+    public void OnBarReverse(IRibbonControl control)
+    {
+        var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            if (!TryGetEmbeddedChart((object)app, out dynamic wb, out dynamic ws, out dynamic co))
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中工作表中的 2D 条形图。" };
+            }
+            return ExcelNativeEnhancementService.ReverseBarCategories(wb, ws, co);
+        }, suspendHostUi: true);
+
+        ShowActionFeedback("条形逆序", result);
+    }
+
+    public void OnTrendOrErrorBar(IRibbonControl control)
+    {
+        var choice = MessageBox.Show(
+            "选择要添加的统计辅助线（含图表类型与定义域前置校验）：\n• 点击「是」：添加线性趋势线（含公式与 R²）\n• 点击「否」：添加 1 倍标准差误差线（支持 2D 堆积图）\n• 点击「取消」返回",
+            "墨语 · 趋势线 / 误差线",
+            MessageBoxButtons.YesNoCancel,
+            MessageBoxIcon.Question);
+        if (choice == DialogResult.Cancel) return;
+
+        var req = choice == DialogResult.Yes
+            ? new TrendlineOrErrorBarRequest { Mode = "trendline", TrendlineKind = TrendlineKind.Linear, DisplayEquation = true, DisplayRSquared = true }
+            : new TrendlineOrErrorBarRequest { Mode = "errorBar", ErrorBarKind = ErrorBarKind.StandardDeviation, ErrorBarAmount = 1.0 };
+
+        var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            if (!TryGetEmbeddedChart((object)app, out dynamic wb, out dynamic ws, out dynamic co))
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中工作表中的嵌入式图表。" };
+            }
+            return ExcelNativeEnhancementService.ApplyTrendlineOrErrorBar(wb, ws, co, req);
+        }, suspendHostUi: true);
+
+        ShowActionFeedback("趋势误差", result);
+    }
+
+    public void OnSecondaryAxisColor(IRibbonControl control)
+    {
+        var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            if (!TryGetEmbeddedChart((object)app, out dynamic wb, out dynamic ws, out dynamic co))
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中包含次坐标轴的嵌入式图表。" };
+            }
+            return ExcelNativeEnhancementService.SyncSecondaryAxisColor(wb, ws, co);
+        }, suspendHostUi: true);
+
+        ShowActionFeedback("次轴同色", result);
+    }
+
+    public void OnOpenWizard(IRibbonControl control)
+    {
+        try
+        {
+            var dlg = new ChartWizardDialog();
+            if (dlg.ShowDialog() == true && !string.IsNullOrWhiteSpace(dlg.SelectedChartKey))
+            {
+                CreateChartByType(dlg.SelectedChartKey!);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"ChartWizardDialog error: {ex.Message}");
+            MessageBox.Show($"打开选型向导失败：{ex.Message}", "墨语 · 选型向导", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
     }
 
     public void OnDenoise(IRibbonControl control)
@@ -256,6 +390,14 @@ public sealed class InkCraftRibbon : ExcelRibbon
 
     public void OnExportImage(IRibbonControl control)
     {
+        // Pre-validate chart selection BEFORE opening SaveFileDialog so user is never prompted for a path without a chart
+        dynamic checkApp = ExcelDnaUtil.Application;
+        if (!TryGetEmbeddedChart((object)checkApp, out _, out _, out _))
+        {
+            MessageBox.Show("[IC-E005] 请先选中工作表中的嵌入式图表。", "墨语 · 导出图片", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
         var settings = _settingsStore.Load();
         using var dlg = new SaveFileDialog
         {

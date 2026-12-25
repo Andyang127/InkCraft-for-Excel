@@ -340,4 +340,153 @@ Render-RibbonIcon 'settings' { param($g)
     $g.FillEllipse($bOrange, 52, 52, 24, 24)
 }
 
-Write-Output "Generated inkcraft.ico + 18 Ribbon PNG icons in $AssetsDir"
+# 18. Zero Y Axis: Y-axis baseline with crisp "0" badge + grounded bars
+Render-RibbonIcon 'zero_y' { param($g)
+    $g.DrawLine($pDark, 26, 20, 26, 102)
+    $g.DrawLine($pOrange, 20, 102, 110, 102)
+    $g.FillRectangle($bBlue, 42, 44, 20, 56)
+    $g.FillRectangle($bBlueLt, 70, 62, 20, 38)
+    $font = New-Object System.Drawing.Font('Segoe UI', 28, [System.Drawing.FontStyle]::Bold)
+    $g.DrawString('0', $font, $bOrange, 92, 66)
+    $font.Dispose()
+}
+
+# 19. Bar Reverse: descending horizontal bars with top-priority accent & up-arrow
+Render-RibbonIcon 'bar_reverse' { param($g)
+    $g.DrawLine($pDark, 24, 20, 24, 108)
+    $g.FillPath($bOrange, (New-RoundedRectPath 30 26 76 18 5))
+    $g.FillPath($bBlue, (New-RoundedRectPath 30 54 56 18 5))
+    $g.FillPath($bBlueLt, (New-RoundedRectPath 30 82 36 18 5))
+}
+
+# 20. Trend / Error Bar: scatter dots with orange trendline + vertical error bar I-beam
+Render-RibbonIcon 'trend_error' { param($g)
+    $g.DrawLine($pDark, 22, 104, 108, 104)
+    $g.DrawLine($pOrange, 24, 88, 104, 28)
+    $g.DrawLine($pBlue, 44, 58, 44, 90); $g.DrawLine($pBlue, 34, 58, 54, 58); $g.DrawLine($pBlue, 34, 90, 54, 90)
+    $g.FillEllipse($bBlue, 36, 66, 16, 16)
+    $g.DrawLine($pBlue, 84, 26, 84, 60); $g.DrawLine($pBlue, 74, 26, 94, 26); $g.DrawLine($pBlue, 74, 60, 94, 60)
+    $g.FillEllipse($bBlue, 76, 35, 16, 16)
+}
+
+# 21. Secondary Axis Color Sync: left blue axis + bar, right orange axis + line
+Render-RibbonIcon 'secondary_color' { param($g)
+    $g.DrawLine($pBlue, 22, 22, 22, 104)
+    $g.DrawLine($pOrange, 106, 22, 106, 104)
+    $g.FillRectangle($bBlueLt, 36, 54, 22, 48)
+    $g.FillRectangle($bBlue, 64, 38, 22, 64)
+    $g.DrawLines($pOrange, [System.Drawing.PointF[]]@([System.Drawing.PointF]::new(36, 78), [System.Drawing.PointF]::new(64, 52), [System.Drawing.PointF]::new(94, 30)))
+    $g.FillEllipse($bOrange, 86, 22, 16, 16)
+}
+
+# 22. Slope: two vertical guides with green rising & red falling slopes
+Render-RibbonIcon 'slope' { param($g)
+    $g.DrawLine($pMutedDash, 30, 20, 30, 108)
+    $g.DrawLine($pMutedDash, 98, 20, 98, 108)
+    $g.DrawLine($pGreen, 30, 86, 98, 30)
+    $pRed = New-Object System.Drawing.Pen($cRed, 7)
+    $g.DrawLine($pRed, 30, 38, 98, 88)
+    $g.FillEllipse($bGreen, 21, 77, 18, 18); $g.FillEllipse($bGreen, 89, 21, 18, 18)
+    $g.FillEllipse($bRed, 21, 29, 18, 18); $g.FillEllipse($bRed, 89, 79, 18, 18)
+}
+
+# 23. Step: sharp right-angle staircase line
+Render-RibbonIcon 'step' { param($g)
+    $g.DrawLine($pDark, 20, 104, 108, 104)
+    $g.DrawLines($pBlue, [System.Drawing.PointF[]]@(
+        [System.Drawing.PointF]::new(22, 88),
+        [System.Drawing.PointF]::new(52, 88),
+        [System.Drawing.PointF]::new(52, 42),
+        [System.Drawing.PointF]::new(82, 42),
+        [System.Drawing.PointF]::new(82, 64),
+        [System.Drawing.PointF]::new(106, 64)
+    ))
+    $g.FillEllipse($bOrange, 44, 34, 16, 16)
+}
+
+# 24. Bullet: 3-tone qualitative bands + inner blue actual bar + dark target marker
+Render-RibbonIcon 'bullet' { param($g)
+    $bGray1 = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 0xC8, 0xCE, 0xD6))
+    $bGray2 = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 0xDF, 0xE4, 0xEA))
+    $bGray3 = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 0xED, 0xF1, 0xF5))
+    $g.FillRectangle($bGray1, 18, 42, 34, 44)
+    $g.FillRectangle($bGray2, 52, 42, 30, 44)
+    $g.FillRectangle($bGray3, 82, 42, 28, 44)
+    $g.FillRectangle($bBlue, 18, 54, 70, 20)
+    $g.FillRectangle($bDark, 92, 34, 8, 60)
+}
+
+# 25. Gauge: 180-deg 3-band semicircle arc + dark dial needle
+Render-RibbonIcon 'gauge' { param($g)
+    $pR = New-Object System.Drawing.Pen($cRed, 16)
+    $pO = New-Object System.Drawing.Pen($cOrange, 16)
+    $pG = New-Object System.Drawing.Pen($cGreen, 16)
+    $g.DrawArc($pR, 22, 36, 84, 84, 180, 60)
+    $g.DrawArc($pO, 22, 36, 84, 84, 240, 60)
+    $g.DrawArc($pG, 22, 36, 84, 84, 300, 60)
+    $g.DrawLine($pDark, 64, 82, 92, 52)
+    $g.FillEllipse($bDark, 54, 72, 20, 20)
+}
+
+# 26. Mekko: variable-width touching columns
+Render-RibbonIcon 'mekko' { param($g)
+    $g.FillRectangle($bBlue, 18, 36, 42, 68)
+    $g.FillRectangle($bOrange, 62, 56, 26, 48)
+    $g.FillRectangle($bGreen, 90, 26, 20, 78)
+    $g.DrawLine($pDark, 16, 104, 114, 104)
+}
+
+# 27. Waffle: crisp 4x4 micro-square grid (partially highlighted)
+Render-RibbonIcon 'waffle' { param($g)
+    $bLight = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(255, 0xD8, 0xDE, 0xE4))
+    $idx = 0
+    for ($r = 3; $r -ge 0; $r--) {
+        for ($c = 0; $c -lt 4; $c++) {
+            $idx++
+            $br = if ($idx -le 11) { $bBlue } else { $bLight }
+            $g.FillPath($br, (New-RoundedRectPath (20 + $c * 23) (20 + $r * 23) 18 18 4))
+        }
+    }
+}
+
+# 28. Rose: Nightingale polar petals of varying radii
+Render-RibbonIcon 'rose' { param($g)
+    $g.FillPie($bBlue, 22, 22, 84, 84, -90, 90)
+    $g.FillPie($bOrange, 30, 30, 68, 68, 0, 90)
+    $g.FillPie($bGreen, 16, 16, 96, 96, 90, 90)
+    $g.FillPie($bBlueLt, 36, 36, 56, 56, 180, 90)
+    $g.FillEllipse($bWhite, 52, 52, 24, 24)
+}
+
+# 29. Panel: 2x2 small multiples with synchronized mini-lines
+Render-RibbonIcon 'panel' { param($g)
+    $pMini = New-Object System.Drawing.Pen($cBlue, 5)
+    $pMiniO = New-Object System.Drawing.Pen($cOrange, 5)
+    foreach ($box in @(@(20,20,$pMini), @(68,20,$pMiniO), @(20,68,$pMiniO), @(68,68,$pMini))) {
+        $bx = $box[0]; $by = $box[1]; $pen = $box[2]
+        $g.DrawRectangle((New-Object System.Drawing.Pen($cMuted, 3)), $bx, $by, 40, 40)
+        $g.DrawLines($pen, [System.Drawing.PointF[]]@(
+            [System.Drawing.PointF]::new($bx + 6, $by + 30),
+            [System.Drawing.PointF]::new($bx + 18, $by + 16),
+            [System.Drawing.PointF]::new($bx + 34, $by + 22)
+        ))
+    }
+}
+
+# 30. Wizard: compass / decision-tree magic node
+Render-RibbonIcon 'wizard' { param($g)
+    $g.DrawEllipse($pBlue, 22, 22, 84, 84)
+    $g.FillPolygon($bOrange, [System.Drawing.PointF[]]@(
+        [System.Drawing.PointF]::new(86, 42),
+        [System.Drawing.PointF]::new(56, 56),
+        [System.Drawing.PointF]::new(72, 72)
+    ))
+    $g.FillPolygon($bDark, [System.Drawing.PointF[]]@(
+        [System.Drawing.PointF]::new(42, 86),
+        [System.Drawing.PointF]::new(56, 56),
+        [System.Drawing.PointF]::new(72, 72)
+    ))
+    $g.FillEllipse($bWhite, 58, 58, 12, 12)
+}
+
+Write-Output "Generated inkcraft.ico + 31 Ribbon PNG icons in $AssetsDir"
