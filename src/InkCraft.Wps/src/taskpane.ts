@@ -94,8 +94,16 @@ function toggleSection(id: string, visible: boolean): void {
   el.classList.toggle('hidden', !visible);
 }
 
+function getWpsApp(): any {
+  try {
+    return window.wps?.EtApplication?.() ?? (window as any).Application ?? null;
+  } catch {
+    return (window as any).Application ?? null;
+  }
+}
+
 function buildDiagnosticsText(): string {
-  const version = (window.wps as any)?.EtApplication?.()?.Version ?? 'unknown';
+  const version = getWpsApp()?.Version ?? 'unknown';
   const { settings, storageBackend } = loadWpsSettings(getSettingsContext());
   return [
     'Plugin: InkCraft v0.1.0-m2',
@@ -184,7 +192,7 @@ function renderState(state: TaskPaneViewState, elapsedMs: number): void {
 
 function syncPassive(force = false): void {
   pollExternalSignals();
-  const app = window.wps?.EtApplication?.();
+  const app = getWpsApp();
   if (!app) return;
   const t0 = performance.now();
   const state = resolveTaskPaneViewState(app as any);
@@ -376,7 +384,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnCreateChart')?.addEventListener('click', () =>
     withWriteLock(() => {
-      const app = window.wps?.EtApplication?.();
+      const app = getWpsApp();
       const wb = app?.ActiveWorkbook;
       const ws = app?.ActiveSheet;
       const sel = app?.Selection;
@@ -405,7 +413,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnCheckDirty')?.addEventListener('click', () =>
     withWriteLock(() => {
-      const app = window.wps?.EtApplication?.() as any;
+      const app = getWpsApp();
       const wb = app?.ActiveWorkbook;
       const co = getEmbeddedChartObject(app);
       if (!wb || !co) {
@@ -423,7 +431,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnRefreshChart')?.addEventListener('click', () =>
     withWriteLock(() => {
-      const app = window.wps?.EtApplication?.() as any;
+      const app = getWpsApp();
       const wb = app?.ActiveWorkbook;
       const co = getEmbeddedChartObject(app);
       if (!wb || !co) {
@@ -445,7 +453,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnApplyTheme')?.addEventListener('click', () =>
     withWriteLock(() => {
-      const app = window.wps?.EtApplication?.() as any;
+      const app = getWpsApp();
       const co = getEmbeddedChartObject(app);
       const meta = co ? extractWpsMetadata(String(co?.ShapeRange?.AlternativeText ?? '')) : null;
       if (!co || !meta) {
@@ -468,7 +476,7 @@ window.addEventListener('DOMContentLoaded', () => {
 
   document.getElementById('btnPolishNative')?.addEventListener('click', () =>
     withWriteLock(() => {
-      const app = window.wps?.EtApplication?.() as any;
+      const app = getWpsApp();
       const co = getEmbeddedChartObject(app);
       if (!co) {
         setFeedback('[IC-E005] 请先选中工作表中的嵌入式图表（暂不支持独立图表工作表）。', true);

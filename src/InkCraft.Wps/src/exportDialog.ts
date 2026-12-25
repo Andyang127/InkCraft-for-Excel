@@ -1,5 +1,5 @@
 import { exportWpsChart } from './export/wpsChartExportService';
-import { readBridgeItem, WPS_EXPORT_REQ_KEY } from './ui/wpsDialogBridge';
+import { readBridgeItem, readHashPayload, WPS_EXPORT_REQ_KEY } from './ui/wpsDialogBridge';
 
 function initExportDialog(): void {
   const txtPath = document.getElementById('txtPath') as HTMLInputElement | null;
@@ -8,7 +8,9 @@ function initExportDialog(): void {
   const btnCancel = document.getElementById('btnCancel') as HTMLButtonElement | null;
   const btnClose = document.getElementById('btnTitleClose') as HTMLButtonElement | null;
 
-  const parsed = readBridgeItem<{ defaultPath?: string }>(WPS_EXPORT_REQ_KEY);
+  const parsed =
+    readHashPayload<{ defaultPath?: string }>('exp') ??
+    readBridgeItem<{ defaultPath?: string }>(WPS_EXPORT_REQ_KEY);
   const defaultPath = parsed?.defaultPath || 'C:\\Users\\Public\\InkCraft_Chart.png';
   if (txtPath) txtPath.value = defaultPath;
 

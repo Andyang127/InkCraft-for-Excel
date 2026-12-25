@@ -225,4 +225,47 @@ describe('Task 2: WinUI 3 Fluent 2 Theme & Copy Cleanliness Guard (Excel WPF + W
     expect(toastCs).toContain('GetWindowRect');
     expect(toastCs).toContain('attachExcelOwner: true');
   });
+
+  it('reproduces and prevents WPS nativex.dll Illegal invocation when calling window.wps.ShowDialog (never detach native C++ methods)', async () => {
+    // 1. Static guard: never detach window.wps.ShowDialog / CreateTaskPane into a standalone variable
+    const bridgeTs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Wps/src/ui/wpsDialogBridge.ts'), 'utf8');
+    expect(bridgeTs).not.toMatch(/const\s+\w+\s*=\s*window\.wps\?\.(ShowDialog|CreateTaskPane)/);
+    expect(bridgeTs).toContain('window.wps.ShowDialog(');
+
+    // 2. Runtime strict `this`-binding test simulating WPS 12 nativex.dll C++ host object
+    const calls: Array<{ url: string; title: string; bUseModal?: boolean }> = [];
+    const storage = new Map<string, string>();
+    const wpsHost: any = {
+      PluginStorage: {
+        getItem(k: string) {
+          if (this !== wpsHost.PluginStorage) throw new TypeError('Illegal invocation on PluginStorage.getItem');
+          return storage.get(k) ?? '';
+        },
+        setItem(k: string, v: string) {
+          if (this !== wpsHost.PluginStorage) throw new TypeError('Illegal invocation on PluginStorage.setItem');
+          storage.set(k, v);
+        }
+      },
+      ShowDialog(url: string, title: string, _w: number, _h: number, bUseModal?: boolean) {
+        if (this !== wpsHost) throw new TypeError('Illegal invocation on wps.ShowDialog');
+        calls.push({ url, title, bUseModal });
+      }
+    };
+    const prevWindow = (globalThis as any).window;
+    (globalThis as any).window = {
+      location: { href: 'file:///C:/Users/Test/InkCraft/index.html' },
+      wps: wpsHost
+    };
+    try {
+      const { showWpsMessageDialog, openWpsExportDialog } = await import('../../src/InkCraft.Wps/src/ui/wpsDialogBridge');
+      expect(() => showWpsMessageDialog('墨语 · 排列图', '测试提示', 'warning')).not.toThrow();
+      expect(() => openWpsExportDialog('C:\\Users\\Public\\test.png')).not.toThrow();
+      expect(calls.length).toBe(2);
+      expect(calls[0].url).toContain('choice-dialog.html');
+      expect(calls[0].bUseModal).toBe(true);
+      expect(calls[1].url).toContain('export-dialog.html');
+    } finally {
+      (globalThis as any).window = prevWindow;
+    }
+  });
 });

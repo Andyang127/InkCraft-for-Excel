@@ -1,5 +1,6 @@
 import {
   readBridgeItem,
+  readHashPayload,
   writeBridgeItem,
   WPS_DIALOG_REQ_KEY,
   WPS_DIALOG_RES_KEY,
@@ -14,7 +15,9 @@ function finish(reqId: string, confirmed: boolean, selectedKey?: string): void {
 }
 
 function initChoiceDialog(): void {
-  const loaded = readBridgeItem<WpsChoiceDialogRequest>(WPS_DIALOG_REQ_KEY);
+  const loaded =
+    readHashPayload<WpsChoiceDialogRequest>('req') ??
+    readBridgeItem<WpsChoiceDialogRequest>(WPS_DIALOG_REQ_KEY);
   const req: WpsChoiceDialogRequest = loaded ?? {
     id: 'fallback',
     title: '墨语 · InkCraft',

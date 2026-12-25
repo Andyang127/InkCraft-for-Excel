@@ -112,28 +112,44 @@ function getWpsSettingsContext() {
   return { settingsPath };
 }
 
+function getWpsApp(): any {
+  try {
+    return window.wps?.EtApplication?.() ?? (window as any).Application ?? null;
+  } catch {
+    return (window as any).Application ?? null;
+  }
+}
+
 function runGuarded(title: string, fn: (app: any) => void): void {
   if (actionBusy) {
     showWpsMessageDialog(`墨语 · ${title}`, '当前操作正在执行中，请稍候完成后再试。', 'warning');
     return;
   }
-  const app = window.wps?.EtApplication?.();
+  const app = getWpsApp();
   if (!app) {
     showWpsMessageDialog(`墨语 · ${title}`, '[IC-E009] 无法获取 WPS EtApplication 实例。', 'error');
     return;
   }
   actionBusy = true;
-  const prevUpdating = app.ScreenUpdating;
+  let prevUpdating: boolean | undefined;
+  try { prevUpdating = app.ScreenUpdating; } catch { /* ignore */ }
+  let caughtErr: unknown = null;
   try {
-    app.ScreenUpdating = false;
     fn(app);
   } catch (err) {
-    showWpsMessageDialog(`墨语 · ${title}`, `执行失败：${err instanceof Error ? err.message : String(err)}`, 'error');
+    caughtErr = err;
   } finally {
     actionBusy = false;
     try {
       if (prevUpdating !== undefined) app.ScreenUpdating = prevUpdating;
     } catch { /* ignore */ }
+  }
+  if (caughtErr !== null) {
+    showWpsMessageDialog(
+      `墨语 · ${title}`,
+      `执行失败：${caughtErr instanceof Error ? caughtErr.message : String(caughtErr)}`,
+      'error'
+    );
   }
 }
 
@@ -185,16 +201,19 @@ function showWpsActionFeedback(
 }
 
 function ensureWpsTaskPaneVisible(tab?: WpsTaskPaneTab): boolean {
-  const wps = window.wps;
-  if (!wps || typeof wps.CreateTaskPane !== 'function') return false;
+  if (!window.wps || typeof window.wps.CreateTaskPane !== 'function') return false;
   if (tab) requestWpsTaskPaneTab(tab);
-  if (!taskPaneInstance) {
-    taskPaneInstance = wps.CreateTaskPane(`${getPluginBaseUrl()}taskpane.html`, '墨语工作台');
-    taskPaneInstance.Width = 370;
-    taskPaneInstance.Visible = true;
-  } else {
-    taskPaneInstance.Visible = true;
+  if (taskPaneInstance) {
+    try {
+      taskPaneInstance.Visible = true;
+      return true;
+    } catch {
+      taskPaneInstance = null;
+    }
   }
+  taskPaneInstance = window.wps.CreateTaskPane(`${getPluginBaseUrl()}taskpane.html`, '墨语工作台');
+  taskPaneInstance.Width = 370;
+  taskPaneInstance.Visible = true;
   return true;
 }
 
@@ -284,19 +303,22 @@ window.GetSuperTip = (control: { Id?: string; id?: string }): string =>
   getControlCopy(control?.Id ?? control?.id ?? '')?.superTip ?? '';
 
 window.OnToggleTaskPane = (): void => {
-  const wps = window.wps;
-  if (!wps || typeof wps.CreateTaskPane !== 'function') {
+  if (!window.wps || typeof window.wps.CreateTaskPane !== 'function') {
     showWpsMessageDialog('墨语工作台', '[IC-E009] 当前 WPS 版本不支持 CreateTaskPane。', 'error');
     return;
   }
-  if (!taskPaneInstance) {
-    requestWpsTaskPaneTab('workbench');
-    taskPaneInstance = wps.CreateTaskPane(`${getPluginBaseUrl()}taskpane.html`, '墨语工作台');
-    taskPaneInstance.Width = 370;
-    taskPaneInstance.Visible = true;
-  } else {
-    taskPaneInstance.Visible = !taskPaneInstance.Visible;
+  if (taskPaneInstance) {
+    try {
+      taskPaneInstance.Visible = !taskPaneInstance.Visible;
+      return;
+    } catch {
+      taskPaneInstance = null;
+    }
   }
+  requestWpsTaskPaneTab('workbench');
+  taskPaneInstance = window.wps.CreateTaskPane(`${getPluginBaseUrl()}taskpane.html`, '墨语工作台');
+  taskPaneInstance.Width = 370;
+  taskPaneInstance.Visible = true;
 };
 
 window.OnZeroYAxis = () =>
@@ -332,7 +354,7 @@ window.OnBarReverse = () =>
   });
 
 window.OnTrendOrErrorBar = () => {
-  const app = window.wps?.EtApplication?.();
+  const app = getWpsApp();
   if (!app || !getEmbeddedChart(app)) {
     showWpsMessageDialog('墨语 · 趋势误差', '[IC-E005] 请先选中工作表中的嵌入式图表。', 'warning');
     return;

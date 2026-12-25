@@ -108,11 +108,42 @@ function readAndClearResult<T>(key: string, expectedId: string): T | null {
   return null;
 }
 
-function showHtmlDialog(page: string, title: string, width: number, height: number, bUseModal = true): boolean {
-  const showDialog = window.wps?.ShowDialog;
-  if (typeof showDialog !== 'function') return false;
-  showDialog(`${getPluginBaseUrl()}${page}`, title, width, height, bUseModal);
+function showHtmlDialog(
+  page: string,
+  title: string,
+  width: number,
+  height: number,
+  bUseModal = true
+): boolean {
+  if (typeof window === 'undefined' || !window.wps || typeof window.wps.ShowDialog !== 'function') {
+    return false;
+  }
+  // Ensure WPS ScreenUpdating is enabled before displaying any dialog
+  try {
+    const app = window.wps.EtApplication?.() ?? (window as any).Application;
+    if (app && app.ScreenUpdating === false) {
+      app.ScreenUpdating = true;
+    }
+  } catch {
+    // ignore
+  }
+  // Keep URL 100% clean (no query/hash on file:/// paths so WPS ShowDialog file existence checks never reject it).
+  const url = `${getPluginBaseUrl()}${page}`;
+  // CRITICAL: Invoke directly on window.wps — detaching C++ bound methods throws Illegal invocation in WPS nativex.dll
+  window.wps.ShowDialog(url, title, width, height, bUseModal);
   return true;
+}
+
+export function readHashPayload<T>(prefix: string): T | null {
+  try {
+    const rawHash = typeof window !== 'undefined' ? window.location?.hash || '' : '';
+    const token = `#${prefix}=`;
+    if (!rawHash.startsWith(token)) return null;
+    const decoded = decodeURIComponent(rawHash.slice(token.length));
+    return JSON.parse(decoded) as T;
+  } catch {
+    return null;
+  }
 }
 
 export function publishWpsToastNotice(title: string, body: string): void {
@@ -210,6 +241,7 @@ export function showWpsChoiceCardsDialog(
 }
 
 export function openWpsExportDialog(defaultPath: string): void {
-  writeBridgeItem(WPS_EXPORT_REQ_KEY, { defaultPath });
+  const payload = { defaultPath };
+  writeBridgeItem(WPS_EXPORT_REQ_KEY, payload);
   showHtmlDialog('export-dialog.html', '墨语 · 导出图表', 470, 330, true);
 }
