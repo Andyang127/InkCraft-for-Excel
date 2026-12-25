@@ -1,0 +1,622 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using InkCraft.Core.Charts;
+using InkCraft.Core.Data;
+using InkCraft.Core.Formula;
+using InkCraft.Core.Host;
+using InkCraft.Core.Layout;
+using InkCraft.Core.Metadata;
+using InkCraft.Core.Styling;
+using InkCraft.Excel.Poc2;
+using InkCraft.Excel.Styling;
+
+namespace InkCraft.Excel.Engine;
+
+public sealed class CreateChartRequest
+{
+    public string ChartType { get; set; } = "bar_reverse";
+    public string ThemeId { get; set; } = "ink_blue_orange";
+    public string CanvasPreset { get; set; } = "standard_report";
+    public string AuxMode { get; set; } = "dedicatedSheet";
+    public string? Title { get; set; }
+}
+
+public sealed class DirtyCheckResult
+{
+    public bool IsInkCraftChart { get; set; }
+    public bool IsDirty { get; set; }
+    public int AddedRows { get; set; }
+    public int RemovedRows { get; set; }
+    public string Summary { get; set; } = string.Empty;
+    public string? ProposedSourceRange { get; set; }
+    public InkCraftMetadata? Metadata { get; set; }
+}
+
+public sealed class EngineActionResult
+{
+    public bool Success { get; set; }
+    public string? ErrorCode { get; set; }
+    public string Message { get; set; } = string.Empty;
+    public List<string> Warnings { get; } = new();
+}
+
+public static class ExcelChartRefreshEngine
+{
+    private const int XlColumnClustered = 51;
+    private const int XlColumnStacked = 52;
+    private const int XlBarClustered = 57;
+    private const int XlAreaStacked = 76;
+    private const int XlRadarFilled = 82;
+    private const int XlXYScatter = -4169;
+    private const int XlCategory = 1;
+    private const int XlValue = 2;
+    private const int XlPrimary = 1;
+    private const int XlColumns = 2;
+    private const int XlErrorBarDirectionY = 1;
+    private const int XlErrorBarIncludePlus = 2;
+    private const int XlErrorBarIncludeMinus = 3;
+    private const int XlErrorBarTypeCustom = -4114;
+
+    public static EngineActionResult CreateFromSelection(dynamic wb, dynamic sheet, dynamic selectionRange, CreateChartRequest req)
+    {
+        if (selectionRange == null)
+        {
+            return new EngineActionResult { Success = false, ErrorCode = ErrorCodes.EmptyOrInvalidSelection, Message = "请先选中有效数据区域。" };
+        }
+
+        try
+        {
+            var merged = selectionRange.MergeCells;
+            if ((merged is bool mb && mb) || merged == null || merged is DBNull)
+            {
+                return new EngineActionResult { Success = false, ErrorCode = ErrorCodes.MergedCellsNotSupported, Message = "选区包含合并单元格，请取消合并后重试。" };
+            }
+        }
+        catch { /* ignore */ }
+
+        var rawGrid = Normalize2D(selectionRange.Value2);
+        var totalCols = rawGrid.GetLength(1);
+        var sanitized = DataSanitizer.Sanitize(rawGrid, new SanitizeOptions
+        {
+            HasHeader = true,
+            NumericColumns = GetNumericColsForChart(req.ChartType, totalCols),
+            MinCleanRows = 2
+        });
+
+        if (!sanitized.Success)
+        {
+            return new EngineActionResult { Success = false, ErrorCode = sanitized.ErrorCode, Message = sanitized.ErrorMessage ?? "数据校验失败。" };
+        }
+
+        var sheetName = Convert.ToString(sheet.Name) ?? string.Empty;
+        var srcRect = ExcelTransactionalAuxManager.ParseA1Rect(Convert.ToString(selectionRange.Address))
+            ?? new GridRect(Convert.ToInt32(selectionRange.Row), Convert.ToInt32(selectionRange.Column), rawGrid.GetLength(0), totalCols);
+        var srcA1 = ExcelTransactionalAuxManager.FormatA1Rect(srcRect);
+        var id = $"IC_{req.ChartType.ToUpperInvariant()}_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+
+        var payload = BuildAuxPayload(req.ChartType, sanitized, sheetName, srcA1);
+        var useDedicated = string.Equals(req.AuxMode, "dedicatedSheet", StringComparison.OrdinalIgnoreCase);
+        dynamic auxSheet = useDedicated ? ExcelAuxAreaWriter.GetOrCreateSheet(wb, "_InkCraft_Data") : sheet;
+        var preferredCol = useDedicated ? 1 : srcRect.StartCol + srcRect.Cols + 2;
+
+        var aux = ExcelAuxAreaWriter.AllocateAndWrite(
+            auxSheet,
+            1,
+            preferredCol,
+            payload.Matrix,
+            req.ChartType,
+            payload.RefreshMode == "liveFormula" ? "实时公式" : "静态快照",
+            id,
+            shiftDown: useDedicated);
+
+        if (payload.Formulas != null)
+        {
+            auxSheet.Range[
+                auxSheet.Cells[aux.StartRow + 1, aux.StartCol + 1],
+                auxSheet.Cells[aux.StartRow + payload.Formulas.GetLength(0), aux.StartCol + 1]].Formula = payload.Formulas;
+        }
+
+        var occupied = CollectOccupiedRects(sheet);
+        var preferredLeft = Math.Max(340.0, GetUsedRangeRightPt(sheet) + 18.0);
+        var slot = CanvasLayoutEngine.FindSlot(new CanvasRect(preferredLeft, 16, 480, 300), occupied, req.CanvasPreset);
+        dynamic chartObj = sheet.ChartObjects().Add(slot.LeftPt, slot.TopPt, slot.WidthPt, slot.HeightPt);
+
+        var title = !string.IsNullOrWhiteSpace(req.Title)
+            ? req.Title!
+            : $"{(sanitized.Headers.Count > 1 ? sanitized.Headers[1] : sanitized.Headers[0])}（墨语）";
+
+        BindSeriesToAux(chartObj, req.ChartType, aux, payload, req.ThemeId, title);
+
+        var meta = new InkCraftMetadata
+        {
+            SchemaVersion = 1,
+            Id = id,
+            ObjectModel = "Chart",
+            ChartType = req.ChartType,
+            SourceSheet = new SheetIdentity { Name = sheetName },
+            SourceRange = srcA1,
+            AuxMode = useDedicated ? "dedicatedSheet" : "sameSheetRight",
+            AuxSheet = new SheetIdentity { Name = aux.SheetName },
+            AuxRange = aux.Address,
+            RefreshMode = payload.RefreshMode,
+            SeriesRoles = payload.Roles,
+            SourceFingerprint = sanitized.Fingerprint,
+            SourceRows = srcRect.Rows,
+            SourceCols = srcRect.Cols,
+            ThemeId = req.ThemeId,
+            CanvasPreset = req.CanvasPreset
+        };
+        chartObj.ShapeRange.AlternativeText = MetadataEnvelope.AppendOrReplace(string.Empty, meta);
+
+        var res = new EngineActionResult
+        {
+            Success = true,
+            Message = $"已基于当前选区生成「{req.ChartType}」（{sanitized.CleanRows.Count} 行有效数据，零遮挡落位）。"
+        };
+        foreach (var w in sanitized.Warnings) res.Warnings.Add(w.Message);
+        return res;
+    }
+
+    public static DirtyCheckResult CheckDirty(dynamic wb, dynamic chartObj)
+    {
+        string alt = string.Empty;
+        try { alt = Convert.ToString(chartObj.ShapeRange.AlternativeText) ?? string.Empty; } catch { /* ignore */ }
+        var meta = MetadataEnvelope.TryExtract(alt);
+        if (meta == null || meta.SourceSheet == null || string.IsNullOrWhiteSpace(meta.SourceRange))
+        {
+            return new DirtyCheckResult { IsInkCraftChart = false, IsDirty = false, Summary = "非墨语受控图表" };
+        }
+
+        dynamic? srcSheet = FindSheetByName(wb, meta.SourceSheet.Name);
+        var prevRect = ExcelTransactionalAuxManager.ParseA1Rect(meta.SourceRange);
+        if (srcSheet is null || !prevRect.HasValue)
+        {
+            return new DirtyCheckResult { IsInkCraftChart = true, IsDirty = false, Summary = "源工作表或区域不可用", Metadata = meta };
+        }
+
+        var rect = prevRect.GetValueOrDefault();
+        dynamic probeRng = srcSheet.Range[
+            srcSheet.Cells[rect.StartRow, rect.StartCol],
+            srcSheet.Cells[Math.Min(1048576, rect.StartRow + rect.Rows + 50 - 1), rect.StartCol + rect.Cols - 1]];
+        var probeGrid = Normalize2D(probeRng.Value2);
+        var change = DynamicRangeExpander.Detect(rect, probeGrid, rect.StartRow, rect.StartCol);
+
+        if (change.Status == RangeChangeStatus.EmptyDegenerate)
+        {
+            return new DirtyCheckResult { IsInkCraftChart = true, IsDirty = true, RemovedRows = change.RemovedRows, Summary = "源数据区已清空", Metadata = meta };
+        }
+
+        var slice = SliceTopRows(probeGrid, change.NewRect.Rows);
+        var sanitized = DataSanitizer.Sanitize(slice, new SanitizeOptions
+        {
+            HasHeader = true,
+            NumericColumns = GetNumericColsForChart(meta.ChartType, rect.Cols),
+            MinCleanRows = 1
+        });
+        var fpChanged = !string.IsNullOrEmpty(meta.SourceFingerprint) &&
+                        !string.Equals(sanitized.Fingerprint, meta.SourceFingerprint, StringComparison.Ordinal);
+        var isDirty = change.Status != RangeChangeStatus.Unchanged || fpChanged;
+
+        var summary = change.Status switch
+        {
+            RangeChangeStatus.Expanded => $"源数据新增 +{change.AddedRows} 行，点击一键无损刷新",
+            RangeChangeStatus.Shrunk => $"源数据减少 -{change.RemovedRows} 行，点击一键无损刷新",
+            _ => fpChanged ? "源数据数值已变更，点击一键无损刷新" : "源数据同步最新"
+        };
+
+        return new DirtyCheckResult
+        {
+            IsInkCraftChart = true,
+            IsDirty = isDirty,
+            AddedRows = change.AddedRows,
+            RemovedRows = change.RemovedRows,
+            Summary = summary,
+            ProposedSourceRange = ExcelTransactionalAuxManager.FormatA1Rect(change.NewRect),
+            Metadata = meta
+        };
+    }
+
+    public static EngineActionResult RefreshChart(dynamic wb, dynamic chartObj)
+    {
+        string alt = string.Empty;
+        try { alt = Convert.ToString(chartObj.ShapeRange.AlternativeText) ?? string.Empty; } catch { /* ignore */ }
+        var meta = MetadataEnvelope.TryExtract(alt);
+        if (meta == null || meta.SourceSheet == null || string.IsNullOrWhiteSpace(meta.SourceRange))
+        {
+            return new EngineActionResult { Success = false, ErrorCode = ErrorCodes.UnsupportedObjectType, Message = "未检测到墨语图表元数据。" };
+        }
+
+        dynamic? srcSheet = FindSheetByName(wb, meta.SourceSheet.Name);
+        dynamic? auxSheet = FindSheetByName(wb, meta.AuxSheet?.Name ?? meta.SourceSheet.Name);
+        var prevRect = ExcelTransactionalAuxManager.ParseA1Rect(meta.SourceRange);
+        var curAuxRect = ExcelTransactionalAuxManager.ParseA1Rect(meta.AuxRange);
+        if (srcSheet is null || auxSheet is null || !prevRect.HasValue || !curAuxRect.HasValue)
+        {
+            return new EngineActionResult { Success = false, ErrorCode = ErrorCodes.AuxWriteFailed, Message = "源区域或辅助区域定位失败。" };
+        }
+
+        var rect = prevRect.GetValueOrDefault();
+        var auxRect = curAuxRect.GetValueOrDefault();
+        dynamic probeRng = srcSheet.Range[
+            srcSheet.Cells[rect.StartRow, rect.StartCol],
+            srcSheet.Cells[Math.Min(1048576, rect.StartRow + rect.Rows + 50 - 1), rect.StartCol + rect.Cols - 1]];
+        var probeGrid = Normalize2D(probeRng.Value2);
+        var change = DynamicRangeExpander.Detect(rect, probeGrid, rect.StartRow, rect.StartCol);
+        if (change.Status == RangeChangeStatus.EmptyDegenerate)
+        {
+            return new EngineActionResult { Success = false, ErrorCode = ErrorCodes.InsufficientSampleOrStat, Message = "源数据区为空，已中止刷新并保留原图表完好。" };
+        }
+
+        var slice = SliceTopRows(probeGrid, change.NewRect.Rows);
+        var sanitized = DataSanitizer.Sanitize(slice, new SanitizeOptions
+        {
+            HasHeader = true,
+            NumericColumns = GetNumericColsForChart(meta.ChartType, rect.Cols),
+            MinCleanRows = 2
+        });
+        if (!sanitized.Success)
+        {
+            return new EngineActionResult { Success = false, ErrorCode = sanitized.ErrorCode, Message = $"{sanitized.ErrorMessage} 已保留原图表不受影响。" };
+        }
+
+        var savedState = ExcelChartStatePreserver.Capture(chartObj);
+        var newSrcA1 = ExcelTransactionalAuxManager.FormatA1Rect(change.NewRect);
+        var payload = BuildAuxPayload(meta.ChartType, sanitized, meta.SourceSheet.Name, newSrcA1);
+
+        var tx = ExcelTransactionalAuxManager.PrepareUpdate(
+            wb,
+            auxSheet,
+            auxRect,
+            payload.Matrix,
+            meta.ChartType,
+            payload.RefreshMode == "liveFormula" ? "实时公式" : "静态快照",
+            meta.Id);
+
+        try
+        {
+            if (payload.Formulas != null)
+            {
+                tx.Placement.Sheet.Range[
+                    tx.Placement.Sheet.Cells[tx.Placement.StartRow + 1, tx.Placement.StartCol + 1],
+                    tx.Placement.Sheet.Cells[tx.Placement.StartRow + payload.Formulas.GetLength(0), tx.Placement.StartCol + 1]].Formula = payload.Formulas;
+            }
+
+            var themeId = meta.ThemeId ?? "ink_blue_orange";
+            BindSeriesToAux(chartObj, meta.ChartType, tx.Placement, payload, themeId, string.IsNullOrEmpty(savedState.TitleText) ? "数据分析图表" : savedState.TitleText);
+
+            // Commit cleanup ONLY AFTER rebind succeeds
+            tx.FinalizeAfterRebind();
+
+            ExcelChartStatePreserver.Restore(chartObj, savedState);
+
+            meta.SourceRange = newSrcA1;
+            meta.AuxMode = tx.Placement.SheetName == "_InkCraft_Data" ? "dedicatedSheet" : meta.AuxMode;
+            meta.AuxSheet = new SheetIdentity { Name = tx.Placement.SheetName };
+            meta.AuxRange = tx.Placement.Address;
+            meta.RefreshMode = payload.RefreshMode;
+            meta.SeriesRoles = payload.Roles;
+            meta.SourceFingerprint = sanitized.Fingerprint;
+            meta.SourceRows = change.NewRect.Rows;
+            meta.SourceCols = change.NewRect.Cols;
+
+            chartObj.ShapeRange.AlternativeText = MetadataEnvelope.AppendOrReplace(savedState.UserAltTextPrefix, meta);
+
+            var res = new EngineActionResult
+            {
+                Success = true,
+                Message = $"图表已无损刷新（当前有效数据 {sanitized.CleanRows.Count} 行，范围 {newSrcA1}）。"
+            };
+            foreach (var w in sanitized.Warnings) res.Warnings.Add(w.Message);
+            return res;
+        }
+        catch (Exception ex)
+        {
+            tx.RollbackOnRebindError();
+            return new EngineActionResult { Success = false, ErrorCode = ErrorCodes.AuxWriteFailed, Message = $"刷新已回滚：{ex.Message}" };
+        }
+    }
+
+    private sealed class BuiltAuxPayload
+    {
+        public object[,] Matrix { get; set; } = new object[0, 0];
+        public List<SeriesRoleEntry> Roles { get; set; } = new();
+        public string RefreshMode { get; set; } = "staticSnapshot";
+        public object[,]? Formulas { get; set; }
+        public BoxplotPlan? BoxPlan { get; set; }
+    }
+
+    private static BuiltAuxPayload BuildAuxPayload(string chartType, SanitizedTableResult sanitized, string sourceSheetName, string sourceRangeA1)
+    {
+        if (chartType == "histogram")
+        {
+            var vals = sanitized.CleanRows.Select(r => Convert.ToDouble(r[0])).ToArray();
+            var res = HistogramCalculator.Calculate(vals, new HistogramOptions { SourceRangeRef = SheetNameEscaper.BuildRangeRef(sourceSheetName, sourceRangeA1) });
+            if (!res.Success) throw new InvalidOperationException(res.ErrorMessage);
+            var m = new object[res.Value!.Bins.Count + 1, 2];
+            var f = new object[res.Value.Bins.Count, 1];
+            m[0, 0] = "分箱区间"; m[0, 1] = "频数(COUNTIFS)";
+            for (var i = 0; i < res.Value.Bins.Count; i++)
+            {
+                m[i + 1, 0] = res.Value.Bins[i].Label;
+                m[i + 1, 1] = res.Value.Bins[i].Count;
+                f[i, 0] = res.Value.Bins[i].CountIfsFormula;
+            }
+            return new BuiltAuxPayload { Matrix = m, Roles = res.SeriesRoles, RefreshMode = "liveFormula", Formulas = f };
+        }
+
+        if (chartType == "boxplot")
+        {
+            var groups = new List<BoxplotGroupInput>();
+            for (var c = 0; c < sanitized.Headers.Count; c++)
+            {
+                var colIdx = c;
+                groups.Add(new BoxplotGroupInput
+                {
+                    Name = sanitized.Headers[c],
+                    Values = sanitized.CleanRows.Select(r => Convert.ToDouble(r[colIdx])).ToArray()
+                });
+            }
+            var res = BoxplotCalculator.Calculate(groups);
+            if (!res.Success) throw new InvalidOperationException(res.ErrorMessage);
+            var bPlan = res.Value!;
+            var m = new object[bPlan.Groups.Count + 1, 7];
+            m[0, 0] = "分组"; m[0, 1] = "底座(Q1)"; m[0, 2] = "下箱体"; m[0, 3] = "上箱体"; m[0, 4] = "下须误差"; m[0, 5] = "上须误差"; m[0, 6] = "均值";
+            for (var i = 0; i < bPlan.Groups.Count; i++)
+            {
+                var g = bPlan.Groups[i];
+                m[i + 1, 0] = g.Name;
+                m[i + 1, 1] = g.BaseSpacer;
+                m[i + 1, 2] = g.LowerBoxHeight;
+                m[i + 1, 3] = g.UpperBoxHeight;
+                m[i + 1, 4] = g.LowerWhiskerError;
+                m[i + 1, 5] = g.UpperWhiskerError;
+                m[i + 1, 6] = g.Mean - bPlan.BaselineOffset;
+            }
+            return new BuiltAuxPayload { Matrix = m, Roles = res.SeriesRoles, RefreshMode = "staticSnapshot", BoxPlan = bPlan };
+        }
+
+        if (chartType == "mekko")
+        {
+            var items = sanitized.CleanRows.Select(r => new MekkoItemInput
+            {
+                Name = Convert.ToString(r[0]) ?? string.Empty,
+                Width = Convert.ToDouble(r[1]),
+                Height = r.Length > 2 ? Convert.ToDouble(r[2]) : Convert.ToDouble(r[1])
+            }).ToArray();
+            var res = MekkoCalculator.Calculate(items);
+            if (!res.Success) throw new InvalidOperationException(res.ErrorMessage);
+            var p = res.Value!;
+            var m = new object[p.MatrixRows.Count + 1, p.Categories.Count + 1];
+            m[0, 0] = "";
+            for (var c = 0; c < p.Categories.Count; c++) m[0, c + 1] = p.Categories[c].Name;
+            for (var r = 0; r < p.MatrixRows.Count; r++)
+            {
+                m[r + 1, 0] = $"{r + 1}%";
+                for (var c = 0; c < p.Categories.Count; c++) m[r + 1, c + 1] = p.MatrixRows[r][c];
+            }
+            return new BuiltAuxPayload { Matrix = m, Roles = res.SeriesRoles, RefreshMode = "staticSnapshot" };
+        }
+
+        if (chartType == "rose")
+        {
+            var items = sanitized.CleanRows.Select(r => new RoseItemInput
+            {
+                Name = Convert.ToString(r[0]) ?? string.Empty,
+                Value = Convert.ToDouble(r[1])
+            }).ToArray();
+            var res = RoseCalculator.Calculate(items, new RoseOptions { Scaling = RoseScalingMode.Area, TotalVertices = 360 });
+            if (!res.Success) throw new InvalidOperationException(res.ErrorMessage);
+            var p = res.Value!;
+            var m = new object[p.Vertices.Count + 1, p.Sectors.Count + 1];
+            m[0, 0] = "";
+            for (var s = 0; s < p.Sectors.Count; s++) m[0, s + 1] = p.Sectors[s].Name;
+            for (var r = 0; r < p.Vertices.Count; r++)
+            {
+                var v = p.Vertices[r];
+                m[r + 1, 0] = v.Label;
+                for (var s = 0; s < p.Sectors.Count; s++) m[r + 1, s + 1] = s == v.SectorIndex ? v.Radius : 0.0;
+            }
+            return new BuiltAuxPayload { Matrix = m, Roles = res.SeriesRoles, RefreshMode = "staticSnapshot" };
+        }
+
+        // Default: bar_reverse sorted descending
+        var sorted = sanitized.CleanRows.OrderByDescending(r => Convert.ToDouble(r[1])).ToList();
+        var bm = new object[sorted.Count + 1, 2];
+        bm[0, 0] = sanitized.Headers.Count > 0 ? sanitized.Headers[0] : "类别";
+        bm[0, 1] = sanitized.Headers.Count > 1 ? sanitized.Headers[1] : "数值";
+        for (var i = 0; i < sorted.Count; i++)
+        {
+            bm[i + 1, 0] = Convert.ToString(sorted[i][0]) ?? string.Empty;
+            bm[i + 1, 1] = Convert.ToDouble(sorted[i][1]);
+        }
+        return new BuiltAuxPayload { Matrix = bm, Roles = new List<SeriesRoleEntry> { new() { Index = 1, Role = "primary" } }, RefreshMode = "staticSnapshot" };
+    }
+
+    private static void BindSeriesToAux(dynamic chartObj, string chartType, AuxPlacement aux, BuiltAuxPayload payload, string themeId, string title)
+    {
+        dynamic ch = chartObj.Chart;
+        dynamic ws = aux.Sheet;
+        var theme = ThemeRegistry.GetTheme(themeId);
+
+        if (chartType == "rose")
+        {
+            ch.ChartType = XlRadarFilled;
+            while (Convert.ToInt32(ch.SeriesCollection().Count) > 0) ch.SeriesCollection(1).Delete();
+            dynamic labelRange = ws.Range[ws.Cells[aux.StartRow + 1, aux.StartCol], ws.Cells[aux.StartRow + aux.Rows - 1, aux.StartCol]];
+            for (var s = 0; s < aux.Cols - 1; s++)
+            {
+                dynamic ser = ch.SeriesCollection().NewSeries();
+                ser.Name = ws.Cells[aux.StartRow, aux.StartCol + 1 + s];
+                ser.XValues = labelRange;
+                ser.Values = ws.Range[ws.Cells[aux.StartRow + 1, aux.StartCol + 1 + s], ws.Cells[aux.StartRow + aux.Rows - 1, aux.StartCol + 1 + s]];
+                ser.Format.Fill.ForeColor.RGB = theme.SeriesRgb[s % theme.SeriesRgb.Length];
+                ser.Format.Line.Visible = 0;
+            }
+            ExcelChartThemeStyler.ApplyBaseStyle(ch, title, 13.5f, showLegend: true);
+            ExcelChartThemeStyler.StyleAxis(ch, XlValue, XlPrimary, showMajorGridlines: true, showAxisLine: false);
+            try { ch.Axes(XlValue).TickLabelPosition = -4142; } catch { /* ignore */ }
+            return;
+        }
+
+        if (chartType == "boxplot" && payload.BoxPlan != null)
+        {
+            var bPlan = payload.BoxPlan;
+            ch.ChartType = XlColumnStacked;
+            ch.SetSourceData(ws.Range[ws.Cells[aux.StartRow, aux.StartCol], ws.Cells[aux.StartRow + bPlan.Groups.Count, aux.StartCol + 3]], XlColumns);
+            ch.ChartGroups(1).GapWidth = 110;
+            ExcelChartThemeStyler.ApplyBaseStyle(ch, title, 13.5f, showLegend: false);
+            ExcelChartThemeStyler.StyleAxis(ch, XlCategory, XlPrimary, showMajorGridlines: false, showAxisLine: true);
+            ExcelChartThemeStyler.StyleAxis(ch, XlValue, XlPrimary, showMajorGridlines: true, showAxisLine: false);
+
+            dynamic sBase = ch.SeriesCollection(1);
+            sBase.Format.Fill.Visible = 0;
+            sBase.Format.Line.Visible = 0;
+            sBase.ErrorBar(XlErrorBarDirectionY, XlErrorBarIncludeMinus, XlErrorBarTypeCustom, 0,
+                ws.Range[ws.Cells[aux.StartRow + 1, aux.StartCol + 4], ws.Cells[aux.StartRow + bPlan.Groups.Count, aux.StartCol + 4]]);
+
+            ch.SeriesCollection(2).Format.Fill.ForeColor.RGB = theme.SeriesRgb[0];
+            ch.SeriesCollection(3).Format.Fill.ForeColor.RGB = theme.SeriesRgb[0];
+            ch.SeriesCollection(3).ErrorBar(XlErrorBarDirectionY, XlErrorBarIncludePlus, XlErrorBarTypeCustom,
+                ws.Range[ws.Cells[aux.StartRow + 1, aux.StartCol + 5], ws.Cells[aux.StartRow + bPlan.Groups.Count, aux.StartCol + 5]], 0);
+
+            dynamic sMean = ch.SeriesCollection().NewSeries();
+            sMean.ChartType = XlXYScatter;
+            sMean.Name = "均值";
+            sMean.XValues = Enumerable.Range(1, bPlan.Groups.Count).Select(i => (object)(double)i).ToArray();
+            sMean.Values = ws.Range[ws.Cells[aux.StartRow + 1, aux.StartCol + 6], ws.Cells[aux.StartRow + bPlan.Groups.Count, aux.StartCol + 6]];
+
+            var outX = new List<object>();
+            var outY = new List<object>();
+            for (var i = 0; i < bPlan.Groups.Count; i++)
+            {
+                foreach (var ov in bPlan.Groups[i].Outliers)
+                {
+                    outX.Add((double)(i + 1));
+                    outY.Add(ov - bPlan.BaselineOffset);
+                }
+            }
+            if (outX.Count > 0)
+            {
+                dynamic sOut = ch.SeriesCollection().NewSeries();
+                sOut.ChartType = XlXYScatter;
+                sOut.Name = "离群点";
+                sOut.XValues = outX.ToArray();
+                sOut.Values = outY.ToArray();
+                sOut.MarkerForegroundColor = theme.AlertRgb;
+                sOut.MarkerBackgroundColor = theme.AlertRgb;
+            }
+            return;
+        }
+
+        dynamic dataRng = ws.Range[ws.Cells[aux.StartRow, aux.StartCol], ws.Cells[aux.StartRow + aux.Rows - 1, aux.StartCol + aux.Cols - 1]];
+        if (chartType == "histogram")
+        {
+            ch.ChartType = XlColumnClustered;
+            ch.SetSourceData(dataRng, XlColumns);
+            ch.ChartGroups(1).GapWidth = 0;
+            ExcelChartThemeStyler.ApplyBaseStyle(ch, title, 13.5f, showLegend: false);
+            ExcelChartThemeStyler.StyleAxis(ch, XlCategory, XlPrimary, showMajorGridlines: false, showAxisLine: true);
+            ExcelChartThemeStyler.StyleAxis(ch, XlValue, XlPrimary, showMajorGridlines: true, showAxisLine: false, numberFormat: "0");
+            ch.SeriesCollection(1).Format.Fill.ForeColor.RGB = theme.SeriesRgb[0];
+            ExcelChartThemeStyler.StyleDataLabels(ch.SeriesCollection(1), numberFormat: "0", position: 2);
+        }
+        else if (chartType == "mekko")
+        {
+            ch.ChartType = XlAreaStacked;
+            ch.SetSourceData(dataRng, XlColumns);
+            ExcelChartThemeStyler.ApplyBaseStyle(ch, title, 13.5f, showLegend: true);
+            ExcelChartThemeStyler.StyleAxis(ch, XlCategory, XlPrimary, showMajorGridlines: false, showAxisLine: true);
+            ExcelChartThemeStyler.StyleAxis(ch, XlValue, XlPrimary, showMajorGridlines: true, showAxisLine: false);
+            try { ch.Axes(XlCategory).TickLabelSpacing = 20; } catch { /* ignore */ }
+            for (var c = 1; c <= aux.Cols - 1; c++)
+            {
+                ch.SeriesCollection(c).Format.Fill.ForeColor.RGB = theme.SeriesRgb[(c - 1) % theme.SeriesRgb.Length];
+            }
+        }
+        else
+        {
+            ch.ChartType = XlBarClustered;
+            ch.SetSourceData(dataRng, XlColumns);
+            ch.ChartGroups(1).GapWidth = 65;
+            ExcelChartThemeStyler.ApplyBaseStyle(ch, title, 13.5f, showLegend: false);
+            ExcelChartThemeStyler.StyleAxis(ch, XlCategory, XlPrimary, showMajorGridlines: false, showAxisLine: true);
+            ExcelChartThemeStyler.StyleAxis(ch, XlValue, XlPrimary, showMajorGridlines: true, showAxisLine: false);
+            ch.Axes(XlCategory).ReversePlotOrder = true;
+            ch.Axes(XlValue).TickLabelPosition = 4;
+            ch.SeriesCollection(1).Format.Fill.ForeColor.RGB = theme.SeriesRgb[0];
+            ExcelChartThemeStyler.StyleDataLabels(ch.SeriesCollection(1), position: 2);
+        }
+    }
+
+    private static int[] GetNumericColsForChart(string chartType, int totalCols)
+    {
+        if (chartType == "histogram") return new[] { 0 };
+        if (chartType == "mekko") return totalCols >= 3 ? new[] { 1, 2 } : new[] { 1 };
+        if (chartType == "boxplot") return Enumerable.Range(0, totalCols).ToArray();
+        return totalCols >= 2 ? new[] { 1 } : new[] { 0 };
+    }
+
+    private static object?[,] Normalize2D(object? raw)
+    {
+        if (raw is object[,] arr) return arr;
+        if (raw == null) return new object?[0, 0];
+        return new object?[,] { { raw } };
+    }
+
+    private static object?[,] SliceTopRows(object?[,] grid, int rows)
+    {
+        var rLo = grid.GetLowerBound(0);
+        var cLo = grid.GetLowerBound(1);
+        var take = Math.Min(rows, grid.GetLength(0));
+        var cols = grid.GetLength(1);
+        var outArr = new object?[take, cols];
+        for (var r = 0; r < take; r++)
+        {
+            for (var c = 0; c < cols; c++) outArr[r, c] = grid[rLo + r, cLo + c];
+        }
+        return outArr;
+    }
+
+    private static dynamic? FindSheetByName(dynamic wb, string name)
+    {
+        foreach (dynamic ws in wb.Worksheets)
+        {
+            if (string.Equals(Convert.ToString(ws.Name), name, StringComparison.OrdinalIgnoreCase)) return ws;
+        }
+        return null;
+    }
+
+    private static List<CanvasRect> CollectOccupiedRects(dynamic sheet)
+    {
+        var list = new List<CanvasRect>();
+        try
+        {
+            dynamic used = sheet.UsedRange;
+            list.Add(new CanvasRect(Convert.ToDouble(used.Left), Convert.ToDouble(used.Top), Convert.ToDouble(used.Width), Convert.ToDouble(used.Height)));
+        }
+        catch { /* ignore */ }
+
+        try
+        {
+            var count = Convert.ToInt32(sheet.ChartObjects().Count);
+            for (var i = 1; i <= count; i++)
+            {
+                dynamic co = sheet.ChartObjects(i);
+                list.Add(new CanvasRect(Convert.ToDouble(co.Left), Convert.ToDouble(co.Top), Convert.ToDouble(co.Width), Convert.ToDouble(co.Height)));
+            }
+        }
+        catch { /* ignore */ }
+        return list;
+    }
+
+    private static double GetUsedRangeRightPt(dynamic sheet)
+    {
+        try
+        {
+            dynamic used = sheet.UsedRange;
+            return Convert.ToDouble(used.Left) + Convert.ToDouble(used.Width);
+        }
+        catch { return 320.0; }
+    }
+}

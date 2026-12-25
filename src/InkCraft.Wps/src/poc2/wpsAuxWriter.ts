@@ -244,6 +244,17 @@ export function allocateAndWriteWpsAux(
   };
 }
 
+export function extractWpsMetadata(altText: string): WpsMetadataPayload | null {
+  if (!altText) return null;
+  const m = /<!--INKCRAFT:([\s\S]*?)-->/.exec(altText);
+  if (!m) return null;
+  try {
+    return JSON.parse(m[1]) as WpsMetadataPayload;
+  } catch {
+    return null;
+  }
+}
+
 export function attachWpsChartMetadata(
   chartObject: any,
   meta: WpsMetadataPayload
