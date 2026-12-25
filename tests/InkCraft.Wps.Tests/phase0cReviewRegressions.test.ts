@@ -156,8 +156,8 @@ describe('Phase 0C Whole-Branch Review Regressions (Critical #1-#4 & Important #
     };
     const wb: any = { Worksheets: { Count: 1, Item: () => ws, Add: () => ws }, Names: { Add: () => {} } };
 
-    // 1. Critical #1: Unsupported chartType 'gauge' aborts with IC-E006
-    co.ShapeRange.AlternativeText = '<!--INKCRAFT:{"schemaVersion":1,"id":"IC_G","objectModel":"Chart","chartType":"gauge","sourceSheet":{"name":"S1"},"sourceRange":"$A$1:$B$4","auxMode":"sameSheetRight","auxSheet":{"name":"S1"},"auxRange":"$E$1:$G$5","refreshMode":"staticSnapshot","seriesRoles":[],"degradedFlags":[]}-->';
+    // 1. Critical #1: Unsupported chartType 'unknown_demo' aborts with IC-E006
+    co.ShapeRange.AlternativeText = '<!--INKCRAFT:{"schemaVersion":1,"id":"IC_G","objectModel":"Chart","chartType":"unknown_demo","sourceSheet":{"name":"S1"},"sourceRange":"$A$1:$B$4","auxMode":"sameSheetRight","auxSheet":{"name":"S1"},"auxRange":"$E$1:$G$5","refreshMode":"staticSnapshot","seriesRoles":[],"degradedFlags":[]}-->';
     const gRes = refreshWpsChart(wb, co);
     expect(gRes.success).toBe(false);
     expect(gRes.errorCode).toBe('IC-E006');

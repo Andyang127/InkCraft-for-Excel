@@ -33,6 +33,17 @@ import {
   isM1WpsChartType,
   type M1WpsBuiltPayload
 } from './wpsM1ChartBinder';
+import {
+  bindM2WpsChart,
+  buildM2WpsPayload,
+  createWpsPanelChartGroup,
+  createWpsWaffleRangeVisual,
+  getM2MinCleanRows,
+  getM2MinCols,
+  getM2NumericCols,
+  isM2WpsChartType,
+  type M2WpsBuiltPayload
+} from './wpsM2ChartBinder';
 import { formatA1Rect, parseA1Rect, prepareTransactionalAuxUpdate } from './wpsTransactionalAuxManager';
 
 export type SupportedChartType =
@@ -47,7 +58,13 @@ export type SupportedChartType =
   | 'dumbbell'
   | 'tornado'
   | 'quadrant'
-  | 'lollipop';
+  | 'lollipop'
+  | 'slope'
+  | 'step'
+  | 'bullet'
+  | 'gauge'
+  | 'waffle'
+  | 'panel';
 
 export interface CreateChartRequest {
   chartType: SupportedChartType;
@@ -59,6 +76,7 @@ export interface CreateChartRequest {
   clampLclToZero?: boolean;
   includeMrChart?: boolean;
   quadrantCrosshairMode?: 'mean' | 'median';
+  stepMode?: 'step-after' | 'step-before';
 }
 
 export interface DirtyCheckResult {
@@ -89,7 +107,11 @@ const SUPPORTED_REFRESH_TYPES = new Set([
   'dumbbell',
   'tornado',
   'quadrant',
-  'lollipop'
+  'lollipop',
+  'slope',
+  'step',
+  'bullet',
+  'gauge'
 ]);
 const XL_COLUMN_CLUSTERED = 51;
 const XL_COLUMN_STACKED = 52;
@@ -108,7 +130,13 @@ const XL_ERROR_BAR_TYPE_CUSTOM = -4114;
 
 function getMinColsForChart(chartType: string): number {
   if (isM1WpsChartType(chartType)) return getM1MinCols(chartType);
+  if (isM2WpsChartType(chartType)) return getM2MinCols(chartType);
   if (chartType === 'histogram' || chartType === 'boxplot') return 1;
+  return 2;
+}
+
+function getMinCleanRowsForChart(chartType: string): number {
+  if (isM2WpsChartType(chartType)) return getM2MinCleanRows(chartType);
   return 2;
 }
 
@@ -179,6 +207,7 @@ function collectOccupiedRects(ws: any): CanvasRect[] {
 
 function getNumericColsForChart(chartType: string, totalCols: number): number[] {
   if (isM1WpsChartType(chartType)) return getM1NumericCols(chartType, totalCols);
+  if (isM2WpsChartType(chartType)) return getM2NumericCols(chartType, totalCols);
   if (chartType === 'histogram') return [0];
   if (chartType === 'mekko') return totalCols >= 3 ? [1, 2] : [1];
   if (chartType === 'boxplot') {
@@ -194,7 +223,8 @@ function buildAuxPayloadForChart(
   sanitized: SanitizedTableResult,
   sourceSheetName: string,
   sourceRect: GridRect,
-  req?: CreateChartRequest
+  req?: CreateChartRequest,
+  hasHeader = true
 ): {
   matrix: unknown[][];
   roles: SeriesRoleEntry[];
@@ -202,6 +232,7 @@ function buildAuxPayloadForChart(
   formulas?: string[][];
   boxPlan?: ReturnType<typeof calculateBoxplot>['value'];
   m1Payload?: M1WpsBuiltPayload;
+  m2Payload?: M2WpsBuiltPayload;
   calcWarnings: string[];
 } {
   if (isM1WpsChartType(chartType)) {
@@ -217,6 +248,19 @@ function buildAuxPayloadForChart(
       refreshMode: m1.refreshMode,
       m1Payload: m1,
       calcWarnings: m1.calcWarnings
+    };
+  }
+
+  if (isM2WpsChartType(chartType)) {
+    const m2 = buildM2WpsPayload(chartType, sanitized, sourceSheetName, sourceRect, hasHeader, {
+      stepMode: req?.stepMode
+    });
+    return {
+      matrix: m2.matrix,
+      roles: m2.roles,
+      refreshMode: m2.refreshMode,
+      m2Payload: m2,
+      calcWarnings: m2.calcWarnings
     };
   }
 
@@ -321,10 +365,14 @@ function bindSeriesToAux(
   themeId: string,
   title: string,
   boxPlan?: ReturnType<typeof calculateBoxplot>['value'],
-  m1Payload?: M1WpsBuiltPayload
+  m1Payload?: M1WpsBuiltPayload,
+  m2Payload?: M2WpsBuiltPayload
 ): string[] {
   if (isM1WpsChartType(chartType) && m1Payload) {
     return bindM1WpsChart(chartObj, chartType, aux, m1Payload, themeId, title);
+  }
+  if (isM2WpsChartType(chartType) && m2Payload) {
+    return bindM2WpsChart(chartObj, chartType, aux, m2Payload, themeId, title);
   }
   const ch = chartObj.Chart;
   const theme = getTheme(themeId);
@@ -490,10 +538,11 @@ export function createWpsChartFromSelection(
       message: `图表类型「${req.chartType}」至少需要 ${minCols} 列数据，当前仅选中 ${totalCols} 列。`
     };
   }
+  const hasHeader = !((req.chartType === 'gauge' || req.chartType === 'waffle') && raw.length <= 1);
   const sanitized = sanitizeTable(raw, {
-    hasHeader: true,
+    hasHeader,
     numericColumns: getNumericColsForChart(req.chartType, totalCols),
-    minCleanRows: 2
+    minCleanRows: getMinCleanRowsForChart(req.chartType)
   });
   if (!sanitized.success) {
     return { success: false, errorCode: sanitized.errorCode, message: sanitized.errorMessage ?? '数据校验失败。' };
@@ -511,9 +560,21 @@ export function createWpsChartFromSelection(
   const themeId = req.themeId ?? 'ink_blue_orange';
   const presetId = req.canvasPreset ?? 'standard_report';
 
+  if (req.chartType === 'waffle') {
+    return createWpsWaffleRangeVisual(
+      wb,
+      sheet,
+      sanitized,
+      id,
+      themeId,
+      req.auxMode ?? 'dedicatedSheet',
+      req.title
+    );
+  }
+
   let payload;
   try {
-    payload = buildAuxPayloadForChart(req.chartType, sanitized, sheetName, srcRect, req);
+    payload = buildAuxPayloadForChart(req.chartType, sanitized, sheetName, srcRect, req, hasHeader);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const codeMatch = /^\[(IC-[A-Z]\d+)\]/.exec(msg);
@@ -538,6 +599,47 @@ export function createWpsChartFromSelection(
       auxSheet.Cells.Item(aux.startRow + payload.formulas.length, aux.startCol + 1)
     ).Formula = payload.formulas;
   }
+  if (payload.m2Payload?.formulaBlock) {
+    const fb = payload.m2Payload.formulaBlock;
+    const fRows = fb.formulas.length;
+    const fCols = fRows > 0 ? fb.formulas[0].length : 0;
+    if (fRows > 0 && fCols > 0) {
+      auxSheet.Range(
+        auxSheet.Cells.Item(aux.startRow + 1, aux.startCol + fb.startColOffset),
+        auxSheet.Cells.Item(aux.startRow + fRows, aux.startCol + fb.startColOffset + fCols - 1)
+      ).Formula = fb.formulas;
+    }
+  }
+
+  if (req.chartType === 'panel' && payload.m2Payload?.panelPlan) {
+    const panelOccupied = collectOccupiedRects(sheet);
+    return createWpsPanelChartGroup(
+      sheet,
+      aux,
+      payload.m2Payload,
+      panelOccupied,
+      {
+        schemaVersion: 1,
+        chartType: 'panel',
+        sourceSheet: { name: sheetName },
+        sourceRange: srcA1,
+        auxMode: req.auxMode ?? 'sameSheetRight',
+        auxSheet: { name: aux.sheetName },
+        auxRange: aux.address,
+        refreshMode: payload.refreshMode,
+        seriesRoles: payload.roles,
+        degradedFlags: [],
+        params: {},
+        sourceFingerprint: sanitized.fingerprint,
+        sourceRows: srcRect.rows,
+        sourceCols: srcRect.cols,
+        themeId,
+        canvasPreset: presetId
+      },
+      themeId,
+      presetId
+    );
+  }
 
   const occupied = collectOccupiedRects(sheet);
   const slot = findCanvasSlot({ leftPt: 340, topPt: 16, widthPt: 480, heightPt: 300 }, occupied, presetId);
@@ -552,7 +654,8 @@ export function createWpsChartFromSelection(
       themeId,
       titleText,
       payload.boxPlan,
-      payload.m1Payload
+      payload.m1Payload,
+      payload.m2Payload
     );
   } catch (err) {
     try { chartObj.Delete(); } catch { /* ignore */ }
@@ -591,7 +694,8 @@ export function createWpsChartFromSelection(
       spcMode: req.spcMode ?? 'IMR',
       clampLclToZero: Boolean(req.clampLclToZero),
       includeMrChart: Boolean(req.includeMrChart),
-      quadrantCrosshairMode: req.quadrantCrosshairMode ?? 'mean'
+      quadrantCrosshairMode: req.quadrantCrosshairMode ?? 'mean',
+      stepMode: req.stepMode ?? 'step-after'
     },
     sourceFingerprint: sanitized.fingerprint,
     sourceRows: srcRect.rows,
@@ -723,10 +827,11 @@ export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActio
   } catch { /* ignore */ }
 
   const activeSlice = probeMatrix.slice(0, change.newRect.rows);
+  const refreshHasHeader = !((meta.chartType === 'gauge' || meta.chartType === 'waffle') && activeSlice.length <= 1);
   const sanitized = sanitizeTable(activeSlice, {
-    hasHeader: true,
+    hasHeader: refreshHasHeader,
     numericColumns: getNumericColsForChart(meta.chartType, prevRect.cols),
-    minCleanRows: 2
+    minCleanRows: getMinCleanRowsForChart(meta.chartType)
   });
   if (!sanitized.success) {
     return { success: false, errorCode: sanitized.errorCode, message: `${sanitized.errorMessage} 已保留原图表不受影响。` };
@@ -740,11 +845,12 @@ export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActio
     spcMode: meta.params?.spcMode === 'ThreeSigma' ? 'ThreeSigma' : 'IMR',
     clampLclToZero: Boolean(meta.params?.clampLclToZero),
     includeMrChart: Boolean(meta.params?.includeMrChart),
-    quadrantCrosshairMode: meta.params?.quadrantCrosshairMode === 'median' ? 'median' : 'mean'
+    quadrantCrosshairMode: meta.params?.quadrantCrosshairMode === 'median' ? 'median' : 'mean',
+    stepMode: meta.params?.stepMode === 'step-before' ? 'step-before' : 'step-after'
   };
   let payload;
   try {
-    payload = buildAuxPayloadForChart(meta.chartType, sanitized, meta.sourceSheet.name, change.newRect, refreshReq);
+    payload = buildAuxPayloadForChart(meta.chartType, sanitized, meta.sourceSheet.name, change.newRect, refreshReq, refreshHasHeader);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const codeMatch = /^\[(IC-[A-Z]\d+)\]/.exec(msg);
@@ -769,6 +875,17 @@ export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActio
         tx.placement.sheet.Cells.Item(tx.placement.startRow + payload.formulas.length, tx.placement.startCol + 1)
       ).Formula = payload.formulas;
     }
+    if (payload.m2Payload?.formulaBlock) {
+      const fb = payload.m2Payload.formulaBlock;
+      const fRows = fb.formulas.length;
+      const fCols = fRows > 0 ? fb.formulas[0].length : 0;
+      if (fRows > 0 && fCols > 0) {
+        tx.placement.sheet.Range(
+          tx.placement.sheet.Cells.Item(tx.placement.startRow + 1, tx.placement.startCol + fb.startColOffset),
+          tx.placement.sheet.Cells.Item(tx.placement.startRow + fRows, tx.placement.startCol + fb.startColOffset + fCols - 1)
+        ).Formula = fb.formulas;
+      }
+    }
 
     // 4. Rebind series BEFORE clearing tail / old aux block!
     const themeId = meta.themeId ?? 'ink_blue_orange';
@@ -779,7 +896,8 @@ export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActio
       themeId,
       savedState.titleText || '数据分析图表',
       payload.boxPlan,
-      payload.m1Payload
+      payload.m1Payload,
+      payload.m2Payload
     );
     restyleWpsChart(chartObj, { ...meta, seriesRoles: payload.roles }, themeId);
 
