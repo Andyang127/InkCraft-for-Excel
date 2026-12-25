@@ -8,6 +8,7 @@ using ExcelDna.Integration;
 using ExcelDna.Integration.CustomUI;
 using InkCraft.Core.Diagnostics;
 using InkCraft.Core.Ribbon;
+using InkCraft.Excel.Poc2;
 using InkCraft.Excel.TaskPane;
 
 namespace InkCraft.Excel.Ribbon;
@@ -74,11 +75,46 @@ public sealed class InkCraftRibbon : ExcelRibbon
             MessageBoxIcon.Information);
     }
 
+    public void OnRunPoc2Stats(IRibbonControl control) =>
+        RunPocBuilder("PoC-2 统计图验证", wb => Poc2StatsBuilder.BuildPoc2DemoSheet(wb));
+
+    public void OnRunPoc3Primitives(IRibbonControl control) =>
+        RunPocBuilder("PoC-3 原语与格式验证", wb => Poc3PrimitivesBuilder.BuildPoc3DemoSheet(wb));
+
+    public void OnRunPoc8Derived(IRibbonControl control) =>
+        RunPocBuilder("PoC-8 高风险衍生图门禁", wb => Poc8DerivedBuilder.BuildPoc8DemoSheets(wb));
+
+    private static void RunPocBuilder(string title, Func<dynamic, string> runner)
+    {
+        var result = AddInEntry.Guard.Execute(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            dynamic wb = app.ActiveWorkbook ?? app.Workbooks.Add();
+            return runner(wb);
+        }, suspendHostUi: true);
+
+        if (!result.Success)
+        {
+            MessageBox.Show(
+                $"[{result.ErrorCode}] {result.ErrorMessage}",
+                $"墨语 · {title}",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Warning);
+            return;
+        }
+
+        MessageBox.Show(
+            result.Value,
+            $"墨语 · {title}",
+            MessageBoxButtons.OK,
+            MessageBoxIcon.Information);
+    }
+
     public void OnAbout(IRibbonControl control)
     {
         var diag = BuildRedactedDiagnostics();
         var msg =
-            "墨语 · InkCraft  v0.1.0-poc1\n" +
+            "墨语 · InkCraft  v0.1.0-poc2\n" +
             "Excel / WPS 专业图表增强插件\n" +
             "核心功能：原生图表增强、统计与高阶衍生图表、动态交互辅助、制图规范自检、高清矢量导出\n" +
             "隐私承诺：纯本地离线运行 · 零联网请求 · 零数据上传\n" +
@@ -121,7 +157,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
         catch { /* ignore */ }
 
         var raw =
-            $"Plugin: InkCraft v0.1.0-poc1\n" +
+            $"Plugin: InkCraft v0.1.0-poc2\n" +
             $"OS: {Environment.OSVersion}\n" +
             $"Host: Microsoft Excel {excelVersion} ({(Environment.Is64BitProcess ? "x64" : "x86")})\n" +
             $"XllPath: {ExcelDnaUtil.XllPath}\n" +

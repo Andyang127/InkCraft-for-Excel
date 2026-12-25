@@ -8,6 +8,11 @@
         </group>
         <group id="ic_grp_delivery" label="交付关于" getVisible="GetVisible">
           <button id="ic_btn_poc_inspect" label="选区探活" size="large" imageMso="DataRefreshAll" onAction="OnInspectSelection" getVisible="GetVisible" screentip="宿主调用保护探活 (PoC-9)" supertip="经由 HostCallGuard 读取当前选区或图表，验证编辑态拦截 IC-E012 与状态恢复。" />
+          <menu id="ic_menu_poc2" label="探针验证" size="large" imageMso="ChartEditDataSource" getVisible="GetVisible" screentip="PoC 批次二验证入口" supertip="一键生成 PoC-2 统计图、PoC-3 误差/格式原语与 PoC-8 六大高风险衍生图样板表。">
+            <button id="ic_btn_poc2_stats" label="PoC-2 统计图" imageMso="TableInsert" onAction="OnRunPoc2Stats" getVisible="GetVisible" screentip="生成直方图与箱形图验证表" />
+            <button id="ic_btn_poc3_prims" label="PoC-3 误差格式" imageMso="PropertySheet" onAction="OnRunPoc3Primitives" getVisible="GetVisible" screentip="生成误差线、单元格标签、条形逆序与 K/M 格式验证表" />
+            <button id="ic_btn_poc8_derived" label="PoC-8 衍生门禁" imageMso="ChartEditDataSource" onAction="OnRunPoc8Derived" getVisible="GetVisible" screentip="生成仪表盘、子弹、Mekko、玫瑰、华夫饼与面板图门禁验证表" />
+          </menu>
           <button id="ic_btn_about" label="关于墨语" size="large" imageMso="Info" onAction="OnAbout" getVisible="GetVisible" screentip="关于墨语 · InkCraft" supertip="查看版本、开源协议与脱敏环境诊断信息。" />
         </group>
       </tab>

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "chartType": "bullet",
+  "cases": [
+    {
+      "name": "single_kpi",
+      "items": [
+        { "name": "营收", "actual": 78, "target": 85, "poor": 60, "medium": 80, "good": 100 }
+      ],
+      "expected": {
+        "success": true,
+        "bandWidths": [[60.0, 20.0, 20.0]],
+        "axisMax": 100.0
+      }
+    },
+    {
+      "name": "actual_exceeds_thresholds",
+      "items": [
+        { "name": "利润", "actual": 115, "target": 100, "poor": 60, "medium": 80, "good": 100 }
+      ],
+      "expected": {
+        "success": true,
+        "bandWidths": [[60.0, 20.0, 20.0]],
+        "axisMax": 115.0
+      }
+    },
+    {
+      "name": "non_ascending_error",
+      "items": [
+        { "name": "错误", "actual": 50, "target": 70, "poor": 60, "medium": 50, "good": 100 }
+      ],
+      "expected": { "success": false, "errorCode": "IC-E002" }
+    }
+  ]
+}

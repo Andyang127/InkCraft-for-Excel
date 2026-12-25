@@ -84,6 +84,16 @@
       "milestone": "POC1",
       "controls": [
         { "id": "ic_btn_poc_inspect", "label": "选区探活", "milestone": "POC1" },
+        {
+          "id": "ic_menu_poc2",
+          "label": "探针验证",
+          "milestone": "POC1",
+          "items": [
+            { "id": "ic_btn_poc2_stats", "label": "PoC-2 统计图", "milestone": "POC1" },
+            { "id": "ic_btn_poc3_prims", "label": "PoC-3 误差格式", "milestone": "POC1" },
+            { "id": "ic_btn_poc8_derived", "label": "PoC-8 衍生门禁", "milestone": "POC1" }
+          ]
+        },
         { "id": "ic_btn_export", "label": "导出图片", "milestone": "M1" },
         { "id": "ic_btn_wizard", "label": "选型向导", "milestone": "M2" },
         { "id": "ic_btn_settings", "label": "插件设置", "milestone": "M1" },

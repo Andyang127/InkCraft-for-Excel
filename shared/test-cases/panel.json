@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 1,
+  "chartType": "panel",
+  "cases": [
+    {
+      "name": "four_series_grid",
+      "xValues": [1, 2, 3, 4],
+      "series": [
+        { "name": "华东", "values": [10, 20, 30, 40] },
+        { "name": "华北", "values": [5, 15, 25, 35] },
+        { "name": "华南", "values": [12, 22, 18, 50] },
+        { "name": "西南", "values": [8, 9, 11, 14] }
+      ],
+      "expected": {
+        "success": true,
+        "gridCols": 2,
+        "gridRows": 2,
+        "yMin": 5.0,
+        "yMax": 50.0
+      }
+    },
+    {
+      "name": "six_series_grid",
+      "xValues": [1, 2, 3],
+      "series": [
+        { "name": "S1", "values": [1, 2, 3] },
+        { "name": "S2", "values": [2, 3, 4] },
+        { "name": "S3", "values": [3, 4, 5] },
+        { "name": "S4", "values": [4, 5, 6] },
+        { "name": "S5", "values": [5, 6, 7] },
+        { "name": "S6", "values": [0, 1, 9] }
+      ],
+      "expected": {
+        "success": true,
+        "gridCols": 3,
+        "gridRows": 2,
+        "yMin": 0.0,
+        "yMax": 9.0
+      }
+    },
+    {
+      "name": "single_series_error",
+      "xValues": [1, 2, 3],
+      "series": [
+        { "name": "OnlyOne", "values": [1, 2, 3] }
+      ],
+      "expected": { "success": false, "errorCode": "IC-E011" }
+    }
+  ]
+}
