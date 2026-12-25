@@ -66,6 +66,8 @@ export function restoreWpsChartState(chartObject: any, state: WpsChartVisualStat
     if (state.hasTitle && state.titleText) {
       chartObject.Chart.HasTitle = true;
       chartObject.Chart.ChartTitle.Text = state.titleText;
+    } else if (!state.hasTitle) {
+      chartObject.Chart.HasTitle = false;
     }
   } catch {
     // ignore

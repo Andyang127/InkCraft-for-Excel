@@ -257,7 +257,8 @@ export function restyleWpsChart(
         break;
 
       case 'primary': {
-        if (meta.chartType.toLowerCase() === 'gauge') {
+        const ct = meta.chartType.toLowerCase();
+        if (ct === 'gauge') {
           // Gauge pointer pie series: color ONLY needle slice Points(2) and keep Points(1) & Points(3) invisible
           try {
             ser.Points(1).Format.Fill.Visible = 0;
@@ -269,6 +270,19 @@ export function restyleWpsChart(
           } catch {
             // ignore
           }
+          break;
+        }
+        if (ct === 'dumbbell') {
+          try {
+            ser.MarkerForegroundColor = theme.seriesRgb[0];
+            ser.MarkerBackgroundColor = 0xffffff;
+          } catch {
+            // ignore
+          }
+          break;
+        }
+        if (ct === 'boxplot') {
+          applyWpsSeriesColor(ser, theme.seriesRgb[0], false);
           break;
         }
         const color = theme.seriesRgb[primaryIdx % theme.seriesRgb.length];
