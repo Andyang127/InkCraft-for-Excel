@@ -1070,4 +1070,113 @@ public static class ExcelChartRefreshEngine
         }
         catch { return 320.0; }
     }
+
+    /// <summary>
+    /// M3 Safe Cleanup: Deletes a managed InkCraft Chart or entire ChartGroup (all members sharing groupId)
+    /// and clears its auxiliary block without ever touching unrelated user charts.
+    /// </summary>
+    public static EngineActionResult DeleteManagedObjectOrGroup(dynamic wb, dynamic sheet, dynamic chartObj)
+    {
+        string alt = string.Empty;
+        try { alt = Convert.ToString(chartObj.ShapeRange.AlternativeText) ?? string.Empty; } catch { /* ignore */ }
+        var meta = MetadataEnvelope.TryExtract(alt);
+        if (meta == null)
+        {
+            return new EngineActionResult { Success = false, ErrorCode = ErrorCodes.NoSupportedObjectSelected, Message = "当前图表非墨语受控对象，已跳过删除以防误删。" };
+        }
+
+        var targets = new List<object>();
+        if (!string.IsNullOrWhiteSpace(meta.GroupId))
+        {
+            try
+            {
+                var count = Convert.ToInt32(sheet.ChartObjects().Count);
+                for (var i = 1; i <= count; i++)
+                {
+                    object item = sheet.ChartObjects(i);
+                    string itemAlt = string.Empty;
+                    try { itemAlt = Convert.ToString(((dynamic)item).ShapeRange.AlternativeText) ?? string.Empty; } catch { /* ignore */ }
+                    var m = MetadataEnvelope.TryExtract(itemAlt);
+                    if (m != null && string.Equals(m.GroupId, meta.GroupId, StringComparison.OrdinalIgnoreCase))
+                    {
+                        targets.Add(item);
+                    }
+                }
+            }
+            catch { /* ignore */ }
+        }
+        if (targets.Count == 0) targets.Add((object)chartObj);
+
+        var deleted = 0;
+        foreach (var t in targets)
+        {
+            try { ((dynamic)t).Delete(); deleted++; } catch { /* ignore */ }
+        }
+
+        // Safely clear recorded aux block if present and distinct from sourceRange
+        if (meta.AuxSheet != null && !string.IsNullOrWhiteSpace(meta.AuxRange))
+        {
+            var sameAsSource = meta.SourceSheet != null &&
+                string.Equals(meta.SourceSheet.Name, meta.AuxSheet.Name, StringComparison.OrdinalIgnoreCase) &&
+                string.Equals(meta.SourceRange.Replace("$", ""), meta.AuxRange.Replace("$", ""), StringComparison.OrdinalIgnoreCase);
+            if (!sameAsSource)
+            {
+                dynamic? auxSheet = FindSheetByName(wb, meta.AuxSheet.Name);
+                var auxRect = ExcelTransactionalAuxManager.ParseA1Rect(meta.AuxRange);
+                if (auxSheet is not null && auxRect.HasValue)
+                {
+                    try
+                    {
+                        var r = auxRect.Value;
+                        auxSheet.Range[auxSheet.Cells[r.StartRow, r.StartCol], auxSheet.Cells[r.EndRow, r.EndCol]].Clear();
+                    }
+                    catch { /* ignore */ }
+                }
+            }
+        }
+
+        return new EngineActionResult
+        {
+            Success = true,
+            Message = deleted > 1
+                ? $"已安全删除整组图表（共 {deleted} 张）并清理对应辅助数据区。"
+                : "已安全删除当前墨语图表并清理对应辅助数据区。"
+        };
+    }
+
+    /// <summary>
+    /// M3 Safe Cleanup: Clears a managed RangeVisual (Waffle) defined name `_InkCraft_Range_*` and its 10x10 cells.
+    /// </summary>
+    public static EngineActionResult ClearRangeVisual(dynamic wb, string rangeName)
+    {
+        if (string.IsNullOrWhiteSpace(rangeName) || !rangeName.StartsWith("_InkCraft_Range_", StringComparison.OrdinalIgnoreCase))
+        {
+            return new EngineActionResult { Success = false, ErrorCode = ErrorCodes.NoSupportedObjectSelected, Message = "仅允许清除墨语受控区域微图（_InkCraft_Range_*）。" };
+        }
+
+        try
+        {
+            var count = Convert.ToInt32(wb.Names.Count);
+            for (var i = 1; i <= count; i++)
+            {
+                dynamic nm = wb.Names.Item(i);
+                if (!string.Equals(Convert.ToString(nm.Name), rangeName, StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    dynamic rng = nm.RefersToRange;
+                    try { rng.FormatConditions.Delete(); } catch { /* ignore */ }
+                    rng.Clear();
+                }
+                catch { /* ignore if sheet was removed */ }
+                nm.Delete();
+                return new EngineActionResult { Success = true, Message = $"已安全清除区域微图（{rangeName}）及其条件格式与命名区域。" };
+            }
+        }
+        catch (Exception ex)
+        {
+            return new EngineActionResult { Success = false, ErrorCode = ErrorCodes.AuxWriteFailed, Message = $"清除区域微图失败：{ex.Message}" };
+        }
+
+        return new EngineActionResult { Success = false, ErrorCode = ErrorCodes.NoSupportedObjectSelected, Message = $"未找到命名区域「{rangeName}」。" };
+    }
 }

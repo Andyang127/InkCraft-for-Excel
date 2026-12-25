@@ -1029,3 +1029,82 @@ export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActio
     };
   }
 }
+
+export function deleteWpsManagedObjectOrGroup(
+  wb: WpsWorkbookLike,
+  sheet: any,
+  chartObj: any
+): EngineActionResult {
+  const meta = extractWpsMetadata(String(chartObj?.ShapeRange?.AlternativeText ?? ''));
+  if (!meta) {
+    return { success: false, errorCode: ErrorCodes.NoSupportedObjectSelected, message: '当前图表非墨语受控对象，已跳过删除以防误删。' };
+  }
+
+  const targets: any[] = [];
+  if (meta.groupId) {
+    try {
+      const count = Number(sheet.ChartObjects().Count ?? 0);
+      for (let i = 1; i <= count; i++) {
+        const item = sheet.ChartObjects(i);
+        const m = extractWpsMetadata(String(item?.ShapeRange?.AlternativeText ?? ''));
+        if (m?.groupId && m.groupId.toLowerCase() === meta.groupId.toLowerCase()) {
+          targets.push(item);
+        }
+      }
+    } catch { /* ignore */ }
+  }
+  if (targets.length === 0) targets.push(chartObj);
+
+  let deleted = 0;
+  for (const t of targets) {
+    try { t.Delete(); deleted++; } catch { /* ignore */ }
+  }
+
+  if (meta.auxSheet?.name && meta.auxRange) {
+    const sameAsSource =
+      meta.sourceSheet?.name?.toLowerCase() === meta.auxSheet.name.toLowerCase() &&
+      meta.sourceRange?.replace(/\$/g, '').toUpperCase() === meta.auxRange.replace(/\$/g, '').toUpperCase();
+    if (!sameAsSource) {
+      const auxSheet = findSheetByName(wb, meta.auxSheet.name);
+      const auxRect = parseA1Rect(meta.auxRange);
+      if (auxSheet && auxRect) {
+        try {
+          auxSheet.Range(
+            auxSheet.Cells.Item(auxRect.startRow, auxRect.startCol),
+            auxSheet.Cells.Item(auxRect.startRow + auxRect.rows - 1, auxRect.startCol + auxRect.cols - 1)
+          ).Clear();
+        } catch { /* ignore */ }
+      }
+    }
+  }
+
+  return {
+    success: true,
+    message: deleted > 1
+      ? `已安全删除整组图表（共 ${deleted} 张）并清理对应辅助数据区。`
+      : '已安全删除当前墨语图表并清理对应辅助数据区。'
+  };
+}
+
+export function clearWpsRangeVisual(wb: any, rangeName: string): EngineActionResult {
+  if (!rangeName || !rangeName.toLowerCase().startsWith('_inkcraft_range_')) {
+    return { success: false, errorCode: ErrorCodes.NoSupportedObjectSelected, message: '仅允许清除墨语受控区域微图（_InkCraft_Range_*）。' };
+  }
+  try {
+    const count = Number(wb?.Names?.Count ?? 0);
+    for (let i = 1; i <= count; i++) {
+      const nm = typeof wb.Names.Item === 'function' ? wb.Names.Item(i) : wb.Names(i);
+      if (String(nm?.Name ?? '').toLowerCase() !== rangeName.toLowerCase()) continue;
+      try {
+        const rng = nm.RefersToRange;
+        try { rng?.FormatConditions?.Delete?.(); } catch { /* ignore */ }
+        rng?.Clear?.();
+      } catch { /* ignore */ }
+      nm.Delete();
+      return { success: true, message: `已安全清除区域微图（${rangeName}）及其条件格式与命名区域。` };
+    }
+  } catch (err) {
+    return { success: false, errorCode: ErrorCodes.AuxWriteFailed, message: `清除区域微图失败：${err instanceof Error ? err.message : String(err)}` };
+  }
+  return { success: false, errorCode: ErrorCodes.NoSupportedObjectSelected, message: `未找到命名区域「${rangeName}」。` };
+}
