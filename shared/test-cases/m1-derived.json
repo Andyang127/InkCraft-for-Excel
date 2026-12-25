@@ -1,0 +1,119 @@
+{
+  "schemaVersion": 1,
+  "ganttCases": [
+    {
+      "id": "gantt_duration_and_end_date_inclusive",
+      "tasks": [
+        { "name": "需求评审", "startSerial": 46000, "durationDays": 5 },
+        { "name": "核心开发", "startSerial": 46005, "endSerial": 46014 },
+        { "name": "测试发布", "startSerial": 46015, "durationDays": 3 }
+      ],
+      "expected": {
+        "success": true,
+        "minStartSerial": 46000,
+        "maxEndSerial": 46018,
+        "durations": [5, 10, 3],
+        "offsets": [0, 5, 15]
+      }
+    },
+    {
+      "id": "gantt_nonpositive_duration_fails_E002",
+      "tasks": [
+        { "name": "非法任务", "startSerial": 46000, "durationDays": 0 }
+      ],
+      "expected": { "success": false, "errorCode": "IC-E002" }
+    },
+    {
+      "id": "gantt_end_before_start_fails_E002",
+      "tasks": [
+        { "name": "倒挂任务", "startSerial": 46010, "endSerial": 46005 }
+      ],
+      "expected": { "success": false, "errorCode": "IC-E002" }
+    }
+  ],
+  "dumbbellCases": [
+    {
+      "id": "dumbbell_mixed_direction",
+      "items": [
+        { "name": "华东", "pre": 120, "post": 165 },
+        { "name": "华北", "pre": 180, "post": 145 },
+        { "name": "华南", "pre": 100, "post": 100 }
+      ],
+      "expected": {
+        "success": true,
+        "posDeltas": [45, 0, 0],
+        "negDeltas": [0, 35, 0],
+        "labelAnchorX": 80
+      }
+    }
+  ],
+  "tornadoCases": [
+    {
+      "id": "tornado_basic_symmetry",
+      "items": [
+        { "category": "18-24岁", "leftValue": 30, "rightValue": 42 },
+        { "category": "25-34岁", "leftValue": 65, "rightValue": 58 }
+      ],
+      "expected": {
+        "success": true,
+        "leftNegated": [-30, -65],
+        "rightValues": [42, 58],
+        "maxAbs": 65
+      }
+    },
+    {
+      "id": "tornado_negative_fails_E002",
+      "items": [
+        { "category": "A", "leftValue": -10, "rightValue": 20 }
+      ],
+      "expected": { "success": false, "errorCode": "IC-E002" }
+    }
+  ],
+  "quadrantCases": [
+    {
+      "id": "quadrant_mean_crosshair",
+      "crosshairMode": "mean",
+      "items": [
+        { "label": "P1", "x": 10, "y": 10 },
+        { "label": "P2", "x": 30, "y": 10 },
+        { "label": "P3", "x": 10, "y": 30 },
+        { "label": "P4", "x": 30, "y": 30 }
+      ],
+      "expected": {
+        "success": true,
+        "xCross": 20,
+        "yCross": 20,
+        "quadrants": [3, 4, 2, 1]
+      }
+    },
+    {
+      "id": "quadrant_median_crosshair",
+      "crosshairMode": "median",
+      "items": [
+        { "label": "A", "x": 1, "y": 2 },
+        { "label": "B", "x": 2, "y": 10 },
+        { "label": "C", "x": 100, "y": 20 }
+      ],
+      "expected": {
+        "success": true,
+        "xCross": 2,
+        "yCross": 10
+      }
+    }
+  ],
+  "lollipopCases": [
+    {
+      "id": "lollipop_pos_neg_zero",
+      "items": [
+        { "category": "一月", "value": 40 },
+        { "category": "二月", "value": -15 },
+        { "category": "三月", "value": 0 }
+      ],
+      "expected": {
+        "success": true,
+        "minusStems": [40, 0, 0],
+        "plusStems": [0, 15, 0]
+      }
+    }
+  ]
+}
