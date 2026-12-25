@@ -15,10 +15,12 @@ import { captureAndRestoreWpsStyle, globalWpsStyleSnapshotStore } from './stylin
 import { applyWpsUnitScale } from './styling/wpsUnitScaleService';
 import {
   openWpsExportDialog,
+  publishWpsToastNotice,
+  requestWpsTaskPaneTab,
   showWpsChoiceCardsDialog,
   showWpsConfirmDialog,
   showWpsMessageDialog,
-  showWpsToastDialog
+  type WpsTaskPaneTab
 } from './ui/wpsDialogBridge';
 import type { WpsAppLike } from './wpsBatchAdapter';
 
@@ -160,8 +162,23 @@ function showWpsSuccessFeedback(title: string, message: string, feedbackMode: 't
   if (feedbackMode === 'dialog' || (warnings && warnings.length > 0)) {
     showWpsMessageDialog(title, message, 'success', warnings);
   } else {
-    showWpsToastDialog(title, message, 2200);
+    // Never pop up a bordered ShowDialog window for a lightweight toast; publish to frameless TaskPane toast channel
+    publishWpsToastNotice(title, message);
   }
+}
+
+function ensureWpsTaskPaneVisible(tab?: WpsTaskPaneTab): boolean {
+  const wps = window.wps;
+  if (!wps || typeof wps.CreateTaskPane !== 'function') return false;
+  if (tab) requestWpsTaskPaneTab(tab);
+  if (!taskPaneInstance) {
+    taskPaneInstance = wps.CreateTaskPane(`${getPluginBaseUrl()}taskpane.html`, '墨语工作台');
+    taskPaneInstance.Width = 370;
+    taskPaneInstance.Visible = true;
+  } else {
+    taskPaneInstance.Visible = true;
+  }
+  return true;
 }
 
 function createM1Chart(chartType: SupportedChartType, label: string): void {
@@ -254,8 +271,9 @@ window.OnToggleTaskPane = (): void => {
     return;
   }
   if (!taskPaneInstance) {
+    requestWpsTaskPaneTab('workbench');
     taskPaneInstance = wps.CreateTaskPane(`${getPluginBaseUrl()}taskpane.html`, '墨语工作台');
-    taskPaneInstance.Width = 340;
+    taskPaneInstance.Width = 370;
     taskPaneInstance.Visible = true;
   } else {
     taskPaneInstance.Visible = !taskPaneInstance.Visible;
@@ -295,7 +313,7 @@ window.OnBarReverse = () =>
 window.OnTrendOrErrorBar = () => {
   const url = `${getPluginBaseUrl()}trend-error.html`;
   if (typeof window.wps?.ShowDialog === 'function') {
-    window.wps.ShowDialog(url, '墨语 · 趋势线与误差线', 460, 430, false);
+    window.wps.ShowDialog(url, '墨语 · 趋势线与误差线', 460, 410, true);
     return;
   }
   showWpsMessageDialog('墨语 · 趋势误差', '[IC-E009] 当前 WPS 环境不支持交互对话框接口。', 'warning');
@@ -333,9 +351,9 @@ window.OnCreatePanel = () => createM1Chart('panel', '面板图');
 window.OnOpenWizard = () => {
   const url = `${getPluginBaseUrl()}wizard.html`;
   if (typeof window.wps?.ShowDialog === 'function') {
-    window.wps.ShowDialog(url, '墨语 · 智能图表选型向导', 960, 640, false);
+    window.wps.ShowDialog(url, '墨语 · 智能图表选型向导', 960, 620, true);
   } else {
-    window.open(url, 'InkCraftWizard', 'width=960,height=640');
+    window.open(url, 'InkCraftWizard', 'width=960,height=620');
   }
 };
 
@@ -456,19 +474,23 @@ window.OnExportImage = () =>
   });
 
 window.OnSettings = () => {
+  // Plan A: Open frameless docked TaskPane directly on Settings Pivot tab (zero floating OS border)
+  if (ensureWpsTaskPaneVisible('settings')) return;
   const url = `${getPluginBaseUrl()}settings.html`;
   if (typeof window.wps?.ShowDialog === 'function') {
-    window.wps.ShowDialog(url, '墨语 · 插件设置中心', 800, 570, false);
+    window.wps.ShowDialog(url, '墨语 · 插件设置中心', 800, 560, true);
   } else {
-    window.open(url, 'InkCraftSettings', 'width=800,height=570');
+    window.open(url, 'InkCraftSettings', 'width=800,height=560');
   }
 };
 
 window.OnAbout = (): void => {
+  // Plan A: Open frameless docked TaskPane directly on About Pivot tab (zero floating OS border)
+  if (ensureWpsTaskPaneVisible('about')) return;
   const url = `${getPluginBaseUrl()}about.html`;
   if (typeof window.wps?.ShowDialog === 'function') {
-    window.wps.ShowDialog(url, '关于墨语 · InkCraft', 560, 530, false);
+    window.wps.ShowDialog(url, '关于墨语 · InkCraft', 560, 510, true);
   } else {
-    window.open(url, 'InkCraftAbout', 'width=560,height=530');
+    window.open(url, 'InkCraftAbout', 'width=560,height=510');
   }
 };

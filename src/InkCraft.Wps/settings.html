@@ -21,14 +21,6 @@
   </style>
 </head>
 <body>
-  <div class="winui-dialog-header">
-    <div class="winui-titlebar-left">
-      <img src="images/brand_logo.png" onerror="this.src='images/settings.png'" alt="" />
-      <span class="winui-titlebar-title">墨语 · 插件设置中心</span>
-      <span class="winui-badge">v0.1.0-m2</span>
-    </div>
-  </div>
-
   <div class="main-grid">
     <div class="winui-card nav-card">
       <div style="font-size:11px;color:var(--winui-text-muted);padding:4px 8px 8px;">设置分类</div>
@@ -238,6 +230,14 @@
               <option value="Info">Info（完整排查）</option>
             </select>
           </div>
+        </div>
+
+        <div class="winui-settings-card">
+          <div class="winui-settings-meta">
+            <div class="winui-settings-title">脱敏环境诊断信息</div>
+            <div class="winui-settings-desc">一键复制宿主版本、存储后端与当前配置摘要，方便排查问题</div>
+          </div>
+          <button id="btnCopyDiag" type="button" class="winui-btn">复制脱敏诊断</button>
         </div>
 
         <div class="winui-settings-card" style="flex-direction:column;align-items:stretch;border-color:#F2C4C9;background:#FFFBFB;">

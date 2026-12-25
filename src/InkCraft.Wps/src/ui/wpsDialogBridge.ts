@@ -31,6 +31,22 @@ export interface WpsChoiceDialogResult {
 export const WPS_DIALOG_REQ_KEY = 'inkcraft.dialog.req.v1';
 export const WPS_DIALOG_RES_KEY = 'inkcraft.dialog.res.v1';
 export const WPS_EXPORT_REQ_KEY = 'inkcraft.export.req.v1';
+export const WPS_TOAST_KEY = 'inkcraft.toast.v1';
+export const WPS_TASKPANE_TAB_KEY = 'inkcraft.taskpane.tab.v1';
+
+export type WpsTaskPaneTab = 'workbench' | 'settings' | 'about';
+
+export interface WpsToastPayload {
+  id: string;
+  title: string;
+  body: string;
+  timestamp: number;
+}
+
+export interface WpsTaskPaneTabRequest {
+  tab: WpsTaskPaneTab;
+  timestamp: number;
+}
 
 function getPluginBaseUrl(): string {
   if (typeof window === 'undefined' || !window.location?.href) return '';
@@ -59,11 +75,29 @@ function readAndClearResult<T>(key: string, expectedId: string): T | null {
   return null;
 }
 
-function showHtmlDialog(page: string, title: string, width: number, height: number): boolean {
+function showHtmlDialog(page: string, title: string, width: number, height: number, bUseModal = true): boolean {
   const showDialog = window.wps?.ShowDialog;
   if (typeof showDialog !== 'function') return false;
-  showDialog(`${getPluginBaseUrl()}${page}`, title, width, height, false);
+  showDialog(`${getPluginBaseUrl()}${page}`, title, width, height, bUseModal);
   return true;
+}
+
+export function publishWpsToastNotice(title: string, body: string): void {
+  const payload: WpsToastPayload = {
+    id: `toast_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    title,
+    body,
+    timestamp: Date.now()
+  };
+  writeStorage(WPS_TOAST_KEY, payload);
+}
+
+export function requestWpsTaskPaneTab(tab: WpsTaskPaneTab): void {
+  const payload: WpsTaskPaneTabRequest = {
+    tab,
+    timestamp: Date.now()
+  };
+  writeStorage(WPS_TASKPANE_TAB_KEY, payload);
 }
 
 export function showWpsMessageDialog(
@@ -84,27 +118,7 @@ export function showWpsMessageDialog(
     warnings
   };
   writeStorage(WPS_DIALOG_REQ_KEY, req);
-  showHtmlDialog('choice-dialog.html', title, 440, warnings && warnings.length > 0 ? 340 : 270);
-}
-
-export function showWpsToastDialog(
-  title: string,
-  body: string,
-  autoCloseMs = 2200
-): void {
-  const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-  const req: WpsChoiceDialogRequest = {
-    id,
-    title,
-    heading: title,
-    body,
-    severity: 'success',
-    mode: 'message',
-    primaryText: '关闭（自动消隐）',
-    autoCloseMs
-  };
-  writeStorage(WPS_DIALOG_REQ_KEY, req);
-  showHtmlDialog('choice-dialog.html', title, 420, 220);
+  showHtmlDialog('choice-dialog.html', title, 440, warnings && warnings.length > 0 ? 320 : 240, true);
 }
 
 export function showWpsConfirmDialog(

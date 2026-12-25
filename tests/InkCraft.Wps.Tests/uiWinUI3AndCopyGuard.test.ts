@@ -132,7 +132,7 @@ describe('Task 2: WinUI 3 Fluent 2 Theme & Copy Cleanliness Guard (Excel WPF + W
     }
   });
 
-  it('verifies audit hardening: Excel live EMF preview, PocTaskPaneHost.EnsureVisible, and WPS single-header + reset confirm', () => {
+  it('verifies audit hardening: Excel live EMF preview, PocTaskPaneHost.EnsureVisible, WPS clean single-titlebar dialogs, modal bUseModal=true, non-popup toast, and dual-host taskpane settings/rollback wiring', () => {
     const settingsXaml = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Excel/Dialogs/SettingsDialog.xaml'), 'utf8');
     expect(settingsXaml).toContain('CmbExportFormat_SelectionChanged');
 
@@ -141,9 +141,54 @@ describe('Task 2: WinUI 3 Fluent 2 Theme & Copy Cleanliness Guard (Excel WPF + W
     expect(paneHostCs).toContain('"墨语工作台"');
     expect(paneHostCs).not.toContain('专业图表助手');
 
+    // Plan B: WPS ShowDialog pages must NOT render duplicate header bars under WPS native titlebar
+    const wpsDialogPages = [
+      'src/InkCraft.Wps/settings.html',
+      'src/InkCraft.Wps/about.html',
+      'src/InkCraft.Wps/wizard.html',
+      'src/InkCraft.Wps/trend-error.html',
+      'src/InkCraft.Wps/choice-dialog.html',
+      'src/InkCraft.Wps/export-dialog.html'
+    ];
+    for (const rel of wpsDialogPages) {
+      const html = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+      expect(html, `${rel} must not duplicate native WPS titlebar`).not.toContain('winui-dialog-header');
+      expect(html, `${rel} must not render duplicate close button`).not.toContain('winui-titlebar-close');
+    }
+
     const wpsSettingsHtml = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Wps/settings.html'), 'utf8');
-    expect(wpsSettingsHtml).toContain('winui-dialog-header');
-    expect(wpsSettingsHtml).not.toContain('winui-titlebar-close');
     expect(wpsSettingsHtml).toContain('resetConfirmBar');
+    expect(wpsSettingsHtml).toContain('btnCopyDiag');
+
+    // WPS dialog bridge must pass bUseModal=true and never pop up ShowDialog for toast notices
+    const bridgeTs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Wps/src/ui/wpsDialogBridge.ts'), 'utf8');
+    expect(bridgeTs).toContain('publishWpsToastNotice');
+    expect(bridgeTs).not.toContain('showWpsToastDialog');
+    expect(bridgeTs).not.toContain('width, height, false');
+
+    // Plan A: WPS TaskPane provides frameless Pivot tabs (workbench / settings / about) + inline toast
+    const wpsTaskPaneHtml = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Wps/taskpane.html'), 'utf8');
+    expect(wpsTaskPaneHtml).toContain('tab-workbench');
+    expect(wpsTaskPaneHtml).toContain('tab-settings');
+    expect(wpsTaskPaneHtml).toContain('tab-about');
+    expect(wpsTaskPaneHtml).toContain('toastBanner');
+
+    const ribbonHandlersTs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Wps/src/ribbonHandlers.ts'), 'utf8');
+    expect(ribbonHandlersTs).toContain('requestWpsTaskPaneTab');
+    expect(ribbonHandlersTs).toContain('publishWpsToastNotice');
+
+    // Dual-host TaskPanes must apply user settings & capture rollback snapshots
+    const wpsTaskPaneTs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Wps/src/taskpane.ts'), 'utf8');
+    expect(wpsTaskPaneTs).toContain('loadWpsSettings');
+    expect(wpsTaskPaneTs).toContain('applyWpsRenderPreferences');
+    expect(wpsTaskPaneTs).toContain('captureAndRestoreWpsStyle');
+
+    const excelTaskPaneCs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Excel/TaskPane/PocTaskPaneControl.xaml.cs'), 'utf8');
+    expect(excelTaskPaneCs).toContain('ApplyRenderPreferences');
+    expect(excelTaskPaneCs).toContain('CaptureBeforeMutation');
+
+    // Excel Win11 chrome collapses redundant inner XAML border when DWM rounded border succeeds
+    const chromeCs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Excel/UI/Win11WindowChrome.cs'), 'utf8');
+    expect(chromeCs).toContain('new Thickness(0)');
   });
 });

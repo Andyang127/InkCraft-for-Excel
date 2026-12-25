@@ -329,13 +329,17 @@ function initWizard(): void {
           autoPolish: settings.autoApplyPolishOnCreate,
           showDataLabels: settings.showDataLabelsByDefault
         });
+        const auxMode = settings.defaultAuxMode === 'sameSheetRight' ? 'sameSheetRight' : 'dedicatedSheet';
         const res = createWpsChartFromSelection(wb, ws, rng, {
           chartType: selectedChart.key as SupportedChartType,
           themeId: settings.defaultThemeId,
           canvasPreset: settings.defaultCanvasPreset,
-          auxMode: settings.defaultAuxMode === 'sameSheetRight' ? 'sameSheetRight' : 'dedicatedSheet',
+          auxMode,
           includeHiddenRows: settings.includeHiddenRows
         });
+        if (res.success && settings.hideDedicatedAuxSheet && auxMode === 'dedicatedSheet') {
+          tryHideAuxSheet(wb);
+        }
         if (statusEl) statusEl.textContent = res.success ? res.message : `[${res.errorCode}] ${res.message}`;
         if (res.success && (!res.warnings || res.warnings.length === 0)) window.close();
       } else if (statusEl) {
@@ -369,13 +373,17 @@ function initWizard(): void {
       if (statusEl) statusEl.textContent = '请先打开工作簿并选中有效数据区域。';
       return;
     }
+    const auxMode = settings.defaultAuxMode === 'sameSheetRight' ? 'sameSheetRight' : 'dedicatedSheet';
     const res = createWpsChartFromSelection(wb, sheet, sel, {
       chartType: selectedChart.key as SupportedChartType,
       themeId: settings.defaultThemeId,
       canvasPreset: settings.defaultCanvasPreset,
-      auxMode: settings.defaultAuxMode === 'sameSheetRight' ? 'sameSheetRight' : 'dedicatedSheet',
+      auxMode,
       includeHiddenRows: settings.includeHiddenRows
     });
+    if (res.success && settings.hideDedicatedAuxSheet && auxMode === 'dedicatedSheet') {
+      tryHideAuxSheet(wb);
+    }
     if (statusEl) {
       statusEl.textContent = res.success ? res.message : `[${res.errorCode}] ${res.message}`;
     }
@@ -396,6 +404,19 @@ function initWizard(): void {
   renderGoals();
   renderBranches();
   renderChartCards(goals[0]?.branches[0]?.charts ?? []);
+}
+
+function tryHideAuxSheet(wb: any): void {
+  try {
+    const count = Number(wb?.Worksheets?.Count ?? 0);
+    for (let i = 1; i <= count; i++) {
+      const s = wb.Worksheets.Item(i);
+      if (String(s?.Name ?? '').toLowerCase() === '_inkcraft_data') {
+        s.Visible = 0;
+        break;
+      }
+    }
+  } catch { /* ignore */ }
 }
 
 if (typeof document !== 'undefined') {

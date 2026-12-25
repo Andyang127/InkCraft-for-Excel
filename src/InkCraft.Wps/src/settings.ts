@@ -123,6 +123,18 @@ function initSettingsPage(): void {
 
   document.getElementById('btnCopyEmail')?.addEventListener('click', () => copyText('ypj127@163.com', '✓ 已复制邮箱 ypj127@163.com'));
   document.getElementById('btnCopyRepo')?.addEventListener('click', () => copyText('https://github.com/Andyang127/', '✓ 已复制 GitHub 仓库地址'));
+  document.getElementById('btnCopyDiag')?.addEventListener('click', () => {
+    const version = (window.wps as any)?.EtApplication?.()?.Version ?? 'unknown';
+    const cur = loadWpsSettings(settingsCtx);
+    const diag = [
+      'Plugin: InkCraft v0.1.0-m2',
+      `Host: WPS 表格 ${version}`,
+      `SettingsStore: ${cur.storageBackend}`,
+      `Theme: ${cur.settings.defaultThemeId} | Aux: ${cur.settings.defaultAuxMode} | Font: ${cur.settings.defaultFontFamily} | DPI: ${cur.settings.defaultExportDpi}`,
+      'Privacy: Offline-only (Zero network telemetry)'
+    ].join('\n');
+    copyText(diag, '✓ 已复制脱敏环境诊断信息至剪贴板');
+  });
 
   const resetConfirmBar = document.getElementById('resetConfirmBar');
   document.getElementById('btnReset')?.addEventListener('click', () => {

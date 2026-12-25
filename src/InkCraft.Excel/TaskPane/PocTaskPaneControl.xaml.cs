@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using ExcelDna.Integration;
+using InkCraft.Core.Config;
 using InkCraft.Core.Metadata;
 using InkCraft.Core.Styling;
 using InkCraft.Excel.Engine;
@@ -24,10 +25,55 @@ public sealed class ExcelPaneSnapshot
 
 public partial class PocTaskPaneControl : UserControl
 {
+    private readonly SettingsStore _settingsStore = new();
+
     public PocTaskPaneControl()
     {
         InitializeComponent();
-        Loaded += (_, _) => UpdateDpiInfo();
+        Loaded += (_, _) =>
+        {
+            UpdateDpiInfo();
+            SyncDefaultsFromSettings();
+        };
+    }
+
+    private InkCraftSettings ApplySettingsToRuntime()
+    {
+        var s = _settingsStore.Load();
+        ExcelChartThemeStyler.ApplyRenderPreferences(s.DefaultFontFamily, s.AutoApplyPolishOnCreate, s.ShowDataLabelsByDefault);
+        ExcelStyleRollbackManager.ApplyCapacity(s.StyleRollbackCapacity);
+        return s;
+    }
+
+    private void SyncDefaultsFromSettings()
+    {
+        try
+        {
+            var s = _settingsStore.Load();
+            SelectComboByTag(CreateThemeCombo, ThemeRegistry.NormalizeThemeId(s.DefaultThemeId));
+            SelectComboByTag(NativeThemeCombo, ThemeRegistry.NormalizeThemeId(s.DefaultThemeId));
+            SelectComboByTag(CreatePresetCombo, s.DefaultCanvasPreset);
+            SelectComboByTag(CreateAuxModeCombo, s.DefaultAuxMode);
+        }
+        catch { /* ignore */ }
+    }
+
+    private static void TryHideAuxSheet(dynamic wb)
+    {
+        try
+        {
+            var count = Convert.ToInt32(wb.Worksheets.Count);
+            for (var i = 1; i <= count; i++)
+            {
+                dynamic s = wb.Worksheets[i];
+                if (string.Equals(Convert.ToString(s.Name), "_InkCraft_Data", StringComparison.OrdinalIgnoreCase))
+                {
+                    s.Visible = 0;
+                    break;
+                }
+            }
+        }
+        catch { /* ignore */ }
     }
 
     public void ApplySnapshot(ExcelPaneSnapshot snap, long elapsedMs)
@@ -128,12 +174,15 @@ public partial class PocTaskPaneControl : UserControl
 
     private void OnCreateFromSelectionClick(object sender, RoutedEventArgs e)
     {
+        var settings = ApplySettingsToRuntime();
+        var auxMode = GetSelectedTag(CreateAuxModeCombo, settings.DefaultAuxMode);
         var req = new CreateChartRequest
         {
             ChartType = GetSelectedTag(ChartTypeCombo, "bar_reverse"),
-            ThemeId = GetSelectedTag(CreateThemeCombo, "fluent_modern"),
-            CanvasPreset = GetSelectedTag(CreatePresetCombo, "standard_report"),
-            AuxMode = GetSelectedTag(CreateAuxModeCombo, "dedicatedSheet")
+            ThemeId = GetSelectedTag(CreateThemeCombo, settings.DefaultThemeId),
+            CanvasPreset = GetSelectedTag(CreatePresetCombo, settings.DefaultCanvasPreset),
+            AuxMode = auxMode,
+            IncludeHiddenRows = settings.IncludeHiddenRows
         };
 
         var guardRes = AddInEntry.Guard.Execute<EngineActionResult>(() =>
@@ -146,7 +195,12 @@ public partial class PocTaskPaneControl : UserControl
             {
                 return new EngineActionResult { Success = false, ErrorCode = "IC-E001", Message = "请先打开工作簿并选中数据区域。" };
             }
-            return (EngineActionResult)ExcelChartRefreshEngine.CreateFromSelection(wb, ws, sel, req);
+            var created = (EngineActionResult)ExcelChartRefreshEngine.CreateFromSelection(wb, ws, sel, req);
+            if (created.Success && settings.HideDedicatedAuxSheet && string.Equals(auxMode, "dedicatedSheet", StringComparison.OrdinalIgnoreCase))
+            {
+                TryHideAuxSheet(wb);
+            }
+            return created;
         }, suspendHostUi: true);
 
         if (!guardRes.Success || guardRes.Value == null)
@@ -226,22 +280,26 @@ public partial class PocTaskPaneControl : UserControl
 
     private void OnRestyleInkCraftChartClick(object sender, RoutedEventArgs e)
     {
+        _ = ApplySettingsToRuntime();
         var themeId = GetSelectedTag(EditThemeCombo, "fluent_modern");
         var presetId = GetSelectedTag(EditPresetCombo, "standard_report");
 
         var guardRes = AddInEntry.Guard.Execute(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
+            dynamic? wb = app.ActiveWorkbook;
+            dynamic? ws = app.ActiveSheet;
             dynamic? co = TryGetEmbeddedChartObject(app);
-            if (co is null) return "请先选中嵌入式墨语图表。";
+            if (wb is null || ws is null || co is null) return "请先选中嵌入式墨语图表。";
             var alt = Convert.ToString(co.ShapeRange.AlternativeText) ?? string.Empty;
             var meta = MetadataEnvelope.TryExtract(alt);
             if (meta == null) return "未检测到墨语元数据。";
+            ExcelStyleRollbackManager.CaptureBeforeMutation(wb, ws, co);
             ExcelChartThemeStyler.RestyleChart(co, meta, themeId, presetId);
             meta.ThemeId = themeId;
             meta.CanvasPreset = presetId;
             co.ShapeRange.AlternativeText = MetadataEnvelope.AppendOrReplace(alt, meta);
-            return $"已应用主题「{themeId}」与尺寸「{presetId}」（辅助系列已保护）。";
+            return $"已应用主题「{themeId}」与尺寸「{presetId}」（辅助系列已保护，支持撤销样式）。";
         }, suspendHostUi: true);
 
         ShowMessage(guardRes.Success ? (guardRes.Value ?? "完成") : $"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: !guardRes.Success);
@@ -250,14 +308,18 @@ public partial class PocTaskPaneControl : UserControl
 
     private void OnPolishNativeChartClick(object sender, RoutedEventArgs e)
     {
+        _ = ApplySettingsToRuntime();
         var themeId = GetSelectedTag(NativeThemeCombo, "fluent_modern");
         var guardRes = AddInEntry.Guard.Execute(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
+            dynamic? wb = app.ActiveWorkbook;
+            dynamic? ws = app.ActiveSheet;
             dynamic? co = TryGetEmbeddedChartObject(app);
-            if (co is null) return "请先选中嵌入式图表。";
+            if (wb is null || ws is null || co is null) return "请先选中嵌入式图表。";
+            ExcelStyleRollbackManager.CaptureBeforeMutation(wb, ws, co);
             ExcelChartAudit.ApplyOneClickPolish(co, themeId);
-            return "已完成原生图表 6 项出版级精修。";
+            return "已完成原生图表 6 项出版级精修（已保存撤销快照）。";
         }, suspendHostUi: true);
 
         ShowMessage(guardRes.Success ? (guardRes.Value ?? "完成") : $"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: !guardRes.Success);

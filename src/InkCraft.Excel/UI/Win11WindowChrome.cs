@@ -95,10 +95,18 @@ public static class Win11WindowChrome
             if (hwnd == IntPtr.Zero) return;
 
             var cornerPref = DwmwcpRound;
-            _ = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref cornerPref, sizeof(int));
+            var hrCorner = DwmSetWindowAttribute(hwnd, DwmwaWindowCornerPreference, ref cornerPref, sizeof(int));
 
             var borderColor = BorderColorBgr;
-            _ = DwmSetWindowAttribute(hwnd, DwmwaBorderColor, ref borderColor, sizeof(int));
+            var hrBorder = DwmSetWindowAttribute(hwnd, DwmwaBorderColor, ref borderColor, sizeof(int));
+
+            // On Windows 11 where DWM natively clips rounded corners and draws a crisp 1px border,
+            // remove the redundant XAML root border stroke to avoid double-layered window edges.
+            if (hrCorner == 0 && hrBorder == 0 && window.Content is System.Windows.Controls.Border rootBorder)
+            {
+                rootBorder.BorderThickness = new Thickness(0);
+                rootBorder.CornerRadius = new CornerRadius(0);
+            }
         }
         catch
         {
