@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "tabId": "ic_tab_main",
+  "tabLabel": "墨语",
+  "activeMilestone": "POC1",
+  "excludedControlIds": [],
+  "groups": [
+    {
+      "id": "ic_grp_native",
+      "label": "原生增强",
+      "milestone": "M2",
+      "controls": [
+        { "id": "ic_btn_zero_y", "label": "Y轴归零", "milestone": "M2" },
+        { "id": "ic_btn_bar_reverse", "label": "条形逆序", "milestone": "M2" },
+        { "id": "ic_btn_trend_error", "label": "趋势误差", "milestone": "M2" },
+        { "id": "ic_btn_secondary_color", "label": "次轴同色", "milestone": "M2" }
+      ]
+    },
+    {
+      "id": "ic_grp_stats",
+      "label": "统计图表",
+      "milestone": "M1",
+      "controls": [
+        { "id": "ic_btn_pareto", "label": "排列图", "milestone": "M1" },
+        { "id": "ic_btn_spc", "label": "控制图", "milestone": "M1" },
+        { "id": "ic_btn_histogram", "label": "直方图", "milestone": "M1" },
+        { "id": "ic_btn_boxplot", "label": "箱形图", "milestone": "M1" }
+      ]
+    },
+    {
+      "id": "ic_grp_derived",
+      "label": "衍生图表",
+      "milestone": "M1",
+      "controls": [
+        { "id": "ic_btn_gantt", "label": "甘特图", "milestone": "M1" },
+        { "id": "ic_btn_dumbbell", "label": "哑铃图", "milestone": "M1" },
+        { "id": "ic_btn_tornado", "label": "旋风图", "milestone": "M1" },
+        {
+          "id": "ic_menu_more_derived",
+          "label": "更多衍生",
+          "milestone": "M1",
+          "items": [
+            { "id": "ic_btn_quadrant", "label": "四象限", "milestone": "M1" },
+            { "id": "ic_btn_lollipop", "label": "棒棒糖", "milestone": "M1" },
+            { "id": "ic_btn_slope", "label": "坡度图", "milestone": "M2" },
+            { "id": "ic_btn_step", "label": "阶梯图", "milestone": "M2" },
+            { "id": "ic_btn_bullet", "label": "子弹图", "milestone": "M2" },
+            { "id": "ic_btn_gauge", "label": "仪表盘", "milestone": "M2" },
+            { "id": "ic_btn_mekko", "label": "不等宽柱", "milestone": "M2" },
+            { "id": "ic_btn_waffle", "label": "华夫饼", "milestone": "M2" },
+            { "id": "ic_btn_rose", "label": "玫瑰图", "milestone": "M2" },
+            { "id": "ic_btn_panel", "label": "面板图", "milestone": "M2" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ic_grp_audit",
+      "label": "规范校验",
+      "milestone": "M1",
+      "controls": [
+        { "id": "ic_btn_audit_pane", "label": "规范自检", "milestone": "M3" },
+        { "id": "ic_btn_denoise", "label": "一键去噪", "milestone": "M1" },
+        { "id": "ic_btn_theme", "label": "主题配色", "milestone": "M1" },
+        { "id": "ic_btn_unit_scale", "label": "单位减负", "milestone": "M1" },
+        { "id": "ic_btn_restore_style", "label": "恢复样式", "milestone": "M1" }
+      ]
+    },
+    {
+      "id": "ic_grp_dynamic",
+      "label": "动态交互",
+      "milestone": "M3",
+      "controls": [
+        { "id": "ic_btn_bind_table", "label": "绑定超表", "milestone": "M3" },
+        { "id": "ic_btn_dyn_name", "label": "动态名称", "milestone": "M3" },
+        { "id": "ic_btn_ctrl_link", "label": "控件联动", "milestone": "M3" },
+        { "id": "ic_btn_na_break", "label": "空值断点", "milestone": "M3" }
+      ]
+    },
+    {
+      "id": "ic_grp_delivery",
+      "label": "交付关于",
+      "milestone": "M1",
+      "controls": [
+        { "id": "ic_btn_export", "label": "导出图片", "milestone": "M1" },
+        { "id": "ic_btn_wizard", "label": "选型向导", "milestone": "M2" },
+        { "id": "ic_btn_settings", "label": "插件设置", "milestone": "M1" },
+        { "id": "ic_btn_about", "label": "关于墨语", "milestone": "M1" }
+      ]
+    }
+  ]
+}
