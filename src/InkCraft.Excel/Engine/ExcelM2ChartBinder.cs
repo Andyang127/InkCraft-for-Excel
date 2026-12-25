@@ -407,27 +407,38 @@ public static class ExcelM2ChartBinder
                 }
                 catch { /* ignore */ }
 
+                // Live Excel 2024 COM forbids xlBarStacked + xlXYScatter (0xB0D70194).
+                // Use Secondary xlBarClustered (Overlap=100, GapWidth=180) for narrow Actual bar + Target ErrorBar vertical cap.
                 dynamic sAct = ch.SeriesCollection().NewSeries();
-                sAct.ChartType = XlBarClustered;
-                sAct.AxisGroup = XlSecondary;
                 sAct.Name = "实际值";
                 sAct.XValues = catRng;
                 sAct.Values = ws.Range[ws.Cells[r1, aux.StartCol + 4], ws.Cells[r2, aux.StartCol + 4]];
+                sAct.AxisGroup = XlSecondary;
+                try { sAct.ChartType = XlBarClustered; } catch { /* ignore */ }
                 sAct.Format.Fill.ForeColor.RGB = theme.SeriesRgb[0];
-                try { ch.ChartGroups(2).GapWidth = 180; } catch { /* ignore */ }
+                sAct.Format.Line.Visible = 0;
                 ExcelChartThemeStyler.StyleDataLabels(sAct, position: 2);
 
                 dynamic sTgt = ch.SeriesCollection().NewSeries();
-                sTgt.ChartType = XlXYScatter;
                 sTgt.Name = "目标值";
-                sTgt.XValues = ws.Range[ws.Cells[r1, aux.StartCol + 5], ws.Cells[r2, aux.StartCol + 5]];
-                sTgt.Values = ws.Range[ws.Cells[r1, aux.StartCol + 6], ws.Cells[r2, aux.StartCol + 6]];
+                sTgt.XValues = catRng;
+                sTgt.Values = ws.Range[ws.Cells[r1, aux.StartCol + 5], ws.Cells[r2, aux.StartCol + 5]];
+                sTgt.AxisGroup = XlSecondary;
+                try { sTgt.ChartType = XlBarClustered; } catch { /* ignore */ }
+                sTgt.Format.Fill.Visible = 0;
+                sTgt.Format.Line.Visible = 0;
                 try
                 {
-                    sTgt.MarkerStyle = XlMarkerDiamond;
-                    sTgt.MarkerSize = 10;
-                    sTgt.MarkerForegroundColor = ColorDark;
-                    sTgt.MarkerBackgroundColor = ColorDark;
+                    sTgt.ErrorBar(1, 1, 1, 0.01, 0.01); // XlErrorBarDirectionY, Both, FixedValue
+                    sTgt.ErrorBars.EndStyle = 1; // xlCap
+                    sTgt.ErrorBars.Format.Line.ForeColor.RGB = theme.AlertRgb;
+                    sTgt.ErrorBars.Format.Line.Weight = 3.0f;
+                }
+                catch { /* ignore */ }
+                try
+                {
+                    ch.ChartGroups(2).Overlap = 100;
+                    ch.ChartGroups(2).GapWidth = 180;
                 }
                 catch { /* ignore */ }
 
@@ -482,10 +493,10 @@ public static class ExcelM2ChartBinder
                 catch { /* ignore */ }
 
                 dynamic sPtr = ch.SeriesCollection().NewSeries();
-                sPtr.ChartType = XlPie;
-                sPtr.AxisGroup = XlSecondary;
                 sPtr.Name = "指针";
                 sPtr.Values = ws.Range[ws.Cells[r1, aux.StartCol + 2], ws.Cells[rPtrEnd, aux.StartCol + 2]];
+                sPtr.AxisGroup = XlSecondary;
+                sPtr.ChartType = XlPie;
                 try
                 {
                     ch.ChartGroups(2).FirstSliceAngle = (int)p.FirstSliceAngle;

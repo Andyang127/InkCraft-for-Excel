@@ -425,26 +425,35 @@ export function bindM2WpsChart(
         ch.ChartGroups(1).Overlap = 100;
       } catch { /* ignore */ }
 
+      // Excel/WPS COM forbids xlBarStacked + xlXYScatter (0xB0D70194).
+      // Use Secondary xlBarClustered (Overlap=100, GapWidth=180) for narrow Actual bar + Target ErrorBar vertical cap.
       const sAct = ch.SeriesCollection().NewSeries();
-      sAct.ChartType = XL_BAR_CLUSTERED;
-      sAct.AxisGroup = XL_SECONDARY;
       sAct.Name = '实际值';
       sAct.XValues = catRng;
       sAct.Values = ws.Range(ws.Cells.Item(r1, aux.startCol + 4), ws.Cells.Item(r2, aux.startCol + 4));
+      sAct.AxisGroup = XL_SECONDARY;
+      try { sAct.ChartType = XL_BAR_CLUSTERED; } catch { /* ignore */ }
       sAct.Format.Fill.ForeColor.RGB = theme.seriesRgb[0];
-      try { ch.ChartGroups(2).GapWidth = 180; } catch { /* ignore */ }
+      sAct.Format.Line.Visible = 0;
       styleWpsDataLabels(sAct, { position: 2 });
 
       const sTgt = ch.SeriesCollection().NewSeries();
-      sTgt.ChartType = XL_XY_SCATTER;
       sTgt.Name = '目标值';
-      sTgt.XValues = ws.Range(ws.Cells.Item(r1, aux.startCol + 5), ws.Cells.Item(r2, aux.startCol + 5));
-      sTgt.Values = ws.Range(ws.Cells.Item(r1, aux.startCol + 6), ws.Cells.Item(r2, aux.startCol + 6));
+      sTgt.XValues = catRng;
+      sTgt.Values = ws.Range(ws.Cells.Item(r1, aux.startCol + 5), ws.Cells.Item(r2, aux.startCol + 5));
+      sTgt.AxisGroup = XL_SECONDARY;
+      try { sTgt.ChartType = XL_BAR_CLUSTERED; } catch { /* ignore */ }
+      sTgt.Format.Fill.Visible = 0;
+      sTgt.Format.Line.Visible = 0;
       try {
-        sTgt.MarkerStyle = XL_MARKER_DIAMOND;
-        sTgt.MarkerSize = 10;
-        sTgt.MarkerForegroundColor = COLOR_DARK;
-        sTgt.MarkerBackgroundColor = COLOR_DARK;
+        sTgt.ErrorBar(1, 1, 1, 0.01, 0.01);
+        sTgt.ErrorBars.EndStyle = 1;
+        sTgt.ErrorBars.Format.Line.ForeColor.RGB = theme.alertRgb;
+        sTgt.ErrorBars.Format.Line.Weight = 3;
+      } catch { /* ignore */ }
+      try {
+        ch.ChartGroups(2).Overlap = 100;
+        ch.ChartGroups(2).GapWidth = 180;
       } catch { /* ignore */ }
 
       applyWpsChartBaseStyle(ch, title, 13.5, true);
@@ -493,10 +502,10 @@ export function bindM2WpsChart(
       } catch { /* ignore */ }
 
       const sPtr = ch.SeriesCollection().NewSeries();
-      sPtr.ChartType = XL_PIE;
-      sPtr.AxisGroup = XL_SECONDARY;
       sPtr.Name = '指针';
       sPtr.Values = ws.Range(ws.Cells.Item(r1, aux.startCol + 2), ws.Cells.Item(rPtrEnd, aux.startCol + 2));
+      sPtr.AxisGroup = XL_SECONDARY;
+      sPtr.ChartType = XL_PIE;
       try {
         ch.ChartGroups(2).FirstSliceAngle = p.firstSliceAngle;
         sPtr.Points(1).Format.Fill.Visible = 0;

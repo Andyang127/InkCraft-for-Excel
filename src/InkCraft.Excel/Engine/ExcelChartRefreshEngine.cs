@@ -207,7 +207,7 @@ public static class ExcelChartRefreshEngine
         catch (Exception ex)
         {
             try { chartObj.Delete(); } catch { /* ignore */ }
-            var writtenRect = ExcelTransactionalAuxManager.ParseA1Rect(aux.Address);
+            GridRect? writtenRect = ExcelTransactionalAuxManager.ParseA1Rect(Convert.ToString(aux.Address));
             if (writtenRect.HasValue)
             {
                 try
