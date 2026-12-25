@@ -1,0 +1,94 @@
+{
+  "schemaVersion": 1,
+  "chartType": "boxplot",
+  "cases": [
+    {
+      "name": "inc_with_outlier",
+      "groups": [
+        { "name": "A", "values": [10, 12, 13, 14, 15, 16, 17, 18, 40] }
+      ],
+      "options": { "quartileMode": "INC" },
+      "expected": {
+        "success": true,
+        "groups": [
+          {
+            "name": "A",
+            "q1": 13.0,
+            "median": 15.0,
+            "q3": 17.0,
+            "mean": 17.22222222222222,
+            "whiskerLow": 10.0,
+            "whiskerHigh": 18.0,
+            "outliers": [40.0]
+          }
+        ]
+      }
+    },
+    {
+      "name": "exc_with_outlier",
+      "groups": [
+        { "name": "A", "values": [10, 12, 13, 14, 15, 16, 17, 18, 40] }
+      ],
+      "options": { "quartileMode": "EXC" },
+      "expected": {
+        "success": true,
+        "groups": [
+          {
+            "name": "A",
+            "q1": 12.5,
+            "median": 15.0,
+            "q3": 17.5,
+            "mean": 17.22222222222222,
+            "whiskerLow": 10.0,
+            "whiskerHigh": 18.0,
+            "outliers": [40.0]
+          }
+        ]
+      }
+    },
+    {
+      "name": "inc_n2_valid",
+      "groups": [
+        { "name": "B", "values": [10, 20] }
+      ],
+      "options": { "quartileMode": "INC" },
+      "expected": {
+        "success": true,
+        "groups": [
+          {
+            "name": "B",
+            "q1": 12.5,
+            "median": 15.0,
+            "q3": 17.5,
+            "mean": 15.0,
+            "whiskerLow": 10.0,
+            "whiskerHigh": 20.0,
+            "outliers": []
+          }
+        ]
+      }
+    },
+    {
+      "name": "exc_n2_error",
+      "groups": [
+        { "name": "B", "values": [10, 20] }
+      ],
+      "options": { "quartileMode": "EXC" },
+      "expected": {
+        "success": false,
+        "errorCode": "IC-E011"
+      }
+    },
+    {
+      "name": "n1_error",
+      "groups": [
+        { "name": "C", "values": [10] }
+      ],
+      "options": { "quartileMode": "INC" },
+      "expected": {
+        "success": false,
+        "errorCode": "IC-E011"
+      }
+    }
+  ]
+}

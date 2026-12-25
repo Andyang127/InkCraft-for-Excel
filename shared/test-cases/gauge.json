@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "chartType": "gauge",
+  "cases": [
+    {
+      "name": "zero_pct_no_thresholds",
+      "input": { "current": 0, "min": 0, "max": 100, "thresholds": [], "pointerWidth": 2 },
+      "expected": {
+        "success": true,
+        "warnings": [],
+        "clampedPct": 0.0,
+        "pointerSlices": [0.0, 2.0, 198.0],
+        "donutSlices": [100.0, 100.0]
+      }
+    },
+    {
+      "name": "mid_pct_3band",
+      "input": { "current": 50, "min": 0, "max": 100, "thresholds": [60, 80], "pointerWidth": 2 },
+      "expected": {
+        "success": true,
+        "warnings": [],
+        "clampedPct": 0.5,
+        "pointerSlices": [49.0, 2.0, 149.0],
+        "donutSlices": [60.0, 20.0, 20.0, 100.0]
+      }
+    },
+    {
+      "name": "full_pct_5band",
+      "input": { "current": 100, "min": 0, "max": 100, "thresholds": [20, 40, 60, 80], "pointerWidth": 2 },
+      "expected": {
+        "success": true,
+        "warnings": [],
+        "clampedPct": 1.0,
+        "pointerSlices": [98.0, 2.0, 100.0],
+        "donutSlices": [20.0, 20.0, 20.0, 20.0, 20.0, 100.0]
+      }
+    },
+    {
+      "name": "clamped_over_max",
+      "input": { "current": 120, "min": 0, "max": 100, "thresholds": [60, 80], "pointerWidth": 2 },
+      "expected": {
+        "success": true,
+        "warnings": ["IC-W001"],
+        "clampedPct": 1.0,
+        "displayValue": 120.0,
+        "pointerSlices": [98.0, 2.0, 100.0]
+      }
+    },
+    {
+      "name": "invalid_bounds",
+      "input": { "current": 50, "min": 100, "max": 50, "thresholds": [], "pointerWidth": 2 },
+      "expected": { "success": false, "errorCode": "IC-E002" }
+    },
+    {
+      "name": "invalid_thresholds",
+      "input": { "current": 50, "min": 0, "max": 100, "thresholds": [80, 60], "pointerWidth": 2 },
+      "expected": { "success": false, "errorCode": "IC-E002" }
+    }
+  ]
+}

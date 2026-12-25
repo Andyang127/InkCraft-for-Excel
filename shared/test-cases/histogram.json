@@ -1,0 +1,73 @@
+{
+  "schemaVersion": 1,
+  "chartType": "histogram",
+  "cases": [
+    {
+      "name": "scott_normal",
+      "values": [10, 12, 13, 14, 15, 15, 16, 17, 18, 20],
+      "options": { "mode": "autoScott" },
+      "expected": {
+        "success": true,
+        "warnings": [],
+        "binCount": 3,
+        "binWidth": 4.768899254442577,
+        "counts": [4, 5, 1]
+      }
+    },
+    {
+      "name": "manual_bin_count",
+      "values": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "options": { "mode": "binCount", "binCount": 5 },
+      "expected": {
+        "success": true,
+        "warnings": [],
+        "binCount": 5,
+        "binWidth": 2.0,
+        "counts": [3, 2, 2, 2, 2]
+      }
+    },
+    {
+      "name": "manual_bin_width",
+      "values": [1, 2, 3, 4, 5],
+      "options": { "mode": "binWidth", "binWidth": 2.0 },
+      "expected": {
+        "success": true,
+        "warnings": [],
+        "binCount": 2,
+        "binWidth": 2.0,
+        "counts": [3, 2]
+      }
+    },
+    {
+      "name": "zero_variance",
+      "values": [5, 5, 5, 5],
+      "options": { "mode": "autoScott" },
+      "expected": {
+        "success": true,
+        "warnings": ["IC-W001"],
+        "binCount": 1,
+        "counts": [4]
+      }
+    },
+    {
+      "name": "small_sample_n4",
+      "values": [1, 2, 3, 5],
+      "options": { "mode": "autoScott" },
+      "expected": {
+        "success": true,
+        "warnings": ["IC-W001"],
+        "binCount": 4,
+        "counts": [2, 1, 0, 1]
+      }
+    },
+    {
+      "name": "single_sample_error",
+      "values": [42],
+      "options": { "mode": "autoScott" },
+      "expected": {
+        "success": false,
+        "errorCode": "IC-E011"
+      }
+    }
+  ]
+}

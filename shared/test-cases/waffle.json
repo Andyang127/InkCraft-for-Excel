@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "chartType": "waffle",
+  "cases": [
+    {
+      "name": "zero_pct",
+      "pct": 0.0,
+      "expected": { "success": true, "highlightCount": 0, "bottomLeftValue": 1, "topRightValue": 100 }
+    },
+    {
+      "name": "half_tie_12_5",
+      "pct": 0.125,
+      "expected": { "success": true, "highlightCount": 13, "bottomLeftValue": 1, "topRightValue": 100 }
+    },
+    {
+      "name": "full_pct",
+      "pct": 1.0,
+      "expected": { "success": true, "highlightCount": 100, "bottomLeftValue": 1, "topRightValue": 100 }
+    },
+    {
+      "name": "over_one_error",
+      "pct": 1.2,
+      "expected": { "success": false, "errorCode": "IC-E002" }
+    },
+    {
+      "name": "negative_error",
+      "pct": -0.05,
+      "expected": { "success": false, "errorCode": "IC-E002" }
+    }
+  ]
+}

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "chartType": "mekko",
+  "cases": [
+    {
+      "name": "equal_thirds_largest_remainder",
+      "items": [
+        { "name": "A", "width": 1, "height": 50 },
+        { "name": "B", "width": 1, "height": 80 },
+        { "name": "C", "width": 1, "height": 30 }
+      ],
+      "expected": {
+        "success": true,
+        "warnings": [],
+        "rowAllocations": [34, 33, 33],
+        "totalRows": 100
+      }
+    },
+    {
+      "name": "zero_width_skipped",
+      "items": [
+        { "name": "A", "width": 60, "height": 40 },
+        { "name": "B", "width": 0, "height": 90 },
+        { "name": "C", "width": 40, "height": 70 }
+      ],
+      "expected": {
+        "success": true,
+        "warnings": ["IC-W001"],
+        "activeNames": ["A", "C"],
+        "rowAllocations": [60, 40],
+        "totalRows": 100
+      }
+    },
+    {
+      "name": "negative_height_error",
+      "items": [
+        { "name": "A", "width": 50, "height": -10 },
+        { "name": "B", "width": 50, "height": 20 }
+      ],
+      "expected": { "success": false, "errorCode": "IC-E002" }
+    },
+    {
+      "name": "zero_total_width_error",
+      "items": [
+        { "name": "A", "width": 0, "height": 10 },
+        { "name": "B", "width": 0, "height": 20 }
+      ],
+      "expected": { "success": false, "errorCode": "IC-E011" }
+    }
+  ]
+}

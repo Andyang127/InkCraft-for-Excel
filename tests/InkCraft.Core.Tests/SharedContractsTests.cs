@@ -125,4 +125,25 @@ public class SharedContractsTests
             }
         }
     }
+
+    [TestMethod]
+    public void SharedTestCases_AllEightBenchmarkFilesExistAndParseCleanly()
+    {
+        var dir = Path.Combine(FindRepoRoot(), "shared", "test-cases");
+        var required = new[]
+        {
+            "histogram.json", "boxplot.json", "gauge.json", "bullet.json",
+            "mekko.json", "rose.json", "waffle.json", "panel.json"
+        };
+
+        foreach (var file in required)
+        {
+            var full = Path.Combine(dir, file);
+            Assert.IsTrue(File.Exists(full), $"Missing shared benchmark fixture: {file}");
+            var obj = JObject.Parse(File.ReadAllText(full));
+            Assert.AreEqual(1, (int)obj["schemaVersion"]!, $"{file} must declare schemaVersion: 1.");
+            var cases = (JArray)obj["cases"]!;
+            Assert.IsTrue(cases.Count >= 3, $"{file} must contain at least 3 benchmark cases.");
+        }
+    }
 }

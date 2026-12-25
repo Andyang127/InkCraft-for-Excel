@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "chartType": "rose",
+  "cases": [
+    {
+      "name": "four_sectors_area",
+      "items": [
+        { "name": "Q1", "value": 100 },
+        { "name": "Q2", "value": 25 },
+        { "name": "Q3", "value": 64 },
+        { "name": "Q4", "value": 16 }
+      ],
+      "options": { "scaling": "area", "totalVertices": 360 },
+      "expected": {
+        "success": true,
+        "sectorRadii": [10.0, 5.0, 8.0, 4.0],
+        "totalVertices": 360,
+        "dividerZeroCount": 4
+      }
+    },
+    {
+      "name": "four_sectors_radius",
+      "items": [
+        { "name": "Q1", "value": 100 },
+        { "name": "Q2", "value": 25 },
+        { "name": "Q3", "value": 64 },
+        { "name": "Q4", "value": 16 }
+      ],
+      "options": { "scaling": "radius", "totalVertices": 360 },
+      "expected": {
+        "success": true,
+        "sectorRadii": [100.0, 25.0, 64.0, 16.0],
+        "totalVertices": 360,
+        "dividerZeroCount": 4
+      }
+    },
+    {
+      "name": "negative_error",
+      "items": [
+        { "name": "A", "value": -5 },
+        { "name": "B", "value": 10 }
+      ],
+      "options": { "scaling": "area", "totalVertices": 360 },
+      "expected": { "success": false, "errorCode": "IC-E002" }
+    },
+    {
+      "name": "all_zero_error",
+      "items": [
+        { "name": "A", "value": 0 },
+        { "name": "B", "value": 0 }
+      ],
+      "options": { "scaling": "area", "totalVertices": 360 },
+      "expected": { "success": false, "errorCode": "IC-E011" }
+    }
+  ]
+}
