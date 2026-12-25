@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "slopeCases": [
+    {
+      "id": "slope_rise_fall_flat",
+      "items": [
+        { "name": "华东", "startValue": 120, "endValue": 165 },
+        { "name": "华北", "startValue": 180, "endValue": 145 },
+        { "name": "华南", "startValue": 100, "endValue": 100 }
+      ],
+      "expected": {
+        "success": true,
+        "deltas": [45, -35, 0],
+        "directions": ["up", "down", "flat"]
+      }
+    },
+    {
+      "id": "slope_empty_fails_E011",
+      "items": [],
+      "expected": { "success": false, "errorCode": "IC-E011" }
+    }
+  ],
+  "stepCases": [
+    {
+      "id": "step_after_hv_default",
+      "mode": "step-after",
+      "points": [
+        { "x": 1, "y": 10 },
+        { "x": 2, "y": 25 },
+        { "x": 4, "y": 15 }
+      ],
+      "expected": {
+        "success": true,
+        "xs": [1, 2, 2, 4, 4],
+        "ys": [10, 10, 25, 25, 15]
+      }
+    },
+    {
+      "id": "step_before_vh",
+      "mode": "step-before",
+      "points": [
+        { "x": 1, "y": 10 },
+        { "x": 2, "y": 25 },
+        { "x": 4, "y": 15 }
+      ],
+      "expected": {
+        "success": true,
+        "xs": [1, 1, 2, 2, 4],
+        "ys": [10, 25, 25, 15, 15]
+      }
+    },
+    {
+      "id": "step_single_point_fails_E011",
+      "mode": "step-after",
+      "points": [{ "x": 1, "y": 10 }],
+      "expected": { "success": false, "errorCode": "IC-E011" }
+    }
+  ]
+}
