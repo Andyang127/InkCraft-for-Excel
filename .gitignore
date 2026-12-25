@@ -1,0 +1,22 @@
+# Build artifacts
+bin/
+obj/
+dist/
+installer/Output/
+*.user
+*.suo
+*.cache
+.vs/
+TestResults/
+
+# Node
+node_modules/
+npm-debug.log*
+
+# Superpowers local plugin & ephemeral SDD scratch
+.agents/plugins/superpowers/
+.superpowers/
+
+# OS
+Thumbs.db
+.DS_Store
