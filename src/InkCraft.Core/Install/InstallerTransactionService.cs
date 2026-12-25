@@ -1,0 +1,316 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using Microsoft.Win32;
+
+namespace InkCraft.Core.Install;
+
+public sealed class InstallerOpResult
+{
+    public bool Success { get; set; }
+    public bool RequiresManualRepair { get; set; }
+    public string Message { get; set; } = string.Empty;
+
+    public static InstallerOpResult Ok(string message) => new() { Success = true, Message = message };
+    public static InstallerOpResult Fail(string message, bool manualRepair = false) =>
+        new() { Success = false, RequiresManualRepair = manualRepair, Message = message };
+}
+
+public sealed class InstallerTransactionService
+{
+    public static readonly string[] GuardedHostProcessNames = { "EXCEL", "et", "wps", "wpsoffice" };
+    private readonly Func<IReadOnlyList<string>> _runningHostsProvider;
+
+    public InstallerTransactionService(Func<IReadOnlyList<string>>? runningHostsProvider = null)
+    {
+        _runningHostsProvider = runningHostsProvider ?? DetectRunningHostProcesses;
+    }
+
+    public static IReadOnlyList<string> DetectRunningHostProcesses()
+    {
+        var found = new List<string>();
+        foreach (var procName in GuardedHostProcessNames)
+        {
+            try
+            {
+                if (Process.GetProcessesByName(procName).Length > 0)
+                {
+                    found.Add(procName);
+                }
+            }
+            catch { /* ignore inaccessible process */ }
+        }
+        return found;
+    }
+
+    public static string? ResolveExcelExePath()
+    {
+        string? FromReg(RegistryKey root, string subKey, string? valueName = null)
+        {
+            using var k = root.OpenSubKey(subKey);
+            var val = k?.GetValue(valueName) as string;
+            return !string.IsNullOrWhiteSpace(val) && File.Exists(val) ? val : null;
+        }
+
+        // Priority 1: App Paths\excel.exe
+        var appPath =
+            FromReg(Registry.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\excel.exe") ??
+            FromReg(Registry.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\excel.exe");
+        if (appPath != null) return appPath;
+
+        // Priority 2: ClickToRun Configuration
+        using (var c2r = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Office\ClickToRun\Configuration"))
+        {
+            var clientFolder = c2r?.GetValue("ClientFolder") as string;
+            if (!string.IsNullOrWhiteSpace(clientFolder))
+            {
+                var candidate = Path.Combine(clientFolder, "Office16", "EXCEL.EXE");
+                if (File.Exists(candidate)) return candidate;
+            }
+        }
+
+        // Priority 3: Standard Office 16.0 install roots
+        var fallbacks = new[]
+        {
+            @"C:\Program Files\Microsoft Office\Root\Office16\EXCEL.EXE",
+            @"C:\Program Files (x86)\Microsoft Office\Root\Office16\EXCEL.EXE",
+            @"C:\Program Files\Microsoft Office\Office16\EXCEL.EXE",
+            @"C:\Program Files (x86)\Microsoft Office\Office16\EXCEL.EXE"
+        };
+        return fallbacks.FirstOrDefault(File.Exists);
+    }
+
+    private InstallerOpResult? EnsureHostsClosed()
+    {
+        var running = _runningHostsProvider();
+        if (running.Count > 0)
+        {
+            return InstallerOpResult.Fail(
+                $"检测到宿主进程仍在运行：{string.Join(", ", running)}。请先手动保存并关闭 Excel / WPS 后重试（安装程序严禁强杀进程）。");
+        }
+        return null;
+    }
+
+    public InstallerOpResult InstallExcel(
+        string optionsSubKey,
+        string xllPath,
+        string detectedExcelVersion,
+        PeBitness detectedBitness,
+        string excelExePath,
+        string manifestPath,
+        string appVersion)
+    {
+        var guard = EnsureHostsClosed();
+        if (guard != null) return guard;
+
+        var loadRes = InstallManifestStore.TryLoad(manifestPath);
+        if (loadRes.Status == ManifestLoadStatus.Corrupted)
+        {
+            return InstallerOpResult.Fail(
+                $"install-manifest.json 已损坏（{loadRes.ErrorMessage}），已切换只读修复指引模式，严禁自动修改 OPENx。",
+                manualRepair: true);
+        }
+
+        var existing = ReadStringValues(optionsSubKey);
+        var plan = ExcelOpenRegistryPlanner.PlanRegister(existing, xllPath);
+
+        try
+        {
+            ApplyRegistryPlan(optionsSubKey, plan);
+        }
+        catch (Exception ex)
+        {
+            TryRollbackRegistryPlan(optionsSubKey, plan);
+            return InstallerOpResult.Fail($"写入 Excel 注册表失败并已执行差异回滚：{ex.Message}");
+        }
+
+        try
+        {
+            var manifest = loadRes.Manifest ?? new InstallManifest { ManifestVersion = 1 };
+            manifest.AppVersion = appVersion;
+            manifest.InstalledAt = DateTimeOffset.Now.ToString("O");
+            manifest.Excel = new ExcelInstallRecord
+            {
+                DetectedVersion = detectedExcelVersion,
+                Bitness = detectedBitness,
+                ExePath = excelExePath,
+                OptionsRegPath = @"HKCU\" + optionsSubKey,
+                RegisteredXllPath = Path.GetFullPath(xllPath)
+            };
+            InstallManifestStore.SaveAtomic(manifestPath, manifest);
+            return InstallerOpResult.Ok($"Excel 加载项已注册（{detectedBitness}）：{string.Join(", ", plan.ValuesToSet.Keys)}");
+        }
+        catch (Exception ex)
+        {
+            TryRollbackRegistryPlan(optionsSubKey, plan);
+            return InstallerOpResult.Fail($"保存 install-manifest.json 失败并已回滚注册表：{ex.Message}");
+        }
+    }
+
+    public InstallerOpResult UninstallExcel(string optionsSubKey, string manifestPath)
+    {
+        var guard = EnsureHostsClosed();
+        if (guard != null) return guard;
+
+        var loadRes = InstallManifestStore.TryLoad(manifestPath);
+        if (loadRes.Status == ManifestLoadStatus.Corrupted)
+        {
+            return InstallerOpResult.Fail(
+                $"install-manifest.json 已损坏（{loadRes.ErrorMessage}），进入只读修复指引模式，严禁自动重排 OPENx。",
+                manualRepair: true);
+        }
+
+        if (loadRes.Status == ManifestLoadStatus.Missing || loadRes.Manifest?.Excel == null)
+        {
+            return InstallerOpResult.Ok("未发现已记录的 Excel 注册项，跳过卸载。");
+        }
+
+        var targetXll = loadRes.Manifest.Excel.RegisteredXllPath;
+        var existing = ReadStringValues(optionsSubKey);
+        var plan = ExcelOpenRegistryPlanner.PlanUnregister(existing, targetXll);
+
+        if (plan.MatchedAny)
+        {
+            try
+            {
+                ApplyRegistryPlan(optionsSubKey, plan);
+            }
+            catch (Exception ex)
+            {
+                TryRollbackRegistryPlan(optionsSubKey, plan);
+                return InstallerOpResult.Fail($"卸载 Excel OPENx 失败并已差异回滚：{ex.Message}");
+            }
+        }
+
+        loadRes.Manifest.Excel = null;
+        InstallManifestStore.SaveAtomic(manifestPath, loadRes.Manifest);
+        return InstallerOpResult.Ok("Excel 加载项已安全卸载并完成 OPENx 紧缩重排。");
+    }
+
+    public InstallerOpResult InstallWps(
+        string publishXmlPath,
+        string wpsDistDir,
+        string manifestPath,
+        string appVersion,
+        string? overrideUrl)
+    {
+        var guard = EnsureHostsClosed();
+        if (guard != null) return guard;
+
+        var loadRes = InstallManifestStore.TryLoad(manifestPath);
+        if (loadRes.Status == ManifestLoadStatus.Corrupted)
+        {
+            return InstallerOpResult.Fail(
+                $"install-manifest.json 已损坏（{loadRes.ErrorMessage}），已切至只读修复指引模式。",
+                manualRepair: true);
+        }
+
+        var url = string.IsNullOrWhiteSpace(overrideUrl)
+            ? WpsPublishXmlHelper.ToWpsFileUrl(wpsDistDir)
+            : overrideUrl!;
+        var usesLoopback = url.StartsWith("http://127.0.0.1", StringComparison.OrdinalIgnoreCase);
+
+        var existingXml = File.Exists(publishXmlPath)
+            ? File.ReadAllText(publishXmlPath, Encoding.UTF8)
+            : null;
+        var updatedXml = WpsPublishXmlHelper.Upsert(existingXml, "InkCraft", "et", url, appVersion);
+        WpsPublishXmlHelper.WriteAtomicUtf8NoBom(publishXmlPath, updatedXml);
+
+        var manifest = loadRes.Manifest ?? new InstallManifest { ManifestVersion = 1 };
+        manifest.AppVersion = appVersion;
+        manifest.InstalledAt = DateTimeOffset.Now.ToString("O");
+        manifest.Wps = new WpsInstallRecord
+        {
+            PublishXmlPath = publishXmlPath,
+            PluginName = "InkCraft",
+            PluginUrl = url,
+            UsesLoopback = usesLoopback
+        };
+        InstallManifestStore.SaveAtomic(manifestPath, manifest);
+        return InstallerOpResult.Ok($"WPS publish.xml 已注册：{url}");
+    }
+
+    public InstallerOpResult UninstallWps(string publishXmlPath, string manifestPath)
+    {
+        var guard = EnsureHostsClosed();
+        if (guard != null) return guard;
+
+        var loadRes = InstallManifestStore.TryLoad(manifestPath);
+        if (loadRes.Status == ManifestLoadStatus.Corrupted)
+        {
+            return InstallerOpResult.Fail(
+                $"install-manifest.json 已损坏（{loadRes.ErrorMessage}），已切至只读修复指引模式。",
+                manualRepair: true);
+        }
+
+        if (File.Exists(publishXmlPath))
+        {
+            var existingXml = File.ReadAllText(publishXmlPath, Encoding.UTF8);
+            var cleaned = WpsPublishXmlHelper.Remove(existingXml, "InkCraft");
+            WpsPublishXmlHelper.WriteAtomicUtf8NoBom(publishXmlPath, cleaned);
+        }
+
+        if (loadRes.Manifest != null)
+        {
+            loadRes.Manifest.Wps = null;
+            InstallManifestStore.SaveAtomic(manifestPath, loadRes.Manifest);
+        }
+
+        return InstallerOpResult.Ok("WPS publish.xml 中的 InkCraft 节点已安全移除。");
+    }
+
+    private static Dictionary<string, string> ReadStringValues(string subKey)
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        using var key = Registry.CurrentUser.OpenSubKey(subKey, writable: false);
+        if (key == null) return result;
+
+        foreach (var name in key.GetValueNames())
+        {
+            if (key.GetValue(name) is string str)
+            {
+                result[name] = str;
+            }
+        }
+        return result;
+    }
+
+    private static void ApplyRegistryPlan(string subKey, OpenRegistryPlan plan)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(subKey)
+            ?? throw new InvalidOperationException($"无法打开或创建注册表项 HKCU\\{subKey}");
+
+        foreach (var kvp in plan.ValuesToSet)
+        {
+            key.SetValue(kvp.Key, kvp.Value, RegistryValueKind.String);
+        }
+        foreach (var delKey in plan.KeysToDelete)
+        {
+            key.DeleteValue(delKey, throwOnMissingValue: false);
+        }
+    }
+
+    private static void TryRollbackRegistryPlan(string subKey, OpenRegistryPlan plan)
+    {
+        try
+        {
+            using var key = Registry.CurrentUser.OpenSubKey(subKey, writable: true);
+            if (key == null) return;
+            foreach (var kvp in plan.RollbackValuesToRestore)
+            {
+                key.SetValue(kvp.Key, kvp.Value, RegistryValueKind.String);
+            }
+            foreach (var delKey in plan.RollbackKeysToDelete)
+            {
+                key.DeleteValue(delKey, throwOnMissingValue: false);
+            }
+        }
+        catch
+        {
+            // Best-effort diff rollback
+        }
+    }
+}
