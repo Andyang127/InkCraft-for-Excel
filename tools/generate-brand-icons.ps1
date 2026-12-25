@@ -8,13 +8,13 @@ $ErrorActionPreference = 'Stop'
 $iconsDir = Join-Path $AssetsDir 'icons'
 New-Item -ItemType Directory -Force -Path $iconsDir | Out-Null
 
-$cDark   = [System.Drawing.Color]::FromArgb(255, 0x1F, 0x23, 0x28)
-$cBlue   = [System.Drawing.Color]::FromArgb(255, 0x1F, 0x77, 0xB4)
-$cBlueLt = [System.Drawing.Color]::FromArgb(255, 0x6B, 0xAE, 0xD6)
-$cOrange = [System.Drawing.Color]::FromArgb(255, 0xFF, 0x7F, 0x0E)
-$cRed    = [System.Drawing.Color]::FromArgb(255, 0xD6, 0x27, 0x28)
-$cGreen  = [System.Drawing.Color]::FromArgb(255, 0x00, 0x9E, 0x73)
-$cMuted  = [System.Drawing.Color]::FromArgb(255, 0x8C, 0x95, 0x9F)
+$cDark   = [System.Drawing.Color]::FromArgb(255, 0x2C, 0x35, 0x40)
+$cBlue   = [System.Drawing.Color]::FromArgb(255, 0x2B, 0x88, 0xD8)
+$cBlueLt = [System.Drawing.Color]::FromArgb(255, 0x7A, 0xC1, 0xF5)
+$cOrange = [System.Drawing.Color]::FromArgb(255, 0xE5, 0x87, 0x4F)
+$cRed    = [System.Drawing.Color]::FromArgb(255, 0xD9, 0x53, 0x5F)
+$cGreen  = [System.Drawing.Color]::FromArgb(255, 0x3A, 0xA8, 0x86)
+$cMuted  = [System.Drawing.Color]::FromArgb(255, 0x98, 0xA4, 0xB3)
 $cWhite  = [System.Drawing.Color]::White
 
 function New-RoundedRectPath([float]$x, [float]$y, [float]$w, [float]$h, [float]$r) {
@@ -134,10 +134,10 @@ function Render-RibbonIcon([string]$name, [scriptblock]$drawer) {
     $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
     $g.Clear([System.Drawing.Color]::Transparent)
 
-    # Light rounded card backdrop
-    $cardPath = New-RoundedRectPath 4 4 120 120 20
-    $g.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(245, 0xF6, 0xF8, 0xFA))), $cardPath)
-    $g.DrawPath((New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 0xD0, 0xD7, 0xDE), 4)), $cardPath)
+    # Soft airy WinUI 3 rounded card backdrop
+    $cardPath = New-RoundedRectPath 4 4 120 120 22
+    $g.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(250, 0xF7, 0xFA, 0xFD))), $cardPath)
+    $g.DrawPath((New-Object System.Drawing.Pen([System.Drawing.Color]::FromArgb(255, 0xDC, 0xE4, 0xEE), 4)), $cardPath)
 
     & $drawer $g
     $g.Dispose()

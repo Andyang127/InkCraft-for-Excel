@@ -18,7 +18,7 @@ import { applyWpsUnitScale } from './styling/wpsUnitScaleService';
 import type { WpsAppLike } from './wpsBatchAdapter';
 
 const APP_VERSION = '0.1.0-m2';
-const THEME_CYCLE = ['ink_blue_orange', 'academic_okabe', 'business_slate'];
+const THEME_CYCLE = ['fluent_modern', 'editorial_slate', 'academic_okabe'];
 let themeCycleIdx = 0;
 
 declare global {
@@ -181,8 +181,8 @@ window.OnToggleTaskPane = (): void => {
     return;
   }
   if (!taskPaneInstance) {
-    taskPaneInstance = wps.CreateTaskPane(`${getPluginBaseUrl()}taskpane.html`, '墨语 · 专业图表助手');
-    taskPaneInstance.Width = 330;
+    taskPaneInstance = wps.CreateTaskPane(`${getPluginBaseUrl()}taskpane.html`, '墨语工作台');
+    taskPaneInstance.Width = 340;
     taskPaneInstance.Visible = true;
   } else {
     taskPaneInstance.Visible = !taskPaneInstance.Visible;
@@ -190,7 +190,7 @@ window.OnToggleTaskPane = (): void => {
 };
 
 window.OnZeroYAxis = () =>
-  runGuarded('Y轴归零', (app) => {
+  runGuarded('纵轴归零', (app) => {
     const co = getEmbeddedChart(app);
     if (!co) {
       alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
@@ -255,7 +255,7 @@ window.OnSecondaryAxisColor = () =>
 window.OnCreatePareto = () => createM1Chart('pareto', '排列图');
 window.OnCreateSpc = () => createM1Chart('spc', '控制图 (SPC)');
 window.OnCreateHistogram = () => createM1Chart('histogram', '直方图');
-window.OnCreateBoxplot = () => createM1Chart('boxplot', '箱形图');
+window.OnCreateBoxplot = () => createM1Chart('boxplot', '箱线图');
 window.OnCreateGantt = () => createM1Chart('gantt', '甘特图');
 window.OnCreateDumbbell = () => createM1Chart('dumbbell', '哑铃图');
 window.OnCreateTornado = () => createM1Chart('tornado', '旋风图');
@@ -273,9 +273,9 @@ window.OnCreatePanel = () => createM1Chart('panel', '面板图');
 window.OnOpenWizard = () => {
   const url = `${getPluginBaseUrl()}wizard.html`;
   if (typeof window.wps?.ShowDialog === 'function') {
-    window.wps.ShowDialog(url, '墨语 · 图表选型向导', 760, 520, false);
+    window.wps.ShowDialog(url, '墨语 · 智能图表选型向导', 920, 620, false);
   } else {
-    window.open(url, 'InkCraftWizard', 'width=760,height=520');
+    window.open(url, 'InkCraftWizard', 'width=920,height=620');
   }
 };
 
@@ -307,7 +307,7 @@ function resolveWpsChartOrGroup(sheet: any, co: any): any[] {
 }
 
 window.OnDenoise = () =>
-  runGuarded('一键去噪', (app) => {
+  runGuarded('样式提纯', (app) => {
     const co = getEmbeddedChart(app);
     if (!co) {
       alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
@@ -315,7 +315,7 @@ window.OnDenoise = () =>
     }
     const meta = extractWpsMetadata(String(co.ShapeRange?.AlternativeText ?? ''));
     if (meta?.objectModel === 'RangeVisual') {
-      alert('[IC-E006] 区域微图（华夫饼）不支持一键去噪。');
+      alert('[IC-E006] 区域微图（华夫饼图）不支持样式提纯。');
       return;
     }
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
@@ -325,7 +325,7 @@ window.OnDenoise = () =>
       const targetMeta = extractWpsMetadata(String(target.ShapeRange?.AlternativeText ?? '')) ?? undefined;
       applyWpsOneClickPolish(target, settings.defaultThemeId, targetMeta);
     }
-    alert('已完成出版级一键去噪（已保护辅助系列并保存恢复快照）。');
+    alert('已完成出版级样式提纯（已保护辅助系列并保存恢复快照）。');
   });
 
 window.OnCycleTheme = () =>
@@ -357,14 +357,14 @@ window.OnCycleTheme = () =>
   });
 
 window.OnUnitScale = () =>
-  runGuarded('单位减负', (app) => {
+  runGuarded('量级缩写', (app) => {
     const co = getEmbeddedChart(app);
     if (!co) {
       alert('[IC-E005] 请先选中工作表中的嵌入式图表。');
       return;
     }
     // Important #4: Cancelable prompt so clicking Cancel NEVER mutates the chart!
-    const raw = prompt('请输入无损单位减负格式（输入 K 表示千位，输入 M 表示百万位；点击取消不做修改）：', 'K');
+    const raw = prompt('请输入无损量级缩写格式（输入 K 表示千位，输入 M 表示百万位；点击取消不做修改）：', 'K');
     if (raw === null || !raw.trim()) return;
     const unit = raw.trim().toUpperCase();
     if (unit !== 'K' && unit !== 'M') {
@@ -378,7 +378,7 @@ window.OnUnitScale = () =>
   });
 
 window.OnRestoreStyle = () =>
-  runGuarded('恢复样式', (app) => {
+  runGuarded('撤销样式', (app) => {
     const co = getEmbeddedChart(app);
     if (!co) {
       alert('[IC-E005] 请先选中工作表中的嵌入式图表。');

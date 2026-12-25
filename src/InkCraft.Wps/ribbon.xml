@@ -3,7 +3,7 @@
     <tabs>
       <tab id="ic_tab_main" label="墨语">
         <group id="ic_grp_native" label="原生增强" getVisible="GetVisible">
-          <button id="ic_btn_zero_y" label="Y轴归零" size="large" getImage="GetImage" onAction="OnZeroYAxis" getVisible="GetVisible"/>
+          <button id="ic_btn_zero_y" label="纵轴归零" size="large" getImage="GetImage" onAction="OnZeroYAxis" getVisible="GetVisible"/>
           <button id="ic_btn_bar_reverse" label="条形逆序" size="large" getImage="GetImage" onAction="OnBarReverse" getVisible="GetVisible"/>
           <button id="ic_btn_trend_error" label="趋势误差" size="large" getImage="GetImage" onAction="OnTrendOrErrorBar" getVisible="GetVisible"/>
           <button id="ic_btn_secondary_color" label="次轴同色" size="large" getImage="GetImage" onAction="OnSecondaryAxisColor" getVisible="GetVisible"/>
@@ -11,9 +11,9 @@
 
         <group id="ic_grp_stats" label="统计图表" getVisible="GetVisible">
           <button id="ic_btn_pareto" label="排列图" size="large" getImage="GetImage" onAction="OnCreatePareto" getVisible="GetVisible"/>
-          <button id="ic_btn_spc" label="控制图" size="large" getImage="GetImage" onAction="OnCreateSpc" getVisible="GetVisible"/>
           <button id="ic_btn_histogram" label="直方图" size="large" getImage="GetImage" onAction="OnCreateHistogram" getVisible="GetVisible"/>
-          <button id="ic_btn_boxplot" label="箱形图" size="large" getImage="GetImage" onAction="OnCreateBoxplot" getVisible="GetVisible"/>
+          <button id="ic_btn_boxplot" label="箱线图" size="large" getImage="GetImage" onAction="OnCreateBoxplot" getVisible="GetVisible"/>
+          <button id="ic_btn_spc" label="控制图" size="large" getImage="GetImage" onAction="OnCreateSpc" getVisible="GetVisible"/>
         </group>
 
         <group id="ic_grp_derived" label="衍生图表" getVisible="GetVisible">
@@ -25,24 +25,24 @@
             <button id="ic_btn_lollipop" label="棒棒糖" getImage="GetImage" onAction="OnCreateLollipop" getVisible="GetVisible"/>
             <button id="ic_btn_slope" label="坡度图" getImage="GetImage" onAction="OnCreateSlope" getVisible="GetVisible"/>
             <button id="ic_btn_step" label="阶梯图" getImage="GetImage" onAction="OnCreateStep" getVisible="GetVisible"/>
+            <button id="ic_btn_rose" label="玫瑰图" getImage="GetImage" onAction="OnCreateRose" getVisible="GetVisible"/>
+            <button id="ic_btn_panel" label="面板图" getImage="GetImage" onAction="OnCreatePanel" getVisible="GetVisible"/>
             <button id="ic_btn_bullet" label="子弹图" getImage="GetImage" onAction="OnCreateBullet" getVisible="GetVisible"/>
             <button id="ic_btn_gauge" label="仪表盘" getImage="GetImage" onAction="OnCreateGauge" getVisible="GetVisible"/>
             <button id="ic_btn_mekko" label="不等宽柱" getImage="GetImage" onAction="OnCreateMekko" getVisible="GetVisible"/>
             <button id="ic_btn_waffle" label="华夫饼" getImage="GetImage" onAction="OnCreateWaffle" getVisible="GetVisible"/>
-            <button id="ic_btn_rose" label="玫瑰图" getImage="GetImage" onAction="OnCreateRose" getVisible="GetVisible"/>
-            <button id="ic_btn_panel" label="面板图" getImage="GetImage" onAction="OnCreatePanel" getVisible="GetVisible"/>
           </menu>
         </group>
 
         <group id="ic_grp_audit" label="规范校验" getVisible="GetVisible">
-          <button id="ic_btn_poc_pane" label="侧边窗格" size="large" getImage="GetImage" onAction="OnToggleTaskPane" getVisible="GetVisible"/>
-          <button id="ic_btn_denoise" label="一键去噪" size="large" getImage="GetImage" onAction="OnDenoise" getVisible="GetVisible"/>
+          <button id="ic_btn_poc_pane" label="墨语工作台" size="large" getImage="GetImage" onAction="OnToggleTaskPane" getVisible="GetVisible"/>
+          <button id="ic_btn_denoise" label="样式提纯" size="large" getImage="GetImage" onAction="OnDenoise" getVisible="GetVisible"/>
           <button id="ic_btn_theme" label="主题配色" size="large" getImage="GetImage" onAction="OnCycleTheme" getVisible="GetVisible"/>
-          <button id="ic_btn_unit_scale" label="单位减负" size="large" getImage="GetImage" onAction="OnUnitScale" getVisible="GetVisible"/>
-          <button id="ic_btn_restore_style" label="恢复样式" size="large" getImage="GetImage" onAction="OnRestoreStyle" getVisible="GetVisible"/>
+          <button id="ic_btn_unit_scale" label="量级缩写" size="large" getImage="GetImage" onAction="OnUnitScale" getVisible="GetVisible"/>
+          <button id="ic_btn_restore_style" label="撤销样式" size="large" getImage="GetImage" onAction="OnRestoreStyle" getVisible="GetVisible"/>
         </group>
 
-        <group id="ic_grp_delivery" label="交付关于" getVisible="GetVisible">
+        <group id="ic_grp_delivery" label="交付与关于" getVisible="GetVisible">
           <button id="ic_btn_export" label="导出图片" size="large" getImage="GetImage" onAction="OnExportImage" getVisible="GetVisible"/>
           <button id="ic_btn_wizard" label="选型向导" size="large" getImage="GetImage" onAction="OnOpenWizard" getVisible="GetVisible"/>
           <button id="ic_btn_settings" label="插件设置" size="large" getImage="GetImage" onAction="OnSettings" getVisible="GetVisible"/>

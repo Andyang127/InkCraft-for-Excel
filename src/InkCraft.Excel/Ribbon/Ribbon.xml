@@ -4,50 +4,50 @@
     <tabs>
       <tab id="ic_tab_main" label="墨语">
         <group id="ic_grp_native" label="原生增强" getVisible="GetVisible">
-          <button id="ic_btn_zero_y" label="Y轴归零" size="large" getImage="GetButtonImage" onAction="OnZeroYAxis" getVisible="GetVisible" screentip="强制 Y 轴从 0 开始" supertip="智能识别全正/全负/混合符号数据并保存回滚快照，拒绝 3D/对数/百分比堆积误操作。" />
-          <button id="ic_btn_bar_reverse" label="条形逆序" size="large" getImage="GetButtonImage" onAction="OnBarReverse" getVisible="GetVisible" screentip="2D 条形图分类轴倒序" supertip="将 2D 水平条形图分类轴逆序使第一名置顶；存在负值时自动将标签移至低位防遮挡。" />
-          <button id="ic_btn_trend_error" label="趋势误差" size="large" getImage="GetButtonImage" onAction="OnTrendOrErrorBar" getVisible="GetVisible" screentip="趋势线与误差线" supertip="为 2D 图表添加线性/对数/指数/幂函数/多项式趋势线（含定义域前置校验）或标准差误差线。" />
-          <button id="ic_btn_secondary_color" label="次轴同色" size="large" getImage="GetButtonImage" onAction="OnSecondaryAxisColor" getVisible="GetVisible" screentip="主/次纵轴同色同步" supertip="自动提取主/次坐标轴有效业务序列配色并同步至对应轴线、刻度与标题，忽略辅助系列。" />
+          <button id="ic_btn_zero_y" label="纵轴归零" size="large" getImage="GetButtonImage" onAction="OnZeroYAxis" getVisible="GetVisible" screentip="纵轴零基线校准" supertip="【定位】智能识别主纵轴数据符号，全正置下限为 0、全负确认后置上限为 0，避免截断纵轴造成视觉夸大。&#xA;【规范保障】自动拦截 3D、百分比堆积与对数坐标轴，操作前写入撤销快照。" />
+          <button id="ic_btn_bar_reverse" label="条形逆序" size="large" getImage="GetButtonImage" onAction="OnBarReverse" getVisible="GetVisible" screentip="2D 条形图分类轴逆序" supertip="【定位】将 2D 水平条形图分类轴倒序排列，使首位排名位于视觉最上方。&#xA;【规范保障】绝不误改数值轴标签位置；存在负值时自动将分类标签移至低位避免遮挡。" />
+          <button id="ic_btn_trend_error" label="趋势误差" size="large" getImage="GetButtonImage" onAction="OnTrendOrErrorBar" getVisible="GetVisible" screentip="趋势线与误差线配置" supertip="【定位】支持线性、对数、指数、幂函数、多项式、移动平均趋势线，以及标准差、标准误差、百分比、固定值误差线。&#xA;【规范保障】自动跳过辅助占位系列，执行定义域前置校验并支持一键撤销。" />
+          <button id="ic_btn_secondary_color" label="次轴同色" size="large" getImage="GetButtonImage" onAction="OnSecondaryAxisColor" getVisible="GetVisible" screentip="主次纵轴与序列同色同步" supertip="【定位】提取主/次纵轴业务序列配色，同步至对应轴线、刻度与轴标题，显著降低双轴图阅读成本。&#xA;【规范保障】自动跳过透明占位与参考线系列，操作前记录撤销快照。" />
         </group>
 
         <group id="ic_grp_stats" label="统计图表" getVisible="GetVisible">
-          <button id="ic_btn_pareto" label="排列图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="排列图（帕累托图）" supertip="自动降序合并分类、固定“其他”置右并绘制 0–100% 累计曲线与 80% 基准线。" />
-          <button id="ic_btn_spc" label="控制图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="控制图 (SPC · I-MR)" supertip="按 GB/T 4091 常量绘制单值控制图（UCL/CL/LCL + 越界点标红），可选附加 MR 移动极差副图。" />
-          <button id="ic_btn_histogram" label="直方图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="直方图（COUNTIFS 实时分箱）" supertip="按 Scott 规则自动分箱，生成 Excel 2016 兼容的 COUNTIFS 实时联动直方图。" />
-          <button id="ic_btn_boxplot" label="箱形图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="箱形图（QUARTILE.INC）" supertip="支持负值基线偏移对齐、上下须误差线、均值菱形与 Tukey 离群点。" />
+          <button id="ic_btn_pareto" label="排列图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="帕累托图（排列图 / 二八图）" supertip="【定位】自动降序合并主因分类并叠加 0%–100% 累计占比曲线与 80% 参考线。&#xA;【数据结构】2 列：原因类别 + 频次或金额。" />
+          <button id="ic_btn_histogram" label="直方图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="频数直方图（分布图）" supertip="【定位】按 Scott 规则自动计算箱宽并生成 Excel 2016/WPS 全兼容 COUNTIFS 实时分箱公式。&#xA;【数据结构】1 列：连续数值样本。" />
+          <button id="ic_btn_boxplot" label="箱线图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="箱线图（箱形图 / 四分位图）" supertip="【定位】展示多组中位数、四分位距 (IQR)、上下须与 Tukey 异常离群点，自动处理负值基线偏移。&#xA;【数据结构】多列数值（每列一组）。" />
+          <button id="ic_btn_spc" label="控制图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="单值-移动极差控制图 (I-MR)" supertip="【定位】依据 GB/T 4091 系数绘制控制限 (UCL/CL/LCL) 并标红越界失控点，可选附 MR 副图。&#xA;【数据结构】1–2 列：可选批次标签 + 连续观测值。" />
         </group>
 
         <group id="ic_grp_derived" label="衍生图表" getVisible="GetVisible">
-          <button id="ic_btn_gantt" label="甘特图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="甘特图" supertip="基于任务名、开始日期与工期生成透明占位堆积条形甘特图。" />
-          <button id="ic_btn_dumbbell" label="哑铃图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="哑铃图" supertip="对比前期/后期值变化，实时 MAX(0,...) 误差线连接与空心/实心标记区分。" />
-          <button id="ic_btn_tornado" label="旋风图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="旋风图" supertip="左右对称对比条形图（Overlap 100%、0;0;0 隐藏负号、分类贴左防遮挡）。" />
-          <menu id="ic_menu_more_derived" label="更多衍生" size="large" getImage="GetButtonImage" getVisible="GetVisible" screentip="全部 10 款高阶衍生图表" supertip="包含四象限、棒棒糖、坡度图、阶梯图、子弹图、仪表盘、不等宽柱、华夫饼、玫瑰图与面板图。">
-            <button id="ic_btn_quadrant" label="四象限" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="四象限散点图" />
-            <button id="ic_btn_lollipop" label="棒棒糖" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="棒棒糖图" />
-            <button id="ic_btn_slope" label="坡度图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="坡度图（期初/期末语义升跌色）" />
-            <button id="ic_btn_step" label="阶梯图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="阶梯图（2n-1 节点 hv/vh 阶梯）" />
-            <button id="ic_btn_bullet" label="子弹图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="子弹图（实时 MAX(0,...) KPI 阈值带）" />
-            <button id="ic_btn_gauge" label="仪表盘" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="仪表盘图（半圆三段刻度 + 指针钳位）" />
-            <button id="ic_btn_mekko" label="不等宽柱" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="不等宽柱形图 (Marimekko)" />
-            <button id="ic_btn_waffle" label="华夫饼" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="华夫饼图（10×10 区域微图）" />
-            <button id="ic_btn_rose" label="玫瑰图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="南丁格尔玫瑰图（面积平方根映射）" />
-            <button id="ic_btn_panel" label="面板图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="面板图组（全局锁定统一纵轴）" />
+          <button id="ic_btn_gantt" label="甘特图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="项目甘特图（进度排期图）" supertip="【定位】通过透明前置占位条与任务工期条清晰呈现项目排期与并行阶段。&#xA;【数据结构】3 列：任务名称 + 开始日期/序数 + 工期天数。" />
+          <button id="ic_btn_dumbbell" label="哑铃图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="哑铃图（前后差值对比图）" supertip="【定位】以空心起点、实心终点与水平差值连线清晰呈现期初与期末变化幅度。&#xA;【数据结构】3 列：对比项 + 期初值 + 期末值。" />
+          <button id="ic_btn_tornado" label="旋风图" size="large" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="旋风图（蝴蝶图 / 对称条形图）" supertip="【定位】以零轴为中心左右镜像呈现两组对照指标或敏感性分析，自动隐藏负号并防标签遮挡。&#xA;【数据结构】3 列：类别名称 + 左侧数值 + 右侧数值。" />
+          <menu id="ic_menu_more_derived" label="更多衍生" size="large" getImage="GetButtonImage" getVisible="GetVisible" screentip="10 款高阶衍生专业图表" supertip="涵盖关系定位（四象限、棒棒糖、坡度图）、趋势周期（阶梯图、玫瑰图、面板图）及绩效占比（子弹图、仪表盘、不等宽柱、华夫饼）。">
+            <button id="ic_btn_quadrant" label="四象限" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="四象限散点图（波士顿矩阵图）" />
+            <button id="ic_btn_lollipop" label="棒棒糖" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="棒棒糖图（火柴杆图）" />
+            <button id="ic_btn_slope" label="坡度图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="坡度图（两期趋势对比图）" />
+            <button id="ic_btn_step" label="阶梯图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="阶梯折线图（分档跳变图）" />
+            <button id="ic_btn_rose" label="玫瑰图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="南丁格尔玫瑰图（极区周期图）" />
+            <button id="ic_btn_panel" label="面板图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="小倍数面板图（多子图联动）" />
+            <button id="ic_btn_bullet" label="子弹图" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="子弹图（KPI 靶心绩效图）" />
+            <button id="ic_btn_gauge" label="仪表盘" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="半圆仪表盘（达成率刻度图）" />
+            <button id="ic_btn_mekko" label="不等宽柱" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="不等宽柱形图（Marimekko / 市场格局图）" />
+            <button id="ic_btn_waffle" label="华夫饼" getImage="GetButtonImage" onAction="OnCreateM1Chart" getVisible="GetVisible" screentip="华夫饼微图（十宫格进度图）" />
           </menu>
         </group>
 
         <group id="ic_grp_audit" label="规范校验" getVisible="GetVisible">
-          <button id="ic_btn_poc_pane" label="侧边窗格" size="large" getImage="GetButtonImage" onAction="OnToggleTaskPane" getVisible="GetVisible" screentip="墨语交互式侧边任务窗格" supertip="打开三态任务窗格：选区建图、脏数据无损刷新、角色保护换肤与原生图表 6 项自检。" />
-          <button id="ic_btn_denoise" label="一键去噪" size="large" getImage="GetButtonImage" onAction="OnDenoise" getVisible="GetVisible" screentip="一键去噪（最大化数据墨水比）" supertip="自动保存回滚快照，去除冗余外框与杂色，统一出版级微软雅黑字体与浅灰虚线网格。" />
-          <button id="ic_btn_theme" label="主题配色" size="large" getImage="GetButtonImage" onAction="OnCycleTheme" getVisible="GetVisible" screentip="循环切换色盲友好主题" supertip="在墨语蓝橙、学术 Okabe-Ito 与商业灰阶高亮间切换，严格保护透明占位与参考线系列。" />
-          <button id="ic_btn_unit_scale" label="单位减负" size="large" getImage="GetButtonImage" onAction="OnUnitScale" getVisible="GetVisible" screentip="无损单位减负 (K / M)" supertip="仅修改轴与数据标签自定义格式（0.0,&quot;K&quot; / 0.0,,&quot;M&quot;），绝不修改原单元格数值。" />
-          <button id="ic_btn_restore_style" label="恢复样式" size="large" getImage="GetButtonImage" onAction="OnRestoreStyle" getVisible="GetVisible" screentip="恢复修改前样式" supertip="从 20 槽位跨表隔离 LRU 快照恢复当前图表或整组图表至修改前样式。" />
+          <button id="ic_btn_poc_pane" label="墨语工作台" size="large" getImage="GetButtonImage" onAction="OnToggleTaskPane" getVisible="GetVisible" screentip="墨语智能侧边工作台" supertip="【定位】打开三态交互工作台：选区建图、受控图表脏检测与无损刷新、角色保护换肤及原生图表 6 项规范自检。" />
+          <button id="ic_btn_denoise" label="样式提纯" size="large" getImage="GetButtonImage" onAction="OnDenoise" getVisible="GetVisible" screentip="出版级样式提纯（一键去噪）" supertip="【定位】去除冗余外框与杂乱网格，应用清朗 Fluent 排版层级与微软雅黑字体。&#xA;【规范保障】自动保护透明占位、阈值带与参考线系列，支持一键撤销。" />
+          <button id="ic_btn_theme" label="主题配色" size="large" getImage="GetButtonImage" onAction="OnCycleTheme" getVisible="GetVisible" screentip="循环切换出版级色板主题" supertip="【定位】在「Fluent 现代清朗」「咨询期刊风」「学术色盲友好 (Okabe-Ito)」三套专业主题间一键切换，严格保护辅助系列。" />
+          <button id="ic_btn_unit_scale" label="量级缩写" size="large" getImage="GetButtonImage" onAction="OnUnitScale" getVisible="GetVisible" screentip="无损量级缩写（K / M 单位减负）" supertip="【定位】仅通过自定义数字格式将大数缩写为 K（千）或 M（百万），绝不改动工作表原始单元格数值。" />
+          <button id="ic_btn_restore_style" label="撤销样式" size="large" getImage="GetButtonImage" onAction="OnRestoreStyle" getVisible="GetVisible" screentip="撤销最近一次样式或增强修改" supertip="【定位】从跨表隔离 20 槽位回滚快照恢复图表或整组图表至修改前状态（涵盖提纯、换肤、量级缩写与全部原生增强）。" />
         </group>
 
-        <group id="ic_grp_delivery" label="交付关于" getVisible="GetVisible">
-          <button id="ic_btn_export" label="导出图片" size="large" getImage="GetButtonImage" onAction="OnExportImage" getVisible="GetVisible" screentip="高清 PNG (300 DPI) / 无损 EMF 导出" supertip="通过 CopyPicture + CF_ENHMETAFILE + GDI+ 管线导出无损矢量 EMF 或高分辨率 PNG，不改变原图尺寸。" />
-          <button id="ic_btn_wizard" label="选型向导" size="large" getImage="GetButtonImage" onAction="OnOpenWizard" getVisible="GetVisible" screentip="图表选型向导（7 大分析目的决策树）" supertip="按分析目的与数据场景推荐最合适图表并说明所需列结构，支持一键生成。" />
-          <button id="ic_btn_settings" label="插件设置" size="large" getImage="GetButtonImage" onAction="OnSettings" getVisible="GetVisible" screentip="墨语插件偏好设置" supertip="配置默认辅助区模式、主题配色、导出 DPI（150/300/600）与本地日志级别。" />
-          <button id="ic_btn_about" label="关于墨语" size="large" getImage="GetButtonImage" onAction="OnAbout" getVisible="GetVisible" screentip="关于墨语 · InkCraft" supertip="查看版本信息、纯本地离线隐私承诺与脱敏环境诊断信息。" />
+        <group id="ic_grp_delivery" label="交付与关于" getVisible="GetVisible">
+          <button id="ic_btn_export" label="导出图片" size="large" getImage="GetButtonImage" onAction="OnExportImage" getVisible="GetVisible" screentip="出版级高清 PNG / 无损矢量 EMF 导出" supertip="【定位】通过无损矢量管线导出 150 / 300 / 600 DPI 高清 PNG 或 EMF，支持图表组按原布局无缝拼接，不改变原图尺寸。" />
+          <button id="ic_btn_wizard" label="选型向导" size="large" getImage="GetButtonImage" onAction="OnOpenWizard" getVisible="GetVisible" screentip="智能图表选型向导" supertip="【定位】按 7 大分析目的快速检索与匹配最佳图表，自动感知当前选区列结构，提供数据结构预览与示例数据一键插入。" />
+          <button id="ic_btn_settings" label="插件设置" size="large" getImage="GetButtonImage" onAction="OnSettings" getVisible="GetVisible" screentip="墨语本地偏好设置" supertip="【定位】配置默认辅助区放置模式、出版级主题色板、默认导出 DPI 与本地滚动日志级别（纯本地保存，零联网）。" />
+          <button id="ic_btn_about" label="关于墨语" size="large" getImage="GetButtonImage" onAction="OnAbout" getVisible="GetVisible" screentip="关于墨语 · InkCraft 与环境诊断" supertip="【定位】查看版本信息、纯离线隐私承诺与脱敏环境诊断报告。" />
         </group>
       </tab>
     </tabs>

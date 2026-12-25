@@ -2,13 +2,54 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import ribbonConfig from '../../shared/rules/ribbon-config.json';
+import { FORBIDDEN_USER_COPY } from '../../src/InkCraft.Wps/src/copy/terminologyRegistry';
 import { isRibbonControlVisible } from '../../src/InkCraft.Wps/src/ribbonVisibility';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
-describe('M2 Ribbon Activation, Brand .ico & 31-Icon WPS/Excel Pack', () => {
-  it('activates M2 milestone showing 5 M2 groups and hiding M3 dynamic group', () => {
+describe('M2 Ribbon Activation, UX Order, Professional Copy & 31-Icon Light Fluent Pack', () => {
+  it('activates M2 milestone with UX-ordered professional labels and zero forbidden copy', () => {
     expect(ribbonConfig.activeMilestone).toBe('M2');
+    const configRaw = fs.readFileSync(path.join(REPO_ROOT, 'shared', 'rules', 'ribbon-config.json'), 'utf8');
+    const excelXml = fs.readFileSync(path.join(REPO_ROOT, 'src', 'InkCraft.Excel', 'Ribbon', 'Ribbon.xml'), 'utf8');
+    const wpsXml = fs.readFileSync(path.join(REPO_ROOT, 'src', 'InkCraft.Wps', 'ribbon.xml'), 'utf8');
+
+    for (const bad of FORBIDDEN_USER_COPY) {
+      expect(configRaw, `ribbon-config.json contains forbidden "${bad}"`).not.toContain(bad);
+      expect(excelXml, `Excel Ribbon.xml contains forbidden "${bad}"`).not.toContain(bad);
+      expect(wpsXml, `WPS ribbon.xml contains forbidden "${bad}"`).not.toContain(bad);
+    }
+
+    // Verify professional labels & UX workflow ordering in both Ribbon XMLs
+    for (const xml of [excelXml, wpsXml]) {
+      expect(xml).toContain('label="交付与关于"');
+      expect(xml).toContain('label="纵轴归零"');
+      expect(xml).toContain('label="箱线图"');
+      expect(xml).toContain('label="墨语工作台"');
+      expect(xml).toContain('label="样式提纯"');
+      expect(xml).toContain('label="量级缩写"');
+      expect(xml).toContain('label="撤销样式"');
+
+      // UX Order inside 规范校验: 墨语工作台 -> 样式提纯 -> 主题配色 -> 量级缩写 -> 撤销样式
+      const iPane = xml.indexOf('ic_btn_poc_pane');
+      const iDenoise = xml.indexOf('ic_btn_denoise');
+      const iTheme = xml.indexOf('ic_btn_theme');
+      const iScale = xml.indexOf('ic_btn_unit_scale');
+      const iUndo = xml.indexOf('ic_btn_restore_style');
+      expect(iPane).toBeLessThan(iDenoise);
+      expect(iDenoise).toBeLessThan(iTheme);
+      expect(iTheme).toBeLessThan(iScale);
+      expect(iScale).toBeLessThan(iUndo);
+
+      // UX Order inside 交付与关于: 导出图片 -> 选型向导 -> 插件设置 -> 关于墨语
+      const iExp = xml.indexOf('ic_btn_export');
+      const iWiz = xml.indexOf('ic_btn_wizard');
+      const iSet = xml.indexOf('ic_btn_settings');
+      const iAbt = xml.indexOf('ic_btn_about');
+      expect(iExp).toBeLessThan(iWiz);
+      expect(iWiz).toBeLessThan(iSet);
+      expect(iSet).toBeLessThan(iAbt);
+    }
     // Visible M2 groups & controls (5 groups: 原生增强, 统计图表, 衍生图表, 规范校验, 交付关于)
     for (const id of [
       'ic_grp_native',
