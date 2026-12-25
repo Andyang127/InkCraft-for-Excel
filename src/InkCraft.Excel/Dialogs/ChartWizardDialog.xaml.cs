@@ -1,12 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using InkCraft.Core.Wizard;
+using InkCraft.Excel.UI;
 
 namespace InkCraft.Excel.Dialogs;
 
@@ -19,11 +19,13 @@ public partial class ChartWizardDialog : Window
 
     public string? SelectedChartKey { get; private set; }
     public string? SelectedChartName { get; private set; }
-    public string SelectedAction { get; private set; } = "create"; // "create" | "insertSample"
+    public string SelectedAction { get; private set; } = "create"; // "create" | "insertSample" | "insertSampleAndCreate"
 
     public ChartWizardDialog(SelectionProfile? selectionProfile = null)
     {
         InitializeComponent();
+        Win11WindowChrome.Apply(this, resizable: true, closeOnEscape: true);
+
         _selectionProfile = selectionProfile ?? new SelectionProfile();
         _goals = DecisionTreeEngine.GetGoals();
 
@@ -33,6 +35,12 @@ public partial class ChartWizardDialog : Window
             SelectionInfoBar.Background = (Brush)FindResource("WinUiSuccessBgBrush");
             SelectionInfoText.Foreground = (Brush)FindResource("WinUiSuccessTextBrush");
         }
+
+        var compatibleCount = GetCompatibleCharts().Count;
+        FilterMatchRadio.Content = _selectionProfile.HasSelection
+            ? $"仅看兼容当前选区 ({compatibleCount})"
+            : "仅看兼容当前选区";
+        FilterMatchRadio.IsEnabled = _selectionProfile.HasSelection && compatibleCount > 0;
 
         foreach (var g in _goals)
         {
@@ -44,21 +52,72 @@ public partial class ChartWizardDialog : Window
         }
     }
 
+    private List<ChartRecommendation> GetCompatibleCharts()
+    {
+        if (!_selectionProfile.HasSelection) return new List<ChartRecommendation>();
+        return DecisionTreeEngine.Search(string.Empty)
+            .Where(c => c.CanCreateDirectly && DecisionTreeEngine.EvaluateSelectionMatch(c.Key, _selectionProfile).IsCompatible)
+            .ToList();
+    }
+
+    private void FilterMode_Changed(object sender, RoutedEventArgs e)
+    {
+        if (GoalList == null || BranchList == null) return;
+        if (FilterMatchRadio.IsChecked == true)
+        {
+            GoalList.IsEnabled = false;
+            BranchList.IsEnabled = false;
+            BranchHeaderText.Text = "已按当前选区自动筛选";
+            var hits = GetCompatibleCharts();
+            ChartListHeaderText.Text = $"兼容图表（{hits.Count} 款）";
+            PopulateChartList(hits);
+        }
+        else
+        {
+            GoalList.IsEnabled = true;
+            BranchList.IsEnabled = true;
+            BranchHeaderText.Text = "2. 数据与业务场景";
+            if (!string.IsNullOrWhiteSpace(SearchBox.Text))
+            {
+                ApplySearch(SearchBox.Text.Trim());
+            }
+            else if (GoalList.SelectedIndex >= 0)
+            {
+                PopulateBranches(GoalList.SelectedIndex);
+            }
+        }
+    }
+
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         var q = SearchBox.Text?.Trim() ?? string.Empty;
         ClearSearchBtn.Visibility = string.IsNullOrEmpty(q) ? Visibility.Collapsed : Visibility.Visible;
         if (string.IsNullOrEmpty(q))
         {
-            BranchHeaderText.Text = "2. 数据与业务场景";
-            BranchList.IsEnabled = true;
-            if (GoalList.SelectedIndex >= 0) PopulateBranches(GoalList.SelectedIndex);
+            if (FilterMatchRadio.IsChecked == true)
+            {
+                FilterMode_Changed(sender, e);
+            }
+            else
+            {
+                BranchHeaderText.Text = "2. 数据与业务场景";
+                BranchList.IsEnabled = true;
+                if (GoalList.SelectedIndex >= 0) PopulateBranches(GoalList.SelectedIndex);
+            }
             return;
         }
+        ApplySearch(q);
+    }
 
+    private void ApplySearch(string q)
+    {
         BranchHeaderText.Text = "检索模式（按名称与别名匹配）";
         BranchList.IsEnabled = false;
         var hits = DecisionTreeEngine.Search(q);
+        if (FilterMatchRadio.IsChecked == true)
+        {
+            hits = hits.Where(c => c.CanCreateDirectly && DecisionTreeEngine.EvaluateSelectionMatch(c.Key, _selectionProfile).IsCompatible).ToList();
+        }
         ChartListHeaderText.Text = $"匹配结果（{hits.Count} 项）";
         PopulateChartList(hits);
     }
@@ -71,7 +130,7 @@ public partial class ChartWizardDialog : Window
 
     private void GoalList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (!string.IsNullOrWhiteSpace(SearchBox.Text)) return;
+        if (FilterMatchRadio.IsChecked == true || !string.IsNullOrWhiteSpace(SearchBox.Text)) return;
         PopulateBranches(GoalList.SelectedIndex);
     }
 
@@ -177,15 +236,17 @@ public partial class ChartWizardDialog : Window
         {
             DetailTitle.Text = "未找到匹配图表";
             DetailAliases.Text = string.Empty;
-            DetailSummary.Text = "请尝试其他关键词或从左侧选择分析目的。";
+            DetailSummary.Text = "请尝试其他关键词或切换回「按分析目的浏览」。";
             DetailColumns.Text = string.Empty;
             DetailMatchHint.Text = string.Empty;
             DetailActionHint.Text = string.Empty;
             DetailIcon.Source = null;
+            SchematicPreviewHost.Content = null;
             MatchBadge.Visibility = Visibility.Collapsed;
             SampleTableGrid.Children.Clear();
             CreateBtn.IsEnabled = false;
             InsertSampleBtn.IsEnabled = false;
+            InsertAndCreateBtn.IsEnabled = false;
             return;
         }
 
@@ -195,6 +256,7 @@ public partial class ChartWizardDialog : Window
         DetailColumns.Text = rec.RequiredColumnsHint;
         DetailActionHint.Text = rec.ActionHint;
         DetailIcon.Source = LoadChartIcon(rec.Key);
+        SchematicPreviewHost.Content = ChartSchematicPreview.Build(rec.Key);
 
         var match = DecisionTreeEngine.EvaluateSelectionMatch(rec.Key, _selectionProfile);
         MatchBadge.Visibility = Visibility.Visible;
@@ -209,9 +271,11 @@ public partial class ChartWizardDialog : Window
 
         RenderSampleTable(rec.SampleTable);
 
+        var hasSample = rec.SampleTable.Count >= 2;
         CreateBtn.IsEnabled = rec.CanCreateDirectly;
         CreateBtn.Content = rec.CanCreateDirectly ? $"生成「{rec.Name}」" : "请使用表格原生插入";
-        InsertSampleBtn.IsEnabled = rec.SampleTable.Count >= 2;
+        InsertSampleBtn.IsEnabled = hasSample;
+        InsertAndCreateBtn.IsEnabled = hasSample && rec.CanCreateDirectly;
     }
 
     private void RenderSampleTable(List<List<object>> rows)
@@ -259,56 +323,28 @@ public partial class ChartWizardDialog : Window
         }
     }
 
-    private static BitmapImage? LoadChartIcon(string chartKey)
-    {
-        try
-        {
-            var asm = Assembly.GetExecutingAssembly();
-            var resName = $"InkCraft.Excel.Icons.{chartKey.ToLowerInvariant()}.png";
-            using var stream = asm.GetManifestResourceStream(resName)
-                ?? asm.GetManifestResourceStream("InkCraft.Excel.Icons.wizard.png");
-            if (stream == null) return null;
-            var bmp = new BitmapImage();
-            bmp.BeginInit();
-            bmp.CacheOption = BitmapCacheOption.OnLoad;
-            bmp.StreamSource = stream;
-            bmp.EndInit();
-            bmp.Freeze();
-            return bmp;
-        }
-        catch
-        {
-            return null;
-        }
-    }
+    private static BitmapImage? LoadChartIcon(string chartKey) =>
+        Win11WindowChrome.LoadEmbeddedImage($"{chartKey.ToLowerInvariant()}.png")
+        ?? Win11WindowChrome.LoadEmbeddedImage("wizard.png");
 
-    private void CreateBtn_Click(object sender, RoutedEventArgs e)
+    private void CommitAction(string action, bool requireDirectCreate)
     {
         var idx = ChartList.SelectedIndex;
         if (idx < 0 || idx >= _currentCharts.Count) return;
         var rec = _currentCharts[idx];
-        if (!rec.CanCreateDirectly) return;
+        if (requireDirectCreate && !rec.CanCreateDirectly) return;
+        if (action != "create" && rec.SampleTable.Count < 2) return;
 
         SelectedChartKey = rec.Key;
         SelectedChartName = rec.Name;
-        SelectedAction = "create";
+        SelectedAction = action;
         DialogResult = true;
         Close();
     }
 
-    private void InsertSampleBtn_Click(object sender, RoutedEventArgs e)
-    {
-        var idx = ChartList.SelectedIndex;
-        if (idx < 0 || idx >= _currentCharts.Count) return;
-        var rec = _currentCharts[idx];
-        if (rec.SampleTable.Count < 2) return;
-
-        SelectedChartKey = rec.Key;
-        SelectedChartName = rec.Name;
-        SelectedAction = "insertSample";
-        DialogResult = true;
-        Close();
-    }
+    private void CreateBtn_Click(object sender, RoutedEventArgs e) => CommitAction("create", requireDirectCreate: true);
+    private void InsertSampleBtn_Click(object sender, RoutedEventArgs e) => CommitAction("insertSample", requireDirectCreate: false);
+    private void InsertAndCreateBtn_Click(object sender, RoutedEventArgs e) => CommitAction("insertSampleAndCreate", requireDirectCreate: true);
 
     private void CancelBtn_Click(object sender, RoutedEventArgs e)
     {

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import fixture from '../../shared/test-cases/m2-derived.json';
 import { calculateSlope } from '../../src/InkCraft.Wps/src/charts/slope';
 import { calculateStep } from '../../src/InkCraft.Wps/src/charts/step';
+import { renderChartSchematicSvg } from '../../src/InkCraft.Wps/src/ui/chartSchematicSvg';
 import {
   evaluateWizardSelectionMatch,
   getDecisionTreeGoals,
@@ -49,5 +50,19 @@ describe('M2 Calculators (Slope, Step) & DecisionTreeEngine Parity', () => {
     expect(mismatchBullet.isCompatible).toBe(false);
     const emptyMatch = evaluateWizardSelectionMatch('pareto', { hasSelection: false, totalRows: 0, totalCols: 0, numericCols: 0 });
     expect(emptyMatch.isCompatible).toBe(false);
+  });
+
+  it('renders crisp vector SVG chart schematics for all 17 InkCraft charts plus native fallback', () => {
+    const keys = [
+      'pareto', 'histogram', 'boxplot', 'spc',
+      'gantt', 'dumbbell', 'tornado', 'quadrant', 'lollipop',
+      'slope', 'step', 'bullet', 'gauge', 'mekko', 'waffle', 'rose', 'panel'
+    ];
+    for (const k of keys) {
+      const svg = renderChartSchematicSvg(k);
+      expect(svg, `Missing SVG schematic for ${k}`).toContain('<svg');
+      expect(svg, `Empty SVG schematic for ${k}`).toContain('viewBox="0 0 160 92"');
+    }
+    expect(renderChartSchematicSvg('native_line')).toContain('<svg');
   });
 });

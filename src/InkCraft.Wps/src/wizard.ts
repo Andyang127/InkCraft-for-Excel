@@ -1,5 +1,6 @@
 import { loadWpsSettings } from './config/wpsSettingsStore';
 import { createWpsChartFromSelection, type SupportedChartType } from './engine/wpsChartRefreshEngine';
+import { renderChartSchematicSvg } from './ui/chartSchematicSvg';
 import {
   evaluateWizardSelectionMatch,
   getDecisionTreeGoals,
@@ -59,6 +60,8 @@ function inspectWpsSelection(): SelectionProfile {
 
 function initWizard(): void {
   const searchInput = document.getElementById('searchInput') as HTMLInputElement | null;
+  const btnFilterAll = document.getElementById('btnFilterAll') as HTMLButtonElement | null;
+  const btnFilterMatch = document.getElementById('btnFilterMatch') as HTMLButtonElement | null;
   const infoBar = document.getElementById('selectionInfoBar');
   const goalList = document.getElementById('goalList');
   const branchTitle = document.getElementById('branchTitle');
@@ -72,23 +75,39 @@ function initWizard(): void {
   const detailSummary = document.getElementById('detailSummary');
   const detailCols = document.getElementById('detailCols');
   const detailMatchHint = document.getElementById('detailMatchHint');
+  const schematicHost = document.getElementById('schematicHost');
   const sampleWrap = document.getElementById('sampleTableWrap');
   const detailHint = document.getElementById('detailHint');
   const statusEl = document.getElementById('wizardStatus');
   const btnCreate = document.getElementById('btnCreate') as HTMLButtonElement | null;
   const btnInsertSample = document.getElementById('btnInsertSample') as HTMLButtonElement | null;
+  const btnInsertAndCreate = document.getElementById('btnInsertAndCreate') as HTMLButtonElement | null;
   const btnClose = document.getElementById('btnClose') as HTMLButtonElement | null;
+  const btnTitleClose = document.getElementById('btnTitleClose') as HTMLButtonElement | null;
   if (!goalList || !branchList || !chartList || !btnCreate) return;
 
   let profile = inspectWpsSelection();
+  let matchOnly = false;
+
+  const getCompatibleCharts = () =>
+    profile.hasSelection
+      ? searchWizardCharts('').filter((c) => c.canCreateDirectly && evaluateWizardSelectionMatch(c.key, profile).isCompatible)
+      : [];
+
   const renderSelectionInfoBar = () => {
-    if (!infoBar) return;
-    if (profile.hasSelection) {
-      infoBar.className = 'winui-infobar success';
-      infoBar.textContent = `当前选区 ${profile.address || ''}：${profile.totalRows} 行 × ${profile.totalCols} 列（含 ${profile.numericCols} 列数值）— 已自动标出维度兼容图表。`;
-    } else {
-      infoBar.className = 'winui-infobar';
-      infoBar.textContent = '当前未选中数据区域 — 可先浏览图表结构，或点击左下角「插入标准示例数据」快速体验。';
+    if (infoBar) {
+      if (profile.hasSelection) {
+        infoBar.className = 'winui-infobar success';
+        infoBar.textContent = `当前选区 ${profile.address || ''}：${profile.totalRows} 行 × ${profile.totalCols} 列（含 ${profile.numericCols} 列数值）— 已自动标出维度兼容图表。`;
+      } else {
+        infoBar.className = 'winui-infobar';
+        infoBar.textContent = '当前未选中数据区域 — 可先浏览图表结构，或点击左下角「插入示例并一键生成」快速体验。';
+      }
+    }
+    if (btnFilterMatch) {
+      const n = getCompatibleCharts().length;
+      btnFilterMatch.textContent = profile.hasSelection ? `仅看兼容当前选区 (${n})` : '仅看兼容当前选区';
+      btnFilterMatch.disabled = !profile.hasSelection || n === 0;
     }
   };
   renderSelectionInfoBar();
@@ -122,13 +141,18 @@ function initWizard(): void {
     if (!rec) {
       btnCreate.disabled = true;
       if (btnInsertSample) btnInsertSample.disabled = true;
+      if (btnInsertAndCreate) btnInsertAndCreate.disabled = true;
       if (detailTitle) detailTitle.textContent = '未找到匹配图表';
+      if (schematicHost) schematicHost.innerHTML = '';
       return;
     }
     const match = evaluateWizardSelectionMatch(rec.key, profile);
     if (detailIcon) {
       detailIcon.src = `images/${rec.canCreateDirectly ? rec.key : 'wizard'}.png`;
       detailIcon.onerror = () => { detailIcon.src = 'images/wizard.png'; };
+    }
+    if (schematicHost) {
+      schematicHost.innerHTML = renderChartSchematicSvg(rec.key);
     }
     if (detailTitle) detailTitle.textContent = rec.name;
     if (matchBadge) {
@@ -143,9 +167,11 @@ function initWizard(): void {
     if (detailMatchHint) detailMatchHint.textContent = match.detailHint;
     if (detailHint) detailHint.textContent = rec.actionHint;
     renderSampleTable(rec.sampleTable);
+    const hasSample = rec.sampleTable.length >= 2;
     btnCreate.disabled = !rec.canCreateDirectly;
     btnCreate.textContent = rec.canCreateDirectly ? `生成「${rec.name}」` : '请使用表格原生插入';
-    if (btnInsertSample) btnInsertSample.disabled = rec.sampleTable.length < 2;
+    if (btnInsertSample) btnInsertSample.disabled = !hasSample;
+    if (btnInsertAndCreate) btnInsertAndCreate.disabled = !hasSample || !rec.canCreateDirectly;
   };
 
   const renderChartCards = (charts: ChartRecommendation[]) => {
@@ -219,6 +245,9 @@ function initWizard(): void {
       div.className = 'winui-nav-item' + (idx === selectedGoalIdx ? ' active' : '');
       div.textContent = g.label;
       div.onclick = () => {
+        matchOnly = false;
+        btnFilterAll?.classList.add('active');
+        btnFilterMatch?.classList.remove('active');
         if (searchInput) searchInput.value = '';
         if (branchTitle) branchTitle.textContent = '2. 数据与业务场景';
         selectedGoalIdx = idx;
@@ -231,48 +260,87 @@ function initWizard(): void {
     });
   };
 
-  if (searchInput) {
-    searchInput.oninput = () => {
-      const q = searchInput.value.trim();
-      if (!q) {
-        if (branchTitle) branchTitle.textContent = '2. 数据与业务场景';
-        if (chartListTitle) chartListTitle.textContent = '3. 推荐图表';
-        renderBranches();
-        renderChartCards(goals[selectedGoalIdx]?.branches[selectedBranchIdx]?.charts ?? []);
-        return;
-      }
+  const refreshView = () => {
+    const q = (searchInput?.value ?? '').trim();
+    if (q) {
       if (branchTitle) branchTitle.textContent = '检索模式（按名称与别名匹配）';
-      const hits = searchWizardCharts(q);
+      let hits = searchWizardCharts(q);
+      if (matchOnly) {
+        hits = hits.filter((c) => c.canCreateDirectly && evaluateWizardSelectionMatch(c.key, profile).isCompatible);
+      }
       if (chartListTitle) chartListTitle.textContent = `匹配结果（${hits.length} 项）`;
       renderChartCards(hits);
-    };
+      return;
+    }
+    if (matchOnly) {
+      if (branchTitle) branchTitle.textContent = '已按当前选区自动筛选';
+      const hits = getCompatibleCharts();
+      if (chartListTitle) chartListTitle.textContent = `兼容图表（${hits.length} 款）`;
+      renderChartCards(hits);
+      return;
+    }
+    if (branchTitle) branchTitle.textContent = '2. 数据与业务场景';
+    if (chartListTitle) chartListTitle.textContent = '3. 推荐图表';
+    renderBranches();
+    renderChartCards(goals[selectedGoalIdx]?.branches[selectedBranchIdx]?.charts ?? []);
+  };
+
+  btnFilterAll?.addEventListener('click', () => {
+    matchOnly = false;
+    btnFilterAll.classList.add('active');
+    btnFilterMatch?.classList.remove('active');
+    refreshView();
+  });
+
+  btnFilterMatch?.addEventListener('click', () => {
+    matchOnly = true;
+    btnFilterMatch.classList.add('active');
+    btnFilterAll?.classList.remove('active');
+    refreshView();
+  });
+
+  if (searchInput) {
+    searchInput.oninput = refreshView;
   }
 
-  if (btnInsertSample) {
-    btnInsertSample.onclick = () => {
-      if (!selectedChart || selectedChart.sampleTable.length < 2) return;
-      const app = window.wps?.EtApplication?.() ?? window.Application;
-      const wb = app?.ActiveWorkbook;
-      if (!wb) {
-        if (statusEl) statusEl.textContent = '请先打开工作簿。';
-        return;
+  const insertSample = (alsoCreate: boolean) => {
+    if (!selectedChart || selectedChart.sampleTable.length < 2) return;
+    const app = window.wps?.EtApplication?.() ?? window.Application;
+    const wb = app?.ActiveWorkbook;
+    if (!wb) {
+      if (statusEl) statusEl.textContent = '请先打开工作簿。';
+      return;
+    }
+    try {
+      const ws = wb.Worksheets.Add();
+      const rows = selectedChart.sampleTable.length;
+      const cols = selectedChart.sampleTable[0].length;
+      const rng = ws.Range(ws.Cells.Item(1, 1), ws.Cells.Item(rows, cols));
+      rng.Value2 = selectedChart.sampleTable;
+      rng.Select();
+      profile = inspectWpsSelection();
+      renderSelectionInfoBar();
+      renderDetail(selectedChart);
+      if (alsoCreate && selectedChart.canCreateDirectly) {
+        const { settings } = loadWpsSettings();
+        const res = createWpsChartFromSelection(wb, ws, rng, {
+          chartType: selectedChart.key as SupportedChartType,
+          themeId: settings.defaultThemeId,
+          canvasPreset: settings.defaultCanvasPreset,
+          auxMode: settings.defaultAuxMode === 'sameSheetRight' ? 'sameSheetRight' : 'dedicatedSheet'
+        });
+        if (statusEl) statusEl.textContent = res.success ? res.message : `[${res.errorCode}] ${res.message}`;
+        if (res.success && (!res.warnings || res.warnings.length === 0)) window.close();
+      } else if (statusEl) {
+        statusEl.textContent = `已在新工作表插入「${selectedChart.name}」标准示例数据并自动选中。`;
       }
-      try {
-        const ws = wb.Worksheets.Add();
-        const rows = selectedChart.sampleTable.length;
-        const cols = selectedChart.sampleTable[0].length;
-        const rng = ws.Range(ws.Cells.Item(1, 1), ws.Cells.Item(rows, cols));
-        rng.Value2 = selectedChart.sampleTable;
-        rng.Select();
-        profile = inspectWpsSelection();
-        renderSelectionInfoBar();
-        renderDetail(selectedChart);
-        if (statusEl) statusEl.textContent = `已在新工作表插入「${selectedChart.name}」标准示例数据并自动选中，可直接点击生成。`;
-      } catch (err) {
-        if (statusEl) statusEl.textContent = `插入示例数据失败：${err instanceof Error ? err.message : String(err)}`;
-      }
-    };
-  }
+    } catch (err) {
+      if (statusEl) statusEl.textContent = `插入示例数据失败：${err instanceof Error ? err.message : String(err)}`;
+    }
+  };
+
+  btnInsertSample?.addEventListener('click', () => insertSample(false));
+  btnInsertAndCreate?.addEventListener('click', () => insertSample(true));
 
   btnCreate.onclick = () => {
     if (!selectedChart || !selectedChart.canCreateDirectly) return;
@@ -305,7 +373,12 @@ function initWizard(): void {
     }
   };
 
-  if (btnClose) btnClose.onclick = () => window.close();
+  const closeFn = () => window.close();
+  btnClose?.addEventListener('click', closeFn);
+  btnTitleClose?.addEventListener('click', closeFn);
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeFn();
+  });
 
   renderGoals();
   renderBranches();
