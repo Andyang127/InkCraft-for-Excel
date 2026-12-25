@@ -99,7 +99,7 @@ function normalizeSettings(raw: Partial<WpsInkCraftSettings> | null | undefined)
 
 export function loadWpsSettings(
   ctx: WpsSettingsStoreContext = {}
-): { settings: WpsInkCraftSettings; storageBackend: 'fileSystem' | 'localStorage' | 'default' } {
+): { settings: WpsInkCraftSettings; storageBackend: 'fileSystem' | 'pluginStorage' | 'localStorage' | 'default' } {
   const fs = ctx.fileSystem ?? (typeof window !== 'undefined' ? (window as any).wps?.FileSystem : undefined);
   const path = ctx.settingsPath ?? '';
   if (fs && path) {
@@ -110,7 +110,17 @@ export function loadWpsSettings(
       }
       return { settings: { ...DEFAULT_WPS_SETTINGS }, storageBackend: 'fileSystem' };
     } catch {
-      // fall back to localStorage below
+      // fall back to PluginStorage / localStorage below
+    }
+  }
+
+  const ps = typeof window !== 'undefined' ? (window as any).wps?.PluginStorage : undefined;
+  if (ps && typeof ps.getItem === 'function') {
+    try {
+      const text = ps.getItem(LOCAL_STORAGE_KEY);
+      if (text && text.trim()) return { settings: normalizeSettings(JSON.parse(text)), storageBackend: 'pluginStorage' };
+    } catch {
+      // fall through
     }
   }
 
@@ -131,7 +141,7 @@ export function loadWpsSettings(
 export function saveWpsSettings(
   settings: WpsInkCraftSettings,
   ctx: WpsSettingsStoreContext = {}
-): { success: boolean; storageBackend: 'fileSystem' | 'localStorage' | 'none' } {
+): { success: boolean; storageBackend: 'fileSystem' | 'pluginStorage' | 'localStorage' | 'none' } {
   const normalized = normalizeSettings(settings);
   const json = JSON.stringify(normalized, null, 2);
   const fs = ctx.fileSystem ?? (typeof window !== 'undefined' ? (window as any).wps?.FileSystem : undefined);
@@ -142,7 +152,20 @@ export function saveWpsSettings(
       fs.WriteFile(path, json);
       return { success: true, storageBackend: 'fileSystem' };
     } catch {
-      // fall back to localStorage
+      // fall back to PluginStorage / localStorage
+    }
+  }
+
+  const ps = typeof window !== 'undefined' ? (window as any).wps?.PluginStorage : undefined;
+  if (ps && typeof ps.setItem === 'function') {
+    try {
+      ps.setItem(LOCAL_STORAGE_KEY, json);
+      try {
+        (ctx.localStorage ?? window.localStorage)?.setItem(LOCAL_STORAGE_KEY, json);
+      } catch { /* ignore */ }
+      return { success: true, storageBackend: 'pluginStorage' };
+    } catch {
+      // fall through
     }
   }
 

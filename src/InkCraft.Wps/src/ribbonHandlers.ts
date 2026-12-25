@@ -1,5 +1,6 @@
 import ribbonConfig from '../../../shared/rules/ribbon-config.json';
 import { formatWpsExportFileName, loadWpsSettings } from './config/wpsSettingsStore';
+import { getControlCopy } from './copy/terminologyRegistry';
 import { applyWpsOneClickPolish } from './engine/wpsChartAudit';
 import { createWpsChartFromSelection, type SupportedChartType } from './engine/wpsChartRefreshEngine';
 import {
@@ -48,6 +49,8 @@ declare global {
     OnAddinLoad?: (ribbonUI: unknown) => boolean;
     GetVisible?: (control: { Id?: string; id?: string }) => boolean;
     GetImage?: (control: { Id?: string; id?: string }) => string;
+    GetScreenTip?: (control: { Id?: string; id?: string }) => string;
+    GetSuperTip?: (control: { Id?: string; id?: string }) => string;
     OnToggleTaskPane?: () => void;
     OnZeroYAxis?: () => void;
     OnBarReverse?: () => void;
@@ -159,12 +162,26 @@ function applyWpsSettingsToRuntime() {
 }
 
 function showWpsSuccessFeedback(title: string, message: string, feedbackMode: 'toast' | 'dialog', warnings?: string[]): void {
-  if (feedbackMode === 'dialog' || (warnings && warnings.length > 0)) {
-    showWpsMessageDialog(title, message, 'success', warnings);
-  } else {
-    // Never pop up a bordered ShowDialog window for a lightweight toast; publish to frameless TaskPane toast channel
+  const hasWarnings = Boolean(warnings && warnings.length > 0);
+  // In 'toast' mode, publish to frameless docked TaskPane ONLY when TaskPane is visible;
+  // if TaskPane is closed, never swallow feedback silently — show a crisp WinUI 3 confirmation dialog.
+  if (feedbackMode === 'toast' && !hasWarnings && Boolean(taskPaneInstance?.Visible)) {
     publishWpsToastNotice(title, message);
+  } else {
+    showWpsMessageDialog(title, message, 'success', warnings);
   }
+}
+
+function showWpsActionFeedback(
+  title: string,
+  res: { success: boolean; errorCode?: string; message: string; warnings?: string[] },
+  feedbackMode: 'toast' | 'dialog'
+): void {
+  if (!res.success) {
+    showWpsMessageDialog(title, `[${res.errorCode ?? 'IC-E000'}] ${res.message}`, 'warning', res.warnings);
+    return;
+  }
+  showWpsSuccessFeedback(title, res.message, feedbackMode, res.warnings);
 }
 
 function ensureWpsTaskPaneVisible(tab?: WpsTaskPaneTab): boolean {
@@ -231,14 +248,10 @@ function createM1Chart(chartType: SupportedChartType, label: string): void {
     if (res.success && settings.hideDedicatedAuxSheet && settings.defaultAuxMode === 'dedicatedSheet') {
       tryHideWpsAuxSheet(wb);
     }
-    if (!res.success) {
-      showWpsMessageDialog(`墨语 · ${label}`, `[${res.errorCode}] ${res.message}`, 'warning', res.warnings);
-    } else {
-      showWpsSuccessFeedback(`墨语 · ${label}`, res.message, settings.successFeedbackMode, res.warnings);
+    if (res.success && settings.autoOpenTaskPaneOnCreate) {
+      ensureWpsTaskPaneVisible('workbench');
     }
-    if (res.success && settings.autoOpenTaskPaneOnCreate && typeof window.OnToggleTaskPane === 'function' && !taskPaneInstance?.Visible) {
-      window.OnToggleTaskPane();
-    }
+    showWpsActionFeedback(`墨语 · ${label}`, res, settings.successFeedbackMode);
   });
 }
 
@@ -264,6 +277,12 @@ window.GetVisible = (control: { Id?: string; id?: string }): boolean =>
 window.GetImage = (control: { Id?: string; id?: string }): string =>
   resolveWpsControlImage(control?.Id ?? control?.id);
 
+window.GetScreenTip = (control: { Id?: string; id?: string }): string =>
+  getControlCopy(control?.Id ?? control?.id ?? '')?.screenTip ?? '';
+
+window.GetSuperTip = (control: { Id?: string; id?: string }): string =>
+  getControlCopy(control?.Id ?? control?.id ?? '')?.superTip ?? '';
+
 window.OnToggleTaskPane = (): void => {
   const wps = window.wps;
   if (!wps || typeof wps.CreateTaskPane !== 'function') {
@@ -287,6 +306,7 @@ window.OnZeroYAxis = () =>
       showWpsMessageDialog('墨语 · 纵轴归零', '[IC-E005] 请先选中工作表中的嵌入式图表。', 'warning');
       return;
     }
+    const settings = applyWpsSettingsToRuntime();
     const res = zeroWpsYAxis(app.ActiveWorkbook, app.ActiveSheet, co, () =>
       showWpsConfirmDialog(
         '墨语 · 纵轴归零',
@@ -296,7 +316,7 @@ window.OnZeroYAxis = () =>
         '保持不变'
       )
     );
-    showWpsMessageDialog('墨语 · 纵轴归零', res.success ? res.message : `[${res.errorCode}] ${res.message}`, res.success ? 'success' : 'warning');
+    showWpsActionFeedback('墨语 · 纵轴归零', res, settings.successFeedbackMode);
   });
 
 window.OnBarReverse = () =>
@@ -306,11 +326,17 @@ window.OnBarReverse = () =>
       showWpsMessageDialog('墨语 · 条形逆序', '[IC-E005] 请先选中工作表中的 2D 条形图。', 'warning');
       return;
     }
+    const settings = applyWpsSettingsToRuntime();
     const res = reverseWpsBarCategories(app.ActiveWorkbook, app.ActiveSheet, co);
-    showWpsMessageDialog('墨语 · 条形逆序', res.success ? res.message : `[${res.errorCode}] ${res.message}`, res.success ? 'success' : 'warning');
+    showWpsActionFeedback('墨语 · 条形逆序', res, settings.successFeedbackMode);
   });
 
 window.OnTrendOrErrorBar = () => {
+  const app = window.wps?.EtApplication?.();
+  if (!app || !getEmbeddedChart(app)) {
+    showWpsMessageDialog('墨语 · 趋势误差', '[IC-E005] 请先选中工作表中的嵌入式图表。', 'warning');
+    return;
+  }
   const url = `${getPluginBaseUrl()}trend-error.html`;
   if (typeof window.wps?.ShowDialog === 'function') {
     window.wps.ShowDialog(url, '墨语 · 趋势线与误差线', 460, 410, true);
@@ -326,8 +352,9 @@ window.OnSecondaryAxisColor = () =>
       showWpsMessageDialog('墨语 · 次轴同色', '[IC-E005] 请先选中包含次坐标轴的嵌入式图表。', 'warning');
       return;
     }
+    const settings = applyWpsSettingsToRuntime();
     const res = syncWpsSecondaryAxisColor(app.ActiveWorkbook, app.ActiveSheet, co);
-    showWpsMessageDialog('墨语 · 次轴同色', res.success ? res.message : `[${res.errorCode}] ${res.message}`, res.success ? 'success' : 'warning');
+    showWpsActionFeedback('墨语 · 次轴同色', res, settings.successFeedbackMode);
   });
 
 window.OnCreatePareto = () => createM1Chart('pareto', '排列图');
@@ -442,10 +469,11 @@ window.OnUnitScale = () =>
       ]
     );
     if (picked !== 'K' && picked !== 'M') return;
+    const settings = applyWpsSettingsToRuntime();
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
     captureAndRestoreWpsStyle.capture(globalWpsStyleSnapshotStore, key, co, app.ActiveSheet);
     const res = applyWpsUnitScale(co, picked);
-    showWpsMessageDialog('墨语 · 量级缩写', res.success ? res.message : `[${res.errorCode}] ${res.message}`, res.success ? 'success' : 'warning');
+    showWpsActionFeedback('墨语 · 量级缩写', res, settings.successFeedbackMode);
   });
 
 window.OnRestoreStyle = () =>
@@ -455,9 +483,10 @@ window.OnRestoreStyle = () =>
       showWpsMessageDialog('墨语 · 撤销样式', '[IC-E005] 请先选中工作表中的嵌入式图表。', 'warning');
       return;
     }
+    const settings = applyWpsSettingsToRuntime();
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
     const res = captureAndRestoreWpsStyle.restore(globalWpsStyleSnapshotStore, key, co, app.ActiveSheet);
-    showWpsMessageDialog('墨语 · 撤销样式', res.success ? res.message : `[${res.errorCode}] ${res.message}`, res.success ? 'success' : 'warning');
+    showWpsActionFeedback('墨语 · 撤销样式', res, settings.successFeedbackMode);
   });
 
 window.OnExportImage = () =>

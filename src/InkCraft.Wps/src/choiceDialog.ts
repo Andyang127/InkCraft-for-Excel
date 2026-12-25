@@ -1,4 +1,6 @@
 import {
+  readBridgeItem,
+  writeBridgeItem,
   WPS_DIALOG_REQ_KEY,
   WPS_DIALOG_RES_KEY,
   type WpsChoiceDialogRequest,
@@ -7,16 +9,13 @@ import {
 
 function finish(reqId: string, confirmed: boolean, selectedKey?: string): void {
   const payload: WpsChoiceDialogResult = { id: reqId, confirmed, selectedKey };
-  try {
-    window.localStorage?.setItem(WPS_DIALOG_RES_KEY, JSON.stringify(payload));
-  } catch {
-    // ignore
-  }
+  writeBridgeItem(WPS_DIALOG_RES_KEY, payload);
   window.close();
 }
 
 function initChoiceDialog(): void {
-  let req: WpsChoiceDialogRequest = {
+  const loaded = readBridgeItem<WpsChoiceDialogRequest>(WPS_DIALOG_REQ_KEY);
+  const req: WpsChoiceDialogRequest = loaded ?? {
     id: 'fallback',
     title: '墨语 · InkCraft',
     heading: '提示',
@@ -25,12 +24,6 @@ function initChoiceDialog(): void {
     mode: 'message',
     primaryText: '知道了'
   };
-  try {
-    const raw = window.localStorage?.getItem(WPS_DIALOG_REQ_KEY);
-    if (raw) req = JSON.parse(raw) as WpsChoiceDialogRequest;
-  } catch {
-    // ignore
-  }
 
   const titleBar = document.getElementById('titleBarText');
   const iconBox = document.getElementById('iconBox');

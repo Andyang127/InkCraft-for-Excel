@@ -1,5 +1,5 @@
 import { exportWpsChart } from './export/wpsChartExportService';
-import { WPS_EXPORT_REQ_KEY } from './ui/wpsDialogBridge';
+import { readBridgeItem, WPS_EXPORT_REQ_KEY } from './ui/wpsDialogBridge';
 
 function initExportDialog(): void {
   const txtPath = document.getElementById('txtPath') as HTMLInputElement | null;
@@ -8,16 +8,8 @@ function initExportDialog(): void {
   const btnCancel = document.getElementById('btnCancel') as HTMLButtonElement | null;
   const btnClose = document.getElementById('btnTitleClose') as HTMLButtonElement | null;
 
-  let defaultPath = 'C:\\Users\\Public\\InkCraft_Chart.png';
-  try {
-    const raw = window.localStorage?.getItem(WPS_EXPORT_REQ_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as { defaultPath?: string };
-      if (parsed.defaultPath) defaultPath = parsed.defaultPath;
-    }
-  } catch {
-    // ignore
-  }
+  const parsed = readBridgeItem<{ defaultPath?: string }>(WPS_EXPORT_REQ_KEY);
+  const defaultPath = parsed?.defaultPath || 'C:\\Users\\Public\\InkCraft_Chart.png';
   if (txtPath) txtPath.value = defaultPath;
 
   const setStatus = (text: string, kind: 'success' | 'error') => {

@@ -191,4 +191,38 @@ describe('Task 2: WinUI 3 Fluent 2 Theme & Copy Cleanliness Guard (Excel WPF + W
     const chromeCs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Excel/UI/Win11WindowChrome.cs'), 'utf8');
     expect(chromeCs).toContain('new Thickness(0)');
   });
+
+  it('enforces complete Ribbon tooltips on BOTH Excel & WPS, WPS PluginStorage IPC, non-silent feedback, and Excel host-anchored Toast', () => {
+    // 1. Both Excel Ribbon.xml and WPS ribbon.xml must have screentip AND supertip on every button & menu
+    for (const rel of ['src/InkCraft.Excel/Ribbon/Ribbon.xml', 'src/InkCraft.Wps/ribbon.xml']) {
+      const xml = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+      const controls = Array.from(xml.matchAll(/<(button|menu)\s+([^>]+)>/g));
+      expect(controls.length, `${rel} should declare at least 25 controls`).toBeGreaterThanOrEqual(25);
+      for (const m of controls) {
+        const attrs = m[2];
+        const id = /id="([^"]+)"/.exec(attrs)?.[1] ?? 'unknown';
+        expect(attrs, `${rel} control ${id} missing screentip`).toMatch(/\bscreentip="[^"]+"/);
+        expect(attrs, `${rel} control ${id} missing supertip`).toMatch(/\bsupertip="[^"]+"/);
+      }
+    }
+
+    // 2. WPS cross-window dialog bridge & settings store must prioritize window.wps.PluginStorage over localStorage (file:// isolation fix)
+    const bridgeTs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Wps/src/ui/wpsDialogBridge.ts'), 'utf8');
+    expect(bridgeTs).toContain('PluginStorage');
+    expect(bridgeTs).toContain('readBridgeItem');
+    expect(bridgeTs).toContain('writeBridgeItem');
+
+    const wpsSettingsStoreTs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Wps/src/config/wpsSettingsStore.ts'), 'utf8');
+    expect(wpsSettingsStoreTs).toContain('PluginStorage');
+
+    // 3. WPS ribbonHandlers must never drop success feedback silently when TaskPane is closed, and must guard OnTrendOrErrorBar
+    const ribbonHandlersTs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Wps/src/ribbonHandlers.ts'), 'utf8');
+    expect(ribbonHandlersTs).toContain('taskPaneInstance?.Visible');
+    expect(ribbonHandlersTs).toContain('showWpsActionFeedback');
+
+    // 4. Excel WinUiToastWindow must anchor inside active Excel window via GetWindowRect & attach Excel owner
+    const toastCs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Excel/UI/WinUiToastWindow.xaml.cs'), 'utf8');
+    expect(toastCs).toContain('GetWindowRect');
+    expect(toastCs).toContain('attachExcelOwner: true');
+  });
 });

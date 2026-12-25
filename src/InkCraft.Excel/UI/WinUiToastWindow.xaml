@@ -1,14 +1,16 @@
 <Window x:Class="InkCraft.Excel.UI.WinUiToastWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Width="350"
+        Width="376"
         SizeToContent="Height"
         WindowStyle="None"
         ResizeMode="NoResize"
+        WindowStartupLocation="Manual"
         ShowInTaskbar="False"
         ShowActivated="False"
         Topmost="True"
-        Background="#FFFFFF"
+        Background="#F3FBF7"
+        Cursor="Hand"
         MouseLeftButtonUp="Window_MouseLeftButtonUp">
     <Window.Resources>
         <ResourceDictionary>
@@ -18,17 +20,20 @@
         </ResourceDictionary>
     </Window.Resources>
 
-    <Border BorderBrush="{StaticResource WinUiBorderHoverBrush}" BorderThickness="1" CornerRadius="8" Background="#FFFFFF" Padding="14,11">
+    <Border x:Name="CardRoot" BorderBrush="#B7E4CE" BorderThickness="1" CornerRadius="8" Background="#F3FBF7" Padding="14,11">
         <DockPanel>
-            <Border x:Name="AccentStripe" Width="4" CornerRadius="2" Background="{StaticResource WinUiSuccessTextBrush}"
-                    DockPanel.Dock="Left" Margin="0,1,11,1" />
+            <Border x:Name="IconCircle" Width="26" Height="26" CornerRadius="13" Background="{StaticResource WinUiSuccessTextBrush}"
+                    DockPanel.Dock="Left" Margin="0,1,11,0" VerticalAlignment="Top">
+                <TextBlock x:Name="IconGlyph" Text="✓" FontSize="13" FontWeight="Bold" Foreground="White"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+            </Border>
             <StackPanel>
                 <DockPanel>
                     <TextBlock x:Name="ToastTitle" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource WinUiTextPrimaryBrush}" />
                     <TextBlock Text="点击关闭" FontSize="10" Foreground="{StaticResource WinUiTextMutedBrush}"
                                HorizontalAlignment="Right" VerticalAlignment="Center" />
                 </DockPanel>
-                <TextBlock x:Name="ToastBody" FontSize="11.5" Foreground="{StaticResource WinUiTextSecondaryBrush}"
+                <TextBlock x:Name="ToastBody" FontSize="12" Foreground="{StaticResource WinUiTextSecondaryBrush}"
                            TextWrapping="Wrap" Margin="0,3,0,0" />
             </StackPanel>
         </DockPanel>

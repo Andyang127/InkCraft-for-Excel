@@ -18,6 +18,7 @@ import { applyWpsRenderPreferences, restyleWpsChart } from './styling/wpsChartTh
 import { captureAndRestoreWpsStyle, globalWpsStyleSnapshotStore } from './styling/wpsStyleRollbackManager';
 import { resolveTaskPaneViewState, type TaskPaneViewState } from './taskpaneState';
 import {
+  readBridgeItem,
   WPS_TASKPANE_TAB_KEY,
   WPS_TOAST_KEY,
   type WpsTaskPaneTab,
@@ -121,27 +122,17 @@ function switchTab(tab: WpsTaskPaneTab): void {
 }
 
 function pollExternalSignals(): void {
-  try {
-    const tabRaw = window.localStorage?.getItem(WPS_TASKPANE_TAB_KEY);
-    if (tabRaw) {
-      const req = JSON.parse(tabRaw) as WpsTaskPaneTabRequest;
-      if (req && req.timestamp > lastHandledTabTs && (req.tab === 'workbench' || req.tab === 'settings' || req.tab === 'about')) {
-        lastHandledTabTs = req.timestamp;
-        switchTab(req.tab);
-      }
-    }
-  } catch { /* ignore */ }
+  const req = readBridgeItem<WpsTaskPaneTabRequest>(WPS_TASKPANE_TAB_KEY);
+  if (req && req.timestamp > lastHandledTabTs && (req.tab === 'workbench' || req.tab === 'settings' || req.tab === 'about')) {
+    lastHandledTabTs = req.timestamp;
+    switchTab(req.tab);
+  }
 
-  try {
-    const toastRaw = window.localStorage?.getItem(WPS_TOAST_KEY);
-    if (toastRaw) {
-      const payload = JSON.parse(toastRaw) as WpsToastPayload;
-      if (payload && payload.id && payload.id !== lastHandledToastId && Date.now() - payload.timestamp < 8000) {
-        lastHandledToastId = payload.id;
-        showInPaneToast(payload.title, payload.body);
-      }
-    }
-  } catch { /* ignore */ }
+  const payload = readBridgeItem<WpsToastPayload>(WPS_TOAST_KEY);
+  if (payload && payload.id && payload.id !== lastHandledToastId && Date.now() - payload.timestamp < 8000) {
+    lastHandledToastId = payload.id;
+    showInPaneToast(payload.title, payload.body);
+  }
 }
 
 function renderState(state: TaskPaneViewState, elapsedMs: number): void {

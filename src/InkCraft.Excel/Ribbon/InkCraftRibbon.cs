@@ -133,12 +133,27 @@ public sealed class InkCraftRibbon : ExcelRibbon
         }
     }
 
-    public void OnToggleTaskPane(IRibbonControl control) => PocTaskPaneHost.Toggle();
+    private void ExecuteRibbonSafe(string title, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"{title} unhandled error: {ex.Message}");
+            WinUiDialogService.ShowError($"墨语 · {title}", $"执行失败：{ex.Message}");
+        }
+    }
+
+    public void OnToggleTaskPane(IRibbonControl control) =>
+        ExecuteRibbonSafe("墨语工作台", () => PocTaskPaneHost.Toggle());
 
     public void OnCreateM1Chart(IRibbonControl control)
     {
         if (control == null || !ControlChartMap.TryGetValue(control.Id, out var chartType)) return;
-        CreateChartByType(chartType);
+        var label = TerminologyRegistry.GetChartTerm(chartType)?.CanonicalName ?? chartType;
+        ExecuteRibbonSafe(label, () => CreateChartByType(chartType));
     }
 
     private static void ApplySettingsToRuntime(InkCraftSettings settings)

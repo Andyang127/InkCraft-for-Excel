@@ -54,24 +54,57 @@ function getPluginBaseUrl(): string {
   return href.substring(0, href.lastIndexOf('/') + 1);
 }
 
-function writeStorage(key: string, payload: unknown): void {
+export function writeBridgeItem(key: string, payload: unknown): void {
+  const json = JSON.stringify(payload);
   try {
-    window.localStorage?.setItem(key, JSON.stringify(payload));
+    window.wps?.PluginStorage?.setItem(key, json);
   } catch {
-    // ignore in restricted environments
+    // ignore if PluginStorage unavailable
+  }
+  try {
+    window.localStorage?.setItem(key, json);
+  } catch {
+    // ignore in file:// restricted environments
+  }
+}
+
+export function readBridgeItem<T>(key: string): T | null {
+  try {
+    const rawPlugin = window.wps?.PluginStorage?.getItem(key);
+    if (rawPlugin && rawPlugin.trim()) {
+      return JSON.parse(rawPlugin) as T;
+    }
+  } catch {
+    // fall through to localStorage
+  }
+  try {
+    const rawLocal = window.localStorage?.getItem(key);
+    if (rawLocal && rawLocal.trim()) {
+      return JSON.parse(rawLocal) as T;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function removeBridgeItem(key: string): void {
+  try {
+    window.wps?.PluginStorage?.setItem(key, '');
+  } catch {
+    // ignore
+  }
+  try {
+    window.localStorage?.removeItem(key);
+  } catch {
+    // ignore
   }
 }
 
 function readAndClearResult<T>(key: string, expectedId: string): T | null {
-  try {
-    const raw = window.localStorage?.getItem(key);
-    window.localStorage?.removeItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as T & { id?: string };
-    if (parsed && parsed.id === expectedId) return parsed;
-  } catch {
-    // ignore
-  }
+  const parsed = readBridgeItem<T & { id?: string }>(key);
+  removeBridgeItem(key);
+  if (parsed && parsed.id === expectedId) return parsed;
   return null;
 }
 
@@ -89,7 +122,7 @@ export function publishWpsToastNotice(title: string, body: string): void {
     body,
     timestamp: Date.now()
   };
-  writeStorage(WPS_TOAST_KEY, payload);
+  writeBridgeItem(WPS_TOAST_KEY, payload);
 }
 
 export function requestWpsTaskPaneTab(tab: WpsTaskPaneTab): void {
@@ -97,7 +130,7 @@ export function requestWpsTaskPaneTab(tab: WpsTaskPaneTab): void {
     tab,
     timestamp: Date.now()
   };
-  writeStorage(WPS_TASKPANE_TAB_KEY, payload);
+  writeBridgeItem(WPS_TASKPANE_TAB_KEY, payload);
 }
 
 export function showWpsMessageDialog(
@@ -117,7 +150,7 @@ export function showWpsMessageDialog(
     primaryText: '知道了',
     warnings
   };
-  writeStorage(WPS_DIALOG_REQ_KEY, req);
+  writeBridgeItem(WPS_DIALOG_REQ_KEY, req);
   showHtmlDialog('choice-dialog.html', title, 440, warnings && warnings.length > 0 ? 320 : 240, true);
 }
 
@@ -141,9 +174,9 @@ export function showWpsConfirmDialog(
     secondaryText,
     isDestructive
   };
-  writeStorage(WPS_DIALOG_REQ_KEY, req);
-  try { window.localStorage?.removeItem(WPS_DIALOG_RES_KEY); } catch { /* ignore */ }
-  const opened = showHtmlDialog('choice-dialog.html', title, 450, 290);
+  writeBridgeItem(WPS_DIALOG_REQ_KEY, req);
+  removeBridgeItem(WPS_DIALOG_RES_KEY);
+  const opened = showHtmlDialog('choice-dialog.html', title, 450, 290, true);
   if (!opened) return false;
   const res = readAndClearResult<WpsChoiceDialogResult>(WPS_DIALOG_RES_KEY, id);
   return Boolean(res?.confirmed);
@@ -167,16 +200,16 @@ export function showWpsChoiceCardsDialog(
     secondaryText: cancelText,
     choices
   };
-  writeStorage(WPS_DIALOG_REQ_KEY, req);
-  try { window.localStorage?.removeItem(WPS_DIALOG_RES_KEY); } catch { /* ignore */ }
+  writeBridgeItem(WPS_DIALOG_REQ_KEY, req);
+  removeBridgeItem(WPS_DIALOG_RES_KEY);
   const estHeight = Math.min(480, 220 + choices.length * 72);
-  const opened = showHtmlDialog('choice-dialog.html', title, 460, estHeight);
+  const opened = showHtmlDialog('choice-dialog.html', title, 460, estHeight, true);
   if (!opened) return null;
   const res = readAndClearResult<WpsChoiceDialogResult>(WPS_DIALOG_RES_KEY, id);
   return res?.confirmed && res.selectedKey ? res.selectedKey : null;
 }
 
 export function openWpsExportDialog(defaultPath: string): void {
-  writeStorage(WPS_EXPORT_REQ_KEY, { defaultPath });
-  showHtmlDialog('export-dialog.html', '墨语 · 导出图表', 470, 330);
+  writeBridgeItem(WPS_EXPORT_REQ_KEY, { defaultPath });
+  showHtmlDialog('export-dialog.html', '墨语 · 导出图表', 470, 330, true);
 }

@@ -22,7 +22,7 @@ public static class WinUiDialogService
         {
             try
             {
-                var toast = new WinUiToastWindow(title, message, WinUiDialogSeverity.Success);
+                var toast = new WinUiToastWindow(title, message, WinUiDialogSeverity.Success, 3600);
                 toast.Show();
                 return;
             }
