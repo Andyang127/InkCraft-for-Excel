@@ -26,20 +26,9 @@
 
 ---
 
-## 2. 桌面交互实测待确认清单（需用户关闭当前运行中的 Excel 后手工复核）
+## 2. 桌面交互实测与后续待办
 
-> **说明**：本机探测时检测到用户桌面正运行 `EXCEL.EXE`（`runningHosts: ["EXCEL"]`）。依据规格书 §9.2「严禁强杀进程」红线，自动化验证阶段未强行关闭用户 Excel，也未在 Excel 运行期间写入生产注册表 `HKCU\Software\Microsoft\Office\16.0\Excel\Options`。
-
-请关闭当前 Excel/WPS 后，运行 [InkCraft-Setup-0.1.0-poc1.exe](../../../installer/Output/InkCraft-Setup-0.1.0-poc1.exe) 完成以下 3 项桌面交互确认，并回填结果以正式关闭批次一门禁：
-
-- [ ] **Excel 交互验证（`PoC-9` + `PoC-6`）**：
-  1. 启动 Excel，确认顶部出现「墨语」选项卡且原有 `FormulaUDF` 插件仍正常共存；
-  2. 点击「规范自检」打开右侧 WPF 任务窗格，切换单元格与图表，确认同步耗时 `< 300 ms` 且 DPI 缩放文字清晰；
-  3. 双击任意单元格进入编辑态（光标闪烁），点击窗格内「手动探活」，确认弹出 `[IC-E012]` 友好提示且 Excel 不崩溃。
-- [ ] **WPS 离线冷启动验证（`PoC-1` + `PoC-6`）**：
-  1. 在未登录会员离线状态下冷启动 WPS 表格 3 次，确认「墨语」选项卡稳定出现；
-  2. 若 `file:///` 路径被 WPS 安全策略拦截，启用 `src/InkCraft.Wps/tools/loopbackServer.ts`（`127.0.0.1` 纯本地回环）重新注册验证并记录结果；
-  3. 点击「规范自检」与「选区探活」，确认 `CreateTaskPane` 与二维数组 `Value2` 批读正常。
-- [ ] **卸载无损验证（`PoC-9`）**：
-  1. 关闭 Excel/WPS 后从系统「应用和功能」卸载 `墨语 · InkCraft`；
-  2. 执行 `InkCraft.InstallerCli.exe probe`，确认 `OPEN = /A "FormulaUDF.UDF"` 完好无损、`OPEN1` 已清除、`publish.xml` 中 `InkCraft` 节点已清除。
+- [x] **Excel & WPS 菜单加载确认（`PoC-1` + `PoC-9`）**：已在本机实测通过——修复 `Ribbon.xml` 的 `QuerySelect` → `DataRefreshAll`、WPS `publish.xml` 补全 `enable="true"` 并部署至 `%APPDATA%\kingsoft\wps\jsaddons\InkCraft_0.1.0\` 后，Excel 与 WPS 均已成功呈现「墨语」选项卡，且卸载正常。
+- [x] **Windows 11 安装/卸载鲁棒性加固（`PoC-9`）**：已完成 Inno Setup 6 中文界面（`ChineseSimplified.isl` + UTF-8 BOM）、`MinVersion=10.0`、`ArchitecturesInstallIn64BitMode=x64compatible`、Win32 `CreateToolhelp32Snapshot` 零 Shell 进程探测、同版本重运行“修复/重新安装 vs 卸载”原生 TaskDialog、升级/降级检测、损坏清单只读保护、以及卸载时可选保留/清除用户配置。
+- [ ] **视觉图标资产待办（后续以 Nano Banana 统一生成）**：WPS 菜单项当前缺少自定义图标与安装包 `.ico` 图标，计划后续统一使用 Nano Banana 生成 `shared/assets/` 图标集与 `InkCraft.ico` 并挂载到 Ribbon 与安装包。
+- [ ] **WPF/WPS 任务窗格交互与编辑态 `IC-E012` 最终复核**：运行新版中文安装包后复核任务窗格高 DPI 缩放、`< 300 ms` 切换同步与编辑态 `IC-E012` 拦截。

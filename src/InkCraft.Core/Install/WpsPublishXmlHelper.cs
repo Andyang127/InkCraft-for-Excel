@@ -110,14 +110,25 @@ public static class WpsPublishXmlHelper
 
         var tmpPath = xmlPath + ".tmp";
         var clean = content.TrimStart('\uFEFF');
-        File.WriteAllText(tmpPath, clean, Utf8NoBom);
-        if (File.Exists(xmlPath))
+        try
         {
-            File.Replace(tmpPath, xmlPath, null);
+            File.WriteAllText(tmpPath, clean, Utf8NoBom);
+            if (File.Exists(xmlPath))
+            {
+                File.Replace(tmpPath, xmlPath, null);
+            }
+            else
+            {
+                File.Move(tmpPath, xmlPath);
+            }
         }
-        else
+        catch
         {
-            File.Move(tmpPath, xmlPath);
+            if (File.Exists(tmpPath))
+            {
+                try { File.Delete(tmpPath); } catch { /* ignore cleanup error */ }
+            }
+            throw;
         }
     }
 

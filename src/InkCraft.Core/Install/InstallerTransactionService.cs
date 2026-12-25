@@ -205,7 +205,7 @@ public sealed class InstallerTransactionService
         }
 
         loadRes.Manifest.Excel = null;
-        InstallManifestStore.SaveAtomic(manifestPath, loadRes.Manifest);
+        SaveOrRemoveEmptyManifest(manifestPath, loadRes.Manifest);
         return InstallerOpResult.Ok("Excel 加载项已安全卸载并完成 OPENx 紧缩重排。");
     }
 
@@ -326,10 +326,23 @@ public sealed class InstallerTransactionService
         if (loadRes.Manifest != null)
         {
             loadRes.Manifest.Wps = null;
-            InstallManifestStore.SaveAtomic(manifestPath, loadRes.Manifest);
+            SaveOrRemoveEmptyManifest(manifestPath, loadRes.Manifest);
         }
 
         return InstallerOpResult.Ok("WPS publish.xml 中的 InkCraft 节点及离线插件目录已安全移除。");
+    }
+
+    private static void SaveOrRemoveEmptyManifest(string manifestPath, InstallManifest manifest)
+    {
+        if (manifest.Excel == null && manifest.Wps == null)
+        {
+            if (File.Exists(manifestPath))
+            {
+                File.Delete(manifestPath);
+            }
+            return;
+        }
+        InstallManifestStore.SaveAtomic(manifestPath, manifest);
     }
 
     private static void CopyDirectoryRecursive(string sourceDir, string targetDir)
