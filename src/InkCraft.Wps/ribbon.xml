@@ -2,17 +2,35 @@
   <ribbon startFromScratch="false">
     <tabs>
       <tab id="ic_tab_main" label="墨语">
-        <group id="ic_grp_audit" label="规范校验" getVisible="GetVisible">
-          <button id="ic_btn_poc_pane" label="规范自检" size="large" onAction="OnToggleTaskPane" getVisible="GetVisible"/>
+        <group id="ic_grp_stats" label="统计图表" getVisible="GetVisible">
+          <button id="ic_btn_pareto" label="排列图" size="large" image="assets/icons/pareto.png" onAction="OnCreatePareto" getVisible="GetVisible"/>
+          <button id="ic_btn_spc" label="控制图" size="large" image="assets/icons/spc.png" onAction="OnCreateSpc" getVisible="GetVisible"/>
+          <button id="ic_btn_histogram" label="直方图" size="large" image="assets/icons/histogram.png" onAction="OnCreateHistogram" getVisible="GetVisible"/>
+          <button id="ic_btn_boxplot" label="箱形图" size="large" image="assets/icons/boxplot.png" onAction="OnCreateBoxplot" getVisible="GetVisible"/>
         </group>
-        <group id="ic_grp_delivery" label="交付关于" getVisible="GetVisible">
-          <button id="ic_btn_poc_inspect" label="选区探活" size="large" onAction="OnInspectSelection" getVisible="GetVisible"/>
-          <menu id="ic_menu_poc2" label="探针验证" size="large" getVisible="GetVisible">
-            <button id="ic_btn_poc2_stats" label="PoC-2 统计图" onAction="OnRunPoc2Stats" getVisible="GetVisible"/>
-            <button id="ic_btn_poc3_prims" label="PoC-3 误差格式" onAction="OnRunPoc3Primitives" getVisible="GetVisible"/>
-            <button id="ic_btn_poc8_derived" label="PoC-8 衍生门禁" onAction="OnRunPoc8Derived" getVisible="GetVisible"/>
+
+        <group id="ic_grp_derived" label="衍生图表" getVisible="GetVisible">
+          <button id="ic_btn_gantt" label="甘特图" size="large" image="assets/icons/gantt.png" onAction="OnCreateGantt" getVisible="GetVisible"/>
+          <button id="ic_btn_dumbbell" label="哑铃图" size="large" image="assets/icons/dumbbell.png" onAction="OnCreateDumbbell" getVisible="GetVisible"/>
+          <button id="ic_btn_tornado" label="旋风图" size="large" image="assets/icons/tornado.png" onAction="OnCreateTornado" getVisible="GetVisible"/>
+          <menu id="ic_menu_more_derived" label="更多衍生" size="large" image="assets/icons/more_derived.png" getVisible="GetVisible">
+            <button id="ic_btn_quadrant" label="四象限" image="assets/icons/quadrant.png" onAction="OnCreateQuadrant" getVisible="GetVisible"/>
+            <button id="ic_btn_lollipop" label="棒棒糖" image="assets/icons/lollipop.png" onAction="OnCreateLollipop" getVisible="GetVisible"/>
           </menu>
-          <button id="ic_btn_about" label="关于墨语" size="large" onAction="OnAbout" getVisible="GetVisible"/>
+        </group>
+
+        <group id="ic_grp_audit" label="规范校验" getVisible="GetVisible">
+          <button id="ic_btn_poc_pane" label="侧边窗格" size="large" image="assets/icons/audit_pane.png" onAction="OnToggleTaskPane" getVisible="GetVisible"/>
+          <button id="ic_btn_denoise" label="一键去噪" size="large" image="assets/icons/denoise.png" onAction="OnDenoise" getVisible="GetVisible"/>
+          <button id="ic_btn_theme" label="主题配色" size="large" image="assets/icons/theme.png" onAction="OnCycleTheme" getVisible="GetVisible"/>
+          <button id="ic_btn_unit_scale" label="单位减负" size="large" image="assets/icons/unit_scale.png" onAction="OnUnitScale" getVisible="GetVisible"/>
+          <button id="ic_btn_restore_style" label="恢复样式" size="large" image="assets/icons/restore_style.png" onAction="OnRestoreStyle" getVisible="GetVisible"/>
+        </group>
+
+        <group id="ic_grp_delivery" label="交付关于" getVisible="GetVisible">
+          <button id="ic_btn_export" label="导出图片" size="large" image="assets/icons/export.png" onAction="OnExportImage" getVisible="GetVisible"/>
+          <button id="ic_btn_settings" label="插件设置" size="large" image="assets/icons/settings.png" onAction="OnSettings" getVisible="GetVisible"/>
+          <button id="ic_btn_about" label="关于墨语" size="large" image="assets/icons/about.png" onAction="OnAbout" getVisible="GetVisible"/>
         </group>
       </tab>
     </tabs>

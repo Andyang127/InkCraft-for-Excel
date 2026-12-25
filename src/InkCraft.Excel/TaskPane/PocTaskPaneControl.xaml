@@ -7,7 +7,7 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="14">
             <TextBlock Text="墨语 · InkCraft" FontSize="15" FontWeight="Bold" Foreground="#1F2328" />
-            <TextBlock Text="出版级图表 · 实时联动 · 规范自检 (v0.1.0-poc3)" FontSize="11" Foreground="#656D76" Margin="0,2,0,10" />
+            <TextBlock Text="出版级图表 · 实时联动 · 规范自检 (v0.1.0-m1)" FontSize="11" Foreground="#656D76" Margin="0,2,0,10" />
 
             <!-- Context Status Card -->
             <Border Background="#F6F8FA" BorderBrush="#D0D7DE" BorderThickness="1" CornerRadius="5" Padding="10" Margin="0,0,0,10">
@@ -25,9 +25,16 @@
                     <TextBlock Text="基于当前选区生成出版级图表" FontWeight="SemiBold" Foreground="#1F2328" Margin="0,0,0,8" />
                     <TextBlock Text="图表类型" FontSize="11" Foreground="#424A53" Margin="0,0,0,2" />
                     <ComboBox x:Name="ChartTypeCombo" Margin="0,0,0,6" SelectedIndex="0">
-                        <ComboBoxItem Tag="bar_reverse" Content="条形逆序排名图（数值轴置顶）" />
+                        <ComboBoxItem Tag="pareto" Content="排列图（80% 累计曲线）" />
+                        <ComboBoxItem Tag="spc" Content="控制图 (SPC · I-MR)" />
                         <ComboBoxItem Tag="histogram" Content="直方图（COUNTIFS 实时分箱）" />
                         <ComboBoxItem Tag="boxplot" Content="箱形图（支持负值偏移与离群点）" />
+                        <ComboBoxItem Tag="gantt" Content="甘特图（透明占位进度条）" />
+                        <ComboBoxItem Tag="dumbbell" Content="哑铃图（前期/后期差值连接）" />
+                        <ComboBoxItem Tag="tornado" Content="旋风图（左右对称正负去号）" />
+                        <ComboBoxItem Tag="quadrant" Content="四象限图（均值/中位数十字线）" />
+                        <ComboBoxItem Tag="lollipop" Content="棒棒糖图（0 基线垂直杆）" />
+                        <ComboBoxItem Tag="bar_reverse" Content="条形逆序排名图（数值轴置顶）" />
                         <ComboBoxItem Tag="mekko" Content="不等宽柱形图 Mekko（100 行）" />
                         <ComboBoxItem Tag="rose" Content="南丁格尔玫瑰图（360 点扇面）" />
                     </ComboBox>
