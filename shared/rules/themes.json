@@ -1,54 +1,67 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "typography": {
-    "zhFont": "微软雅黑",
-    "latinFonts": ["Arial", "Calibri"],
-    "defaultCanvasPt": { "width": 480, "height": 300 },
-    "titlePt": 14,
-    "titleColor": "#1F2328",
-    "subtitlePt": 10,
-    "subtitleColor": "#656D76",
+    "zhFont": "Microsoft YaHei UI",
+    "latinFonts": ["Segoe UI", "Arial", "Calibri"],
+    "defaultCanvasPt": { "width": 460, "height": 280 },
+    "titlePt": 13,
+    "titleColor": "#1F242D",
+    "subtitlePt": 9.5,
+    "subtitleColor": "#636E7B",
     "axisAndLabelPt": 9,
-    "axisAndLabelColor": "#424A53",
-    "gridlineColor": "#E5E5E5",
-    "gridlineWidthPt": 0.75
+    "axisAndLabelColor": "#4B5563",
+    "gridlineColor": "#EBF0F5",
+    "gridlineWidthPt": 0.5
   },
-  "defaultThemeId": "ink_blue_orange",
+  "defaultThemeId": "fluent_modern",
+  "aliases": {
+    "ink_blue_orange": "fluent_modern",
+    "business_slate": "editorial_slate"
+  },
   "themes": [
     {
-      "id": "ink_blue_orange",
-      "name": "墨语蓝橙（默认）",
-      "accent": ["#1F77B4", "#FF7F0E"],
-      "series": ["#1F77B4", "#FF7F0E", "#2CA02C", "#9467BD", "#17BECF", "#8C564B"],
-      "muted": ["#BFBFBF", "#D9D9D9"],
-      "alert": "#D62728"
+      "id": "fluent_modern",
+      "name": "Fluent 现代清朗（默认）",
+      "accent": ["#2B88D8", "#E5874F"],
+      "series": ["#2B88D8", "#E5874F", "#3AA886", "#8B72BE", "#38A6B8", "#8A96A3"],
+      "muted": ["#D9E1EA", "#EBF0F5"],
+      "alert": "#D9535F"
+    },
+    {
+      "id": "editorial_slate",
+      "name": "咨询期刊风",
+      "accent": ["#2C6B8E", "#DE805D"],
+      "series": ["#2C6B8E", "#DE805D", "#4E9481", "#7D8A99", "#5C85B8", "#B88A97"],
+      "muted": ["#D4DCE4", "#ECEFF3"],
+      "alert": "#C94A54"
     },
     {
       "id": "academic_okabe",
-      "name": "学术色盲友好",
-      "accent": ["#0072B2", "#E69F00"],
-      "series": ["#0072B2", "#E69F00", "#56B4E9", "#009E73", "#CC79A7", "#D55E00"],
-      "muted": ["#BDBDBD", "#E0E0E0"],
+      "name": "学术色盲友好 (Okabe-Ito)",
+      "accent": ["#2682BC", "#E8A631"],
+      "series": ["#2682BC", "#E8A631", "#65BDE8", "#2EA887", "#CE85AF", "#DD7333"],
+      "muted": ["#CFD6DD", "#E8EDF2"],
       "alert": "#D55E00"
-    },
-    {
-      "id": "business_slate",
-      "name": "商业灰阶高亮",
-      "accent": ["#0F4C81", "#E07A5F"],
-      "series": ["#0F4C81", "#E07A5F", "#4A7C59", "#6C757D", "#3D5A80", "#B5838D"],
-      "muted": ["#C8CDD2", "#E9ECEF"],
-      "alert": "#C1121F"
     }
   ],
   "semantic": {
     "bullet": {
-      "bands": ["#BFBFBF", "#D9D9D9", "#EFEFEF"],
-      "actual": "#1F2328",
-      "target": "#D62728"
+      "bands": ["#D9E1EA", "#E8EEF5", "#F4F7FA"],
+      "actual": "#2B88D8",
+      "target": "#D9535F"
     },
     "gauge": {
-      "bands3": ["#D55E00", "#F0E442", "#009E73"],
-      "bands5": ["#D55E00", "#E69F00", "#F0E442", "#56B4E9", "#009E73"]
+      "bands3": ["#E47A82", "#F0B96B", "#58B99B"],
+      "bands5": ["#E47A82", "#EE9B62", "#F0C86B", "#6CB8F6", "#58B99B"]
+    },
+    "slope": {
+      "up": "#2B88D8",
+      "down": "#E5874F",
+      "flat": "#A3AEB9"
+    },
+    "waffle": {
+      "active": "#2B88D8",
+      "empty": "#EBF0F5"
     }
   }
 }

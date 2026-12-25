@@ -11,6 +11,8 @@ public sealed class SeriesStyleSnapshot
     public int? LineRgb { get; set; }
     public bool HasDataLabels { get; set; }
     public string? DataLabelNumberFormat { get; set; }
+    public int? TrendlineCount { get; set; }
+    public bool? HasErrorBars { get; set; }
 }
 
 public sealed class ChartStyleSnapshot
@@ -20,13 +22,25 @@ public sealed class ChartStyleSnapshot
     public int LegendPosition { get; set; }
     public bool HasMajorGridlines { get; set; }
     public string? ValueAxisNumberFormat { get; set; }
+    public double? ValueAxisMinScale { get; set; }
+    public bool? ValueAxisMinIsAuto { get; set; }
+    public double? ValueAxisMaxScale { get; set; }
+    public bool? ValueAxisMaxIsAuto { get; set; }
+    public bool? CategoryReversePlotOrder { get; set; }
+    public int? CategoryTickLabelPosition { get; set; }
+    public int? PrimaryValueAxisLineRgb { get; set; }
+    public int? PrimaryValueAxisTickRgb { get; set; }
+    public int? PrimaryValueAxisTitleRgb { get; set; }
+    public int? SecondaryValueAxisLineRgb { get; set; }
+    public int? SecondaryValueAxisTickRgb { get; set; }
+    public int? SecondaryValueAxisTitleRgb { get; set; }
     public List<SeriesStyleSnapshot> Series { get; } = new();
     public Dictionary<string, ChartStyleSnapshot> GroupMembers { get; } = new(StringComparer.OrdinalIgnoreCase);
 }
 
 public sealed class StyleSnapshotStore
 {
-    private readonly int _capacity;
+    private int _capacity;
     private readonly Dictionary<string, LinkedListNode<(string Key, string WorkbookId, ChartStyleSnapshot Snapshot)>> _map =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly LinkedList<(string Key, string WorkbookId, ChartStyleSnapshot Snapshot)> _lru = new();
@@ -36,7 +50,20 @@ public sealed class StyleSnapshotStore
         _capacity = Math.Max(1, capacity);
     }
 
+    public int Capacity => _capacity;
+
     public int Count => _map.Count;
+
+    public void SetCapacity(int capacity)
+    {
+        _capacity = Math.Max(1, capacity);
+        while (_map.Count > _capacity && _lru.Last != null)
+        {
+            var oldest = _lru.Last;
+            _lru.RemoveLast();
+            _map.Remove(oldest.Value.Key);
+        }
+    }
 
     public static string BuildKey(string workbookId, string sheetId, string objectOrGroupId, string objectKind) =>
         $"{workbookId ?? string.Empty}|{sheetId ?? string.Empty}|{objectOrGroupId ?? string.Empty}|{objectKind ?? "Chart"}";

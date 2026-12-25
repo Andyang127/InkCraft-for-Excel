@@ -39,14 +39,28 @@ public static class ThemeRegistry
         return r | (g << 8) | (b << 16);
     }
 
+    private static readonly Dictionary<string, string> ThemeAliases = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ink_blue_orange"] = "fluent_modern",
+        ["business_slate"] = "editorial_slate"
+    };
+
     public static IReadOnlyList<ThemeDefinition> GetThemes() => CachedThemes.Value;
+
+    public static string NormalizeThemeId(string? themeId)
+    {
+        if (string.IsNullOrWhiteSpace(themeId)) return CachedThemes.Value[0].Id;
+        var clean = themeId!.Trim();
+        return ThemeAliases.TryGetValue(clean, out var mapped) ? mapped : clean;
+    }
 
     public static ThemeDefinition GetTheme(string? themeId)
     {
         var list = CachedThemes.Value;
         if (!string.IsNullOrWhiteSpace(themeId))
         {
-            var found = list.FirstOrDefault(t => string.Equals(t.Id, themeId, StringComparison.OrdinalIgnoreCase));
+            var resolved = NormalizeThemeId(themeId);
+            var found = list.FirstOrDefault(t => string.Equals(t.Id, resolved, StringComparison.OrdinalIgnoreCase));
             if (found != null) return found;
         }
         return list[0];

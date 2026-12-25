@@ -3,8 +3,9 @@ import { calculateHistogram } from '../charts/histogram';
 import { calculateMekko } from '../charts/mekko';
 import { calculateRose } from '../charts/rose';
 import { ErrorCodes, type SeriesRoleEntry } from '../charts/types';
+import { getChartTerm } from '../copy/terminologyRegistry';
 import { sanitizeTable, type SanitizedTableResult } from '../data/dataSanitizer';
-import { detectRangeChange, type GridRect } from '../data/dynamicRangeExpander';
+import { clampSelectionToUsedRange, detectRangeChange, type GridRect } from '../data/dynamicRangeExpander';
 import { findCanvasSlot, type CanvasRect } from '../layout/canvasLayoutEngine';
 import {
   allocateAndWriteWpsAux,
@@ -33,6 +34,17 @@ import {
   isM1WpsChartType,
   type M1WpsBuiltPayload
 } from './wpsM1ChartBinder';
+import {
+  bindM2WpsChart,
+  buildM2WpsPayload,
+  createWpsPanelChartGroup,
+  createWpsWaffleRangeVisual,
+  getM2MinCleanRows,
+  getM2MinCols,
+  getM2NumericCols,
+  isM2WpsChartType,
+  type M2WpsBuiltPayload
+} from './wpsM2ChartBinder';
 import { formatA1Rect, parseA1Rect, prepareTransactionalAuxUpdate } from './wpsTransactionalAuxManager';
 
 export type SupportedChartType =
@@ -47,7 +59,13 @@ export type SupportedChartType =
   | 'dumbbell'
   | 'tornado'
   | 'quadrant'
-  | 'lollipop';
+  | 'lollipop'
+  | 'slope'
+  | 'step'
+  | 'bullet'
+  | 'gauge'
+  | 'waffle'
+  | 'panel';
 
 export interface CreateChartRequest {
   chartType: SupportedChartType;
@@ -59,6 +77,8 @@ export interface CreateChartRequest {
   clampLclToZero?: boolean;
   includeMrChart?: boolean;
   quadrantCrosshairMode?: 'mean' | 'median';
+  stepMode?: 'step-after' | 'step-before';
+  includeHiddenRows?: boolean;
 }
 
 export interface DirtyCheckResult {
@@ -89,7 +109,11 @@ const SUPPORTED_REFRESH_TYPES = new Set([
   'dumbbell',
   'tornado',
   'quadrant',
-  'lollipop'
+  'lollipop',
+  'slope',
+  'step',
+  'bullet',
+  'gauge'
 ]);
 const XL_COLUMN_CLUSTERED = 51;
 const XL_COLUMN_STACKED = 52;
@@ -108,7 +132,13 @@ const XL_ERROR_BAR_TYPE_CUSTOM = -4114;
 
 function getMinColsForChart(chartType: string): number {
   if (isM1WpsChartType(chartType)) return getM1MinCols(chartType);
+  if (isM2WpsChartType(chartType)) return getM2MinCols(chartType);
   if (chartType === 'histogram' || chartType === 'boxplot') return 1;
+  return 2;
+}
+
+function getMinCleanRowsForChart(chartType: string): number {
+  if (isM2WpsChartType(chartType)) return getM2MinCleanRows(chartType);
   return 2;
 }
 
@@ -179,6 +209,7 @@ function collectOccupiedRects(ws: any): CanvasRect[] {
 
 function getNumericColsForChart(chartType: string, totalCols: number): number[] {
   if (isM1WpsChartType(chartType)) return getM1NumericCols(chartType, totalCols);
+  if (isM2WpsChartType(chartType)) return getM2NumericCols(chartType, totalCols);
   if (chartType === 'histogram') return [0];
   if (chartType === 'mekko') return totalCols >= 3 ? [1, 2] : [1];
   if (chartType === 'boxplot') {
@@ -194,7 +225,8 @@ function buildAuxPayloadForChart(
   sanitized: SanitizedTableResult,
   sourceSheetName: string,
   sourceRect: GridRect,
-  req?: CreateChartRequest
+  req?: CreateChartRequest,
+  hasHeader = true
 ): {
   matrix: unknown[][];
   roles: SeriesRoleEntry[];
@@ -202,6 +234,7 @@ function buildAuxPayloadForChart(
   formulas?: string[][];
   boxPlan?: ReturnType<typeof calculateBoxplot>['value'];
   m1Payload?: M1WpsBuiltPayload;
+  m2Payload?: M2WpsBuiltPayload;
   calcWarnings: string[];
 } {
   if (isM1WpsChartType(chartType)) {
@@ -217,6 +250,19 @@ function buildAuxPayloadForChart(
       refreshMode: m1.refreshMode,
       m1Payload: m1,
       calcWarnings: m1.calcWarnings
+    };
+  }
+
+  if (isM2WpsChartType(chartType)) {
+    const m2 = buildM2WpsPayload(chartType, sanitized, sourceSheetName, sourceRect, hasHeader, {
+      stepMode: req?.stepMode
+    });
+    return {
+      matrix: m2.matrix,
+      roles: m2.roles,
+      refreshMode: m2.refreshMode,
+      m2Payload: m2,
+      calcWarnings: m2.calcWarnings
     };
   }
 
@@ -321,10 +367,14 @@ function bindSeriesToAux(
   themeId: string,
   title: string,
   boxPlan?: ReturnType<typeof calculateBoxplot>['value'],
-  m1Payload?: M1WpsBuiltPayload
+  m1Payload?: M1WpsBuiltPayload,
+  m2Payload?: M2WpsBuiltPayload
 ): string[] {
   if (isM1WpsChartType(chartType) && m1Payload) {
     return bindM1WpsChart(chartObj, chartType, aux, m1Payload, themeId, title);
+  }
+  if (isM2WpsChartType(chartType) && m2Payload) {
+    return bindM2WpsChart(chartObj, chartType, aux, m2Payload, themeId, title);
   }
   const ch = chartObj.Chart;
   const theme = getTheme(themeId);
@@ -465,6 +515,46 @@ function bindSeriesToAux(
   return degradedFlags;
 }
 
+function tryGetWpsUsedRangeRect(sheet: any): GridRect | null {
+  try {
+    const used = sheet?.UsedRange;
+    if (!used) return null;
+    const startRow = Number(used.Row ?? 0);
+    const startCol = Number(used.Column ?? 0);
+    const rows = Number(used.Rows?.Count ?? 0);
+    const cols = Number(used.Columns?.Count ?? 0);
+    if (startRow > 0 && startCol > 0 && rows > 0 && cols > 0) {
+      return { startRow, startCol, rows, cols };
+    }
+  } catch { /* ignore */ }
+  return null;
+}
+
+function filterWpsHiddenRows(
+  sheet: any,
+  raw: unknown[][],
+  startRow: number,
+  hasHeader: boolean
+): { filtered: unknown[][]; skipped: number } {
+  if (!sheet?.Rows || raw.length === 0) return { filtered: raw, skipped: 0 };
+  const kept: unknown[][] = [];
+  let skipped = 0;
+  for (let r = 0; r < raw.length; r++) {
+    if (hasHeader && r === 0) {
+      kept.push(raw[r]);
+      continue;
+    }
+    let isHidden = false;
+    try {
+      const rowObj = typeof sheet.Rows.Item === 'function' ? sheet.Rows.Item(startRow + r) : sheet.Rows(startRow + r);
+      isHidden = rowObj?.Hidden === true;
+    } catch { /* ignore */ }
+    if (isHidden) skipped++;
+    else kept.push(raw[r]);
+  }
+  return skipped > 0 ? { filtered: kept, skipped } : { filtered: raw, skipped: 0 };
+}
+
 export function createWpsChartFromSelection(
   wb: WpsWorkbookLike,
   sheet: any,
@@ -480,40 +570,84 @@ export function createWpsChartFromSelection(
     }
   } catch { /* ignore */ }
 
-  const raw = normalize2D(selectionRange.Value2);
+  let srcRect = parseA1Rect(String(selectionRange.Address ?? '')) ?? {
+    startRow: Number(selectionRange.Row ?? 1),
+    startCol: Number(selectionRange.Column ?? 1),
+    rows: Number(selectionRange.Rows?.Count ?? 0),
+    cols: Number(selectionRange.Columns?.Count ?? 0)
+  };
+  let effectiveSelection = selectionRange;
+  const usedRect = tryGetWpsUsedRangeRect(sheet);
+  if (usedRect && srcRect.rows > 0 && srcRect.cols > 0) {
+    const clamped = clampSelectionToUsedRange(srcRect, usedRect);
+    if (
+      clamped.startRow !== srcRect.startRow ||
+      clamped.startCol !== srcRect.startCol ||
+      clamped.rows !== srcRect.rows ||
+      clamped.cols !== srcRect.cols
+    ) {
+      srcRect = clamped;
+      try {
+        effectiveSelection = sheet.Range(
+          sheet.Cells.Item(srcRect.startRow, srcRect.startCol),
+          sheet.Cells.Item(srcRect.startRow + srcRect.rows - 1, srcRect.startCol + srcRect.cols - 1)
+        );
+      } catch { /* fallback to original selectionRange if mock doesn't support Range(c1,c2) */ }
+    }
+  }
+
+  let raw = normalize2D(effectiveSelection.Value2);
   const totalCols = raw.length > 0 ? raw[0].length : 0;
+  if (srcRect.rows <= 0 || srcRect.cols <= 0) {
+    srcRect = { ...srcRect, rows: raw.length, cols: totalCols };
+  }
+  const chartDisplayName = getChartTerm(req.chartType)?.canonicalName ?? req.chartType;
   const minCols = getMinColsForChart(req.chartType);
   if (totalCols < minCols) {
     return {
       success: false,
       errorCode: ErrorCodes.EmptyOrInvalidSelection,
-      message: `图表类型「${req.chartType}」至少需要 ${minCols} 列数据，当前仅选中 ${totalCols} 列。`
+      message: `图表类型「${chartDisplayName}」至少需要 ${minCols} 列数据，当前仅选中 ${totalCols} 列。`
     };
   }
+  const hasHeader = !((req.chartType === 'gauge' || req.chartType === 'waffle') && raw.length <= 1);
+  let hiddenSkipped = 0;
+  if (req.includeHiddenRows === false) {
+    const filtered = filterWpsHiddenRows(sheet, raw, srcRect.startRow, hasHeader);
+    raw = filtered.filtered;
+    hiddenSkipped = filtered.skipped;
+  }
+
   const sanitized = sanitizeTable(raw, {
-    hasHeader: true,
+    hasHeader,
     numericColumns: getNumericColsForChart(req.chartType, totalCols),
-    minCleanRows: 2
+    minCleanRows: getMinCleanRowsForChart(req.chartType)
   });
   if (!sanitized.success) {
     return { success: false, errorCode: sanitized.errorCode, message: sanitized.errorMessage ?? '数据校验失败。' };
   }
 
   const sheetName = String(sheet.Name ?? '');
-  const srcRect = parseA1Rect(String(selectionRange.Address ?? '')) ?? {
-    startRow: Number(selectionRange.Row ?? 1),
-    startCol: Number(selectionRange.Column ?? 1),
-    rows: raw.length,
-    cols: totalCols
-  };
   const srcA1 = formatA1Rect(srcRect);
   const id = `IC_${req.chartType.toUpperCase()}_${Date.now()}`;
-  const themeId = req.themeId ?? 'ink_blue_orange';
+  const themeId = req.themeId ?? 'fluent_modern';
   const presetId = req.canvasPreset ?? 'standard_report';
+
+  if (req.chartType === 'waffle') {
+    return createWpsWaffleRangeVisual(
+      wb,
+      sheet,
+      sanitized,
+      id,
+      themeId,
+      req.auxMode ?? 'dedicatedSheet',
+      req.title
+    );
+  }
 
   let payload;
   try {
-    payload = buildAuxPayloadForChart(req.chartType, sanitized, sheetName, srcRect, req);
+    payload = buildAuxPayloadForChart(req.chartType, sanitized, sheetName, srcRect, req, hasHeader);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const codeMatch = /^\[(IC-[A-Z]\d+)\]/.exec(msg);
@@ -538,6 +672,47 @@ export function createWpsChartFromSelection(
       auxSheet.Cells.Item(aux.startRow + payload.formulas.length, aux.startCol + 1)
     ).Formula = payload.formulas;
   }
+  if (payload.m2Payload?.formulaBlock) {
+    const fb = payload.m2Payload.formulaBlock;
+    const fRows = fb.formulas.length;
+    const fCols = fRows > 0 ? fb.formulas[0].length : 0;
+    if (fRows > 0 && fCols > 0) {
+      auxSheet.Range(
+        auxSheet.Cells.Item(aux.startRow + 1, aux.startCol + fb.startColOffset),
+        auxSheet.Cells.Item(aux.startRow + fRows, aux.startCol + fb.startColOffset + fCols - 1)
+      ).Formula = fb.formulas;
+    }
+  }
+
+  if (req.chartType === 'panel' && payload.m2Payload?.panelPlan) {
+    const panelOccupied = collectOccupiedRects(sheet);
+    return createWpsPanelChartGroup(
+      sheet,
+      aux,
+      payload.m2Payload,
+      panelOccupied,
+      {
+        schemaVersion: 1,
+        chartType: 'panel',
+        sourceSheet: { name: sheetName },
+        sourceRange: srcA1,
+        auxMode: req.auxMode ?? 'sameSheetRight',
+        auxSheet: { name: aux.sheetName },
+        auxRange: aux.address,
+        refreshMode: payload.refreshMode,
+        seriesRoles: payload.roles,
+        degradedFlags: [],
+        params: {},
+        sourceFingerprint: sanitized.fingerprint,
+        sourceRows: srcRect.rows,
+        sourceCols: srcRect.cols,
+        themeId,
+        canvasPreset: presetId
+      },
+      themeId,
+      presetId
+    );
+  }
 
   const occupied = collectOccupiedRects(sheet);
   const slot = findCanvasSlot({ leftPt: 340, topPt: 16, widthPt: 480, heightPt: 300 }, occupied, presetId);
@@ -552,7 +727,8 @@ export function createWpsChartFromSelection(
       themeId,
       titleText,
       payload.boxPlan,
-      payload.m1Payload
+      payload.m1Payload,
+      payload.m2Payload
     );
   } catch (err) {
     try { chartObj.Delete(); } catch { /* ignore */ }
@@ -591,7 +767,8 @@ export function createWpsChartFromSelection(
       spcMode: req.spcMode ?? 'IMR',
       clampLclToZero: Boolean(req.clampLclToZero),
       includeMrChart: Boolean(req.includeMrChart),
-      quadrantCrosshairMode: req.quadrantCrosshairMode ?? 'mean'
+      quadrantCrosshairMode: req.quadrantCrosshairMode ?? 'mean',
+      stepMode: req.stepMode ?? 'step-after'
     },
     sourceFingerprint: sanitized.fingerprint,
     sourceRows: srcRect.rows,
@@ -623,10 +800,15 @@ export function createWpsChartFromSelection(
     });
   }
 
+  const warnings = [
+    ...(hiddenSkipped > 0 ? [`已按设置排除 ${hiddenSkipped} 行筛选/隐藏数据。`] : []),
+    ...sanitized.warnings.map((w) => w.message),
+    ...payload.calcWarnings
+  ];
   return {
     success: true,
-    message: `已生成「${req.chartType}」（${sanitized.cleanRows.length} 条有效数据，零遮挡落位）。`,
-    warnings: [...sanitized.warnings.map((w) => w.message), ...payload.calcWarnings]
+    message: `已生成「${chartDisplayName}」（${sanitized.cleanRows.length} 条有效数据，零遮挡落位）。`,
+    warnings
   };
 }
 
@@ -679,11 +861,27 @@ export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActio
   }
 
   // Critical #1: Reject unsupported chart types & self-referential demo aux blocks before any mutation
-  if (!SUPPORTED_REFRESH_TYPES.has(meta.chartType.toLowerCase())) {
+  const lowerType = meta.chartType.toLowerCase();
+  if (!SUPPORTED_REFRESH_TYPES.has(lowerType)) {
+    if (lowerType === 'spc_mr') {
+      return {
+        success: false,
+        errorCode: ErrorCodes.UnsupportedObjectType,
+        message: '当前选中为 I-MR 移动极差副图，请选中对应的 I 控制图主图执行联动刷新。'
+      };
+    }
+    if (lowerType === 'panel') {
+      return {
+        success: false,
+        errorCode: ErrorCodes.UnsupportedObjectType,
+        message: '面板图组暂不支持原地增删子图刷新，请选中最新数据区重新生成面板图组。'
+      };
+    }
+    const termLabel = getChartTerm(meta.chartType)?.canonicalName ?? meta.chartType;
     return {
       success: false,
       errorCode: ErrorCodes.UnsupportedObjectType,
-      message: `图表类型「${meta.chartType}」当前为门禁样板/非单源表联动图，不支持自动刷新，已保持原图不变。`
+      message: `图表类型「${termLabel}」当前不支持自动增量刷新，已保持原图不变。`
     };
   }
   if (
@@ -723,10 +921,11 @@ export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActio
   } catch { /* ignore */ }
 
   const activeSlice = probeMatrix.slice(0, change.newRect.rows);
+  const refreshHasHeader = !((meta.chartType === 'gauge' || meta.chartType === 'waffle') && activeSlice.length <= 1);
   const sanitized = sanitizeTable(activeSlice, {
-    hasHeader: true,
+    hasHeader: refreshHasHeader,
     numericColumns: getNumericColsForChart(meta.chartType, prevRect.cols),
-    minCleanRows: 2
+    minCleanRows: getMinCleanRowsForChart(meta.chartType)
   });
   if (!sanitized.success) {
     return { success: false, errorCode: sanitized.errorCode, message: `${sanitized.errorMessage} 已保留原图表不受影响。` };
@@ -740,11 +939,12 @@ export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActio
     spcMode: meta.params?.spcMode === 'ThreeSigma' ? 'ThreeSigma' : 'IMR',
     clampLclToZero: Boolean(meta.params?.clampLclToZero),
     includeMrChart: Boolean(meta.params?.includeMrChart),
-    quadrantCrosshairMode: meta.params?.quadrantCrosshairMode === 'median' ? 'median' : 'mean'
+    quadrantCrosshairMode: meta.params?.quadrantCrosshairMode === 'median' ? 'median' : 'mean',
+    stepMode: meta.params?.stepMode === 'step-before' ? 'step-before' : 'step-after'
   };
   let payload;
   try {
-    payload = buildAuxPayloadForChart(meta.chartType, sanitized, meta.sourceSheet.name, change.newRect, refreshReq);
+    payload = buildAuxPayloadForChart(meta.chartType, sanitized, meta.sourceSheet.name, change.newRect, refreshReq, refreshHasHeader);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const codeMatch = /^\[(IC-[A-Z]\d+)\]/.exec(msg);
@@ -769,9 +969,20 @@ export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActio
         tx.placement.sheet.Cells.Item(tx.placement.startRow + payload.formulas.length, tx.placement.startCol + 1)
       ).Formula = payload.formulas;
     }
+    if (payload.m2Payload?.formulaBlock) {
+      const fb = payload.m2Payload.formulaBlock;
+      const fRows = fb.formulas.length;
+      const fCols = fRows > 0 ? fb.formulas[0].length : 0;
+      if (fRows > 0 && fCols > 0) {
+        tx.placement.sheet.Range(
+          tx.placement.sheet.Cells.Item(tx.placement.startRow + 1, tx.placement.startCol + fb.startColOffset),
+          tx.placement.sheet.Cells.Item(tx.placement.startRow + fRows, tx.placement.startCol + fb.startColOffset + fCols - 1)
+        ).Formula = fb.formulas;
+      }
+    }
 
     // 4. Rebind series BEFORE clearing tail / old aux block!
-    const themeId = meta.themeId ?? 'ink_blue_orange';
+    const themeId = meta.themeId ?? 'fluent_modern';
     const degradedFlags = bindSeriesToAux(
       chartObj,
       meta.chartType,
@@ -779,7 +990,8 @@ export function refreshWpsChart(wb: WpsWorkbookLike, chartObj: any): EngineActio
       themeId,
       savedState.titleText || '数据分析图表',
       payload.boxPlan,
-      payload.m1Payload
+      payload.m1Payload,
+      payload.m2Payload
     );
     restyleWpsChart(chartObj, { ...meta, seriesRoles: payload.roles }, themeId);
 

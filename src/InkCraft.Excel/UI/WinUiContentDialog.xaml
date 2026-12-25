@@ -1,0 +1,66 @@
+<Window x:Class="InkCraft.Excel.UI.WinUiContentDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:InkCraft.Excel.UI"
+        Title="墨语 · InkCraft"
+        Width="440"
+        SizeToContent="Height"
+        MaxHeight="560"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource WinUiCanvasBrush}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/InkCraft.Excel;component/UI/WinUI3Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <Border BorderBrush="{StaticResource WinUiBorderHoverBrush}" BorderThickness="1" CornerRadius="8" Background="{StaticResource WinUiCanvasBrush}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <ui:WinUiTitleBar x:Name="TitleBar" Grid.Row="0" TitleText="墨语 · InkCraft" CloseRequested="CloseRequested_Click" />
+
+            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="18,4,18,12">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <Border x:Name="IconBadge" Width="34" Height="34" CornerRadius="8"
+                                Background="{StaticResource WinUiAccentTintBrush}" DockPanel.Dock="Left" Margin="0,0,12,0"
+                                VerticalAlignment="Top">
+                            <TextBlock x:Name="IconGlyph" Text="i" FontSize="15" FontWeight="Bold"
+                                       Foreground="{StaticResource WinUiAccentPressedBrush}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="HeadingText" Style="{StaticResource WinUiTitleText}" FontSize="15" TextWrapping="Wrap" />
+                            <TextBlock x:Name="BodyText" Style="{StaticResource WinUiLabelText}" FontSize="12"
+                                       Foreground="{StaticResource WinUiTextPrimaryBrush}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Border x:Name="WarningsCard" Visibility="Collapsed" Background="{StaticResource WinUiWarningBgBrush}"
+                            BorderBrush="#F4DCA8" BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="0,2,0,10">
+                        <TextBlock x:Name="WarningsText" FontSize="11.5" Foreground="{StaticResource WinUiWarningTextBrush}" TextWrapping="Wrap" />
+                    </Border>
+
+                    <StackPanel x:Name="ChoiceCardsPanel" Visibility="Collapsed" Margin="0,2,0,0" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <Border Grid.Row="2" Background="{StaticResource WinUiCardBrush}" BorderBrush="{StaticResource WinUiBorderBrush}"
+                    BorderThickness="0,1,0,0" CornerRadius="0,0,7,7" Padding="18,12">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <Button x:Name="SecondaryBtn" Content="取消" MinWidth="84" Style="{StaticResource WinUiSecondaryButton}"
+                            Margin="0,0,8,0" Visibility="Collapsed" Click="SecondaryBtn_Click" />
+                    <Button x:Name="PrimaryBtn" Content="确定" MinWidth="92" Style="{StaticResource WinUiPrimaryButton}"
+                            Click="PrimaryBtn_Click" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

@@ -1,4 +1,5 @@
 import { ErrorCodes, type SeriesRoleEntry } from '../charts/types';
+import { getPrimaryZhFont } from '../styling/wpsChartThemeStyler';
 
 export interface WpsWorkbookLike {
   Worksheets: {
@@ -209,7 +210,7 @@ export function allocateAndWriteWpsAux(
   sheet.Cells.Item(row, col).Value2 = `[墨语辅助区 | ID: ${id} | ${chartType} | ${refreshMode} | 请勿手动修改结构]`;
   try {
     bannerRange.Interior.Color = rgb(0xf2, 0xf2, 0xf2);
-    bannerRange.Font.Name = '微软雅黑';
+    bannerRange.Font.Name = getPrimaryZhFont();
     bannerRange.Font.Size = 8.5;
     bannerRange.Font.Color = rgb(0x65, 0x6d, 0x76);
   } catch {
@@ -220,7 +221,7 @@ export function allocateAndWriteWpsAux(
   const dataRange = sheet.Range(sheet.Cells.Item(row + 1, col), sheet.Cells.Item(row + dataRows, col + dataCols - 1));
   dataRange.Value2 = matrix;
   try {
-    dataRange.Font.Name = '微软雅黑';
+    dataRange.Font.Name = getPrimaryZhFont();
     dataRange.Font.Size = 9.5;
     if (dataRows >= 2 && chartType !== 'waffle') {
       const headerRange = sheet.Range(sheet.Cells.Item(row + 1, col), sheet.Cells.Item(row + 1, col + dataCols - 1));

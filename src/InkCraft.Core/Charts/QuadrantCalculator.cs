@@ -81,8 +81,16 @@ public static class QuadrantCalculator
         if (options.CrosshairMode == QuadrantCrosshairMode.Custom &&
             options.CustomXCross.HasValue && options.CustomYCross.HasValue)
         {
-            xCross = options.CustomXCross.Value;
-            yCross = options.CustomYCross.Value;
+            var cx = options.CustomXCross.Value;
+            var cy = options.CustomYCross.Value;
+            if (double.IsNaN(cx) || double.IsInfinity(cx) || double.IsNaN(cy) || double.IsInfinity(cy))
+            {
+                return ChartCalculationResult<QuadrantPlan>.Fail(
+                    ErrorCodes.InvalidNumericOrDomainValue,
+                    "四象限图自定义十字准线坐标包含非法数值（NaN/Infinity）。");
+            }
+            xCross = cx;
+            yCross = cy;
         }
         else if (options.CrosshairMode == QuadrantCrosshairMode.Median)
         {

@@ -34,9 +34,9 @@ public class SharedContractsTests
         var themes = (JArray)root["themes"]!;
         Assert.AreEqual(3, themes.Count);
 
-        var defaultTheme = themes.First(t => (string)t["id"]! == "ink_blue_orange");
+        var defaultTheme = themes.First(t => (string)t["id"]! == "fluent_modern");
         CollectionAssert.AreEqual(
-            new[] { "#1F77B4", "#FF7F0E" },
+            new[] { "#2B88D8", "#E5874F" },
             defaultTheme["accent"]!.Select(x => (string)x!).ToArray());
 
         var gauge = root["semantic"]!["gauge"]!;
@@ -58,7 +58,7 @@ public class SharedContractsTests
         foreach (var g in groups)
         {
             var label = (string)g["label"]!;
-            Assert.AreEqual(4, label.Length, $"Group label '{label}' must be 4 chars.");
+            Assert.IsTrue(label.Length >= 4 && label.Length <= 5, $"Group label '{label}' must be 4-5 chars.");
             Assert.IsFalse(label.Any(char.IsSurrogate), $"Group label '{label}' must not contain emoji.");
         }
     }

@@ -1,0 +1,540 @@
+{
+  "schemaVersion": 1,
+  "forbiddenWords": ["俗称", "探活", "测试编辑态", "交付关于", "PoC"],
+  "groups": {
+    "ic_grp_native": "原生增强",
+    "ic_grp_stats": "统计图表",
+    "ic_grp_derived": "衍生图表",
+    "ic_grp_audit": "规范校验",
+    "ic_grp_dynamic": "动态交互",
+    "ic_grp_delivery": "交付与关于"
+  },
+  "controls": {
+    "ic_btn_zero_y": {
+      "label": "纵轴归零",
+      "screenTip": "纵轴零基线校准",
+      "superTip": "【定位】智能识别主纵轴数据符号，全正置下限为 0、全负确认后置上限为 0，避免截断纵轴造成视觉夸大。\n【规范保障】自动拦截 3D、百分比堆积与对数坐标轴，操作前写入撤销快照。"
+    },
+    "ic_btn_bar_reverse": {
+      "label": "条形逆序",
+      "screenTip": "2D 条形图分类轴逆序",
+      "superTip": "【定位】将 2D 水平条形图分类轴倒序排列，使首位排名位于视觉最上方。\n【规范保障】绝不误改数值轴标签位置；存在负值时自动将分类标签移至低位避免遮挡。"
+    },
+    "ic_btn_trend_error": {
+      "label": "趋势误差",
+      "screenTip": "趋势线与误差线配置",
+      "superTip": "【定位】为 2D 图表添加线性、对数、指数、幂函数、多项式、移动平均趋势线，或标准差、标准误差、百分比、固定值误差线。\n【规范保障】自动跳过辅助占位系列，执行对数/指数/幂函数定义域前置校验并支持一键撤销。"
+    },
+    "ic_btn_secondary_color": {
+      "label": "次轴同色",
+      "screenTip": "主次纵轴与序列同色同步",
+      "superTip": "【定位】提取主/次纵轴对应业务序列颜色，自动同步至轴线、刻度与轴标题，显著降低双轴图阅读成本。\n【规范保障】自动跳过透明占位与参考线系列，操作前记录撤销快照。"
+    },
+    "ic_btn_pareto": {
+      "label": "排列图",
+      "screenTip": "帕累托图（排列图 / 二八图）",
+      "superTip": "【定位】按降序合并主因分类并叠加 0%–100% 累计占比曲线与 80% 参考线，快速识别关键少数。\n【数据结构】2 列：原因类别 + 频次或金额。"
+    },
+    "ic_btn_histogram": {
+      "label": "直方图",
+      "screenTip": "频数直方图（分布图）",
+      "superTip": "【定位】按 Scott 规则自动计算最优箱宽并生成 Excel 2016/WPS 全兼容 COUNTIFS 实时分箱公式。\n【数据结构】1 列：连续观测数值样本。"
+    },
+    "ic_btn_boxplot": {
+      "label": "箱线图",
+      "screenTip": "箱线图（箱形图 / 四分位图）",
+      "superTip": "【定位】呈现多组数据的中位数、四分位距 (IQR)、上下须与 Tukey 异常离群点。\n【数据结构】多列数值（每列一组）或 2 列（分组 + 数值）。"
+    },
+    "ic_btn_spc": {
+      "label": "控制图",
+      "screenTip": "单值-移动极差控制图 (I-MR)",
+      "superTip": "【定位】依据 GB/T 4091 系数绘制过程稳定性控制限 (UCL/CL/LCL) 并自动标红越界失控点，可选附 MR 副图。\n【数据结构】1–2 列：可选批次/时间标签 + 连续观测值。"
+    },
+    "ic_btn_gantt": {
+      "label": "甘特图",
+      "screenTip": "项目甘特图（进度排期图）",
+      "superTip": "【定位】通过透明前置占位条与任务工期条直观呈现项目排期与并行阶段。\n【数据结构】3 列：任务名称 + 开始日期/序数 + 持续天数。"
+    },
+    "ic_btn_dumbbell": {
+      "label": "哑铃图",
+      "screenTip": "哑铃图（前后差值对比图）",
+      "superTip": "【定位】以空心起点、实心终点与水平差值连线清晰展示同一组对象的期初与期末变化幅度。\n【数据结构】3 列：对比项 + 期初值 + 期末值。"
+    },
+    "ic_btn_tornado": {
+      "label": "旋风图",
+      "screenTip": "旋风图（蝴蝶图 / 对称条形图）",
+      "superTip": "【定位】以零轴为中心左右镜像呈现两组对照指标或敏感性分析。\n【数据结构】3 列：类别名称 + 左侧数值 + 右侧数值。"
+    },
+    "ic_menu_more_derived": {
+      "label": "更多衍生",
+      "screenTip": "10 款高阶衍生专业图表",
+      "superTip": "【定位】涵盖关系定位（四象限、棒棒糖、坡度图）、趋势周期（阶梯图、玫瑰图、面板图）及绩效占比（子弹图、仪表盘、不等宽柱、华夫饼）。"
+    },
+    "ic_btn_quadrant": {
+      "label": "四象限",
+      "screenTip": "四象限散点图（波士顿矩阵图）",
+      "superTip": "【定位】按均值或中位数十字基准线划分四个战略象限，用于评估优先级与组合定位。\n【数据结构】3 列：对象名称 + X 指标 + Y 指标。"
+    },
+    "ic_btn_lollipop": {
+      "label": "棒棒糖",
+      "screenTip": "棒棒糖图（火柴杆图）",
+      "superTip": "【定位】以极细零基线连杆与圆点替代粗重柱体，在高类别密度下保持极佳数据墨水比。\n【数据结构】2 列：类别名称 + 数值。"
+    },
+    "ic_btn_slope": {
+      "label": "坡度图",
+      "screenTip": "坡度图（两期趋势对比图）",
+      "superTip": "【定位】连接两期节点并以清朗蓝/暖琥珀/中性灰区分上升、下降与持平趋势。\n【数据结构】3 列：类别名称 + 期初值 + 期末值。"
+    },
+    "ic_btn_step": {
+      "label": "阶梯图",
+      "screenTip": "阶梯折线图（分档跳变图）",
+      "superTip": "【定位】将离散跳变数据（如阶梯电价、利率调整）精确展开为直角阶梯曲线，支持先平后跳 (hv) 与先跳后平 (vh)。\n【数据结构】2 列：有序 X（时间/档位）+ 数值 Y。"
+    },
+    "ic_btn_bullet": {
+      "label": "子弹图",
+      "screenTip": "子弹图（KPI 靶心绩效图）",
+      "superTip": "【定位】在紧凑横向条带内同时展示差/中/优三档区间、实际达成柱与目标竖标，替代占空间的仪表盘组。\n【数据结构】4–6 列：指标名 + 实际值 + 目标值 + 差/中/优阈值。"
+    },
+    "ic_btn_gauge": {
+      "label": "仪表盘",
+      "screenTip": "半圆仪表盘（达成率刻度图）",
+      "superTip": "【定位】以半圆三段刻度与指针直观呈现单一核心指标达成进度，越界自动钳位并保留真实读数。\n【数据结构】单值百分比，或 4–6 列（名称 + 当前值 + 最小值 + 最大值 + 切点）。"
+    },
+    "ic_btn_mekko": {
+      "label": "不等宽柱",
+      "screenTip": "不等宽柱形图（Marimekko / 市场格局图）",
+      "superTip": "【定位】以柱宽映射体量占比、柱高映射效率或份额，一图揭示二维市场格局。\n【数据结构】3 列：类别 + 宽度权重 + 高度指标。"
+    },
+    "ic_btn_waffle": {
+      "label": "华夫饼",
+      "screenTip": "华夫饼微图（十宫格进度图）",
+      "superTip": "【定位】生成 10×10 条件格式百分比方格微图，精准呈现局部占比，落位自动避让原表行列。\n【数据结构】单值百分比 (0%–100%) 或 2 列（指标名 + 占比）。"
+    },
+    "ic_btn_rose": {
+      "label": "玫瑰图",
+      "screenTip": "南丁格尔玫瑰图（极区周期图）",
+      "superTip": "【定位】采用平方根半径映射确保扇区面积与数值严格成正比，适合周期性数据对比。\n【数据结构】2 列：周期标签（如 1–12 月）+ 数值。"
+    },
+    "ic_btn_panel": {
+      "label": "面板图",
+      "screenTip": "小倍数面板图（多子图联动）",
+      "superTip": "【定位】将多列同量纲序列拆分为整齐子图网格并全局锁定一致坐标轴，彻底避免多线交叉缠绕。\n【数据结构】宽表：首列公共 X + 2–20 列同量纲数值序列。"
+    },
+    "ic_btn_poc_pane": {
+      "label": "墨语工作台",
+      "screenTip": "墨语智能侧边工作台",
+      "superTip": "【定位】打开三态交互工作台：选区建图、受控图表脏检测与无损刷新、角色保护换肤及原生图表 6 项规范自检。"
+    },
+    "ic_btn_denoise": {
+      "label": "样式提纯",
+      "screenTip": "出版级样式提纯（一键去噪）",
+      "superTip": "【定位】去除冗余外框与杂乱网格，应用清朗 WinUI 3 Fluent 排版层级与微软雅黑字体。\n【规范保障】自动保护透明占位、阈值带与参考线系列，支持一键撤销。"
+    },
+    "ic_btn_theme": {
+      "label": "主题配色",
+      "screenTip": "循环切换出版级色板主题",
+      "superTip": "【定位】在「Fluent 现代清朗」「咨询期刊风」「学术色盲友好 (Okabe-Ito)」三套专业主题间一键切换，严格保护辅助系列。"
+    },
+    "ic_btn_unit_scale": {
+      "label": "量级缩写",
+      "screenTip": "无损量级缩写（K / M 单位减负）",
+      "superTip": "【定位】仅通过自定义数字格式将大数缩写为 K（千）或 M（百万），绝不改动工作表原始单元格数值。"
+    },
+    "ic_btn_restore_style": {
+      "label": "撤销样式",
+      "screenTip": "撤销最近一次样式或增强修改",
+      "superTip": "【定位】从跨表隔离 20 槽位回滚快照恢复图表或整组图表至修改前状态（涵盖去噪、换肤、量级缩写与全部 4 项原生增强）。"
+    },
+    "ic_btn_export": {
+      "label": "导出图片",
+      "screenTip": "出版级高清 PNG / 无损矢量 EMF 导出",
+      "superTip": "【定位】支持 150 / 300 / 600 DPI 高清 PNG 与无损矢量 EMF 导出，支持图表组按原布局无缝拼接，不改变原图尺寸。"
+    },
+    "ic_btn_wizard": {
+      "label": "选型向导",
+      "screenTip": "智能图表选型向导",
+      "superTip": "【定位】按 7 大分析目的快速检索与匹配最佳图表，自动感知当前选区列结构，提供数据结构预览与示例数据一键插入。"
+    },
+    "ic_btn_settings": {
+      "label": "插件设置",
+      "screenTip": "墨语本地偏好设置",
+      "superTip": "【定位】配置默认辅助区放置模式、出版级主题色板、默认导出 DPI 与本地滚动日志级别（纯本地保存，零联网）。"
+    },
+    "ic_btn_about": {
+      "label": "关于墨语",
+      "screenTip": "关于墨语 · InkCraft 与环境诊断",
+      "superTip": "【定位】查看版本信息、纯离线隐私承诺与脱敏环境诊断报告。"
+    }
+  },
+  "charts": [
+    {
+      "key": "pareto",
+      "canonicalName": "帕累托图",
+      "ribbonLabel": "排列图",
+      "aliases": ["排列图", "二八图", "ABC 主因分析图"],
+      "tier": "stats",
+      "minCols": 2,
+      "minNumericCols": 1,
+      "summary": "自动按频次或金额降序排列并叠加 0%–100% 累计占比曲线与 80% 参考线，用于定位关键少数主因。",
+      "requiredColumns": "2 列：原因类别 + 频次/金额数值",
+      "sampleTable": [
+        ["缺陷类别", "发生频次"],
+        ["接口超时", 52],
+        ["字段校验缺失", 34],
+        ["并发死锁", 18],
+        ["权限配置错误", 9],
+        ["其他", 5]
+      ]
+    },
+    {
+      "key": "histogram",
+      "canonicalName": "频数直方图",
+      "ribbonLabel": "直方图",
+      "aliases": ["分布图", "频数统计图"],
+      "tier": "stats",
+      "minCols": 1,
+      "minNumericCols": 1,
+      "summary": "按 Scott 规则自动计算箱宽并生成全兼容 COUNTIFS 实时公式，观察连续变量的偏度与峰度分布。",
+      "requiredColumns": "1 列：连续数值样本（建议 ≥ 10 行）",
+      "sampleTable": [
+        ["响应耗时(ms)"],
+        [118], [124], [131], [129], [142], [135], [126], [150], [138], [122], [145], [133]
+      ]
+    },
+    {
+      "key": "boxplot",
+      "canonicalName": "箱线图",
+      "ribbonLabel": "箱线图",
+      "aliases": ["箱形图", "四分位图", "离群值分布图"],
+      "tier": "stats",
+      "minCols": 1,
+      "minNumericCols": 1,
+      "summary": "对比多组数据的中位数、四分位距 (IQR)、上下须范围与 Tukey 异常离群点，自动处理负值基线。",
+      "requiredColumns": "多列数值（每列代表一个对比分组）",
+      "sampleTable": [
+        ["产线A", "产线B", "产线C"],
+        [82, 78, 88],
+        [85, 81, 90],
+        [84, 79, 86],
+        [88, 83, 91],
+        [86, 76, 89],
+        [99, 80, 72]
+      ]
+    },
+    {
+      "key": "spc",
+      "canonicalName": "单值-移动极差控制图 (I-MR)",
+      "ribbonLabel": "控制图",
+      "aliases": ["SPC 质量控制图", "3σ 控制图", "过程稳定性监控图"],
+      "tier": "stats",
+      "minCols": 1,
+      "minNumericCols": 1,
+      "summary": "按 GB/T 4091 标准系数计算 UCL/CL/LCL 控制限并自动标红失控越界点，可选附加 MR 移动极差副图。",
+      "requiredColumns": "1–2 列：可选批次/时间标签 + 连续观测值",
+      "sampleTable": [
+        ["批次", "实测尺寸(mm)"],
+        ["B01", 10.2],
+        ["B02", 10.4],
+        ["B03", 10.1],
+        ["B04", 10.3],
+        ["B05", 10.2],
+        ["B06", 12.1],
+        ["B07", 10.3]
+      ]
+    },
+    {
+      "key": "gantt",
+      "canonicalName": "项目甘特图",
+      "ribbonLabel": "甘特图",
+      "aliases": ["进度排期图", "里程碑时间轴"],
+      "tier": "derived",
+      "minCols": 3,
+      "minNumericCols": 2,
+      "summary": "利用透明前置占位条与任务工期条构建清晰排期视图，自动按项目自上而下顺序展示。",
+      "requiredColumns": "3 列：任务名称 + 开始日期/序数 + 工期天数",
+      "sampleTable": [
+        ["项目阶段", "起始日序", "工期(天)"],
+        ["需求调研", 1, 5],
+        ["架构设计", 6, 4],
+        ["核心开发", 10, 12],
+        ["集成验证", 22, 6]
+      ]
+    },
+    {
+      "key": "dumbbell",
+      "canonicalName": "哑铃图",
+      "ribbonLabel": "哑铃图",
+      "aliases": ["前后对比图", "期初期末差值图", "DNA 对比图"],
+      "tier": "derived",
+      "minCols": 3,
+      "minNumericCols": 2,
+      "summary": "以空心期初点、实心期末点与实时差值连线突出每个类别的提升或回落幅度。",
+      "requiredColumns": "3 列：对比项 + 期初值 + 期末值",
+      "sampleTable": [
+        ["业务区域", "去年同期", "本期达成"],
+        ["华东区", 128, 168],
+        ["华北区", 156, 142],
+        ["华南区", 112, 149],
+        ["西南区", 94, 118]
+      ]
+    },
+    {
+      "key": "tornado",
+      "canonicalName": "旋风图",
+      "ribbonLabel": "旋风图",
+      "aliases": ["蝴蝶图", "人口金字塔", "对称条形图", "敏感性对比图"],
+      "tier": "derived",
+      "minCols": 3,
+      "minNumericCols": 2,
+      "summary": "围绕中轴左右镜像展开两组对比指标，自动隐藏负号并将分类标签贴左防遮挡。",
+      "requiredColumns": "3 列：类别名称 + 左侧数值 + 右侧数值",
+      "sampleTable": [
+        ["客群年龄段", "线上渠道", "线下门店"],
+        ["18–24 岁", 64, 28],
+        ["25–34 岁", 88, 56],
+        ["35–44 岁", 52, 74],
+        ["45 岁以上", 26, 62]
+      ]
+    },
+    {
+      "key": "quadrant",
+      "canonicalName": "四象限散点图",
+      "ribbonLabel": "四象限",
+      "aliases": ["波士顿矩阵图", "优先级矩阵", "象限定位图"],
+      "tier": "derived",
+      "minCols": 3,
+      "minNumericCols": 2,
+      "summary": "结合均值或中位数十字基准线划分四个象限，快速区分高价值明星项与待优化项。",
+      "requiredColumns": "3 列：对象名称 + X 轴指标 + Y 轴指标",
+      "sampleTable": [
+        ["产品线", "市场增速(%)", "毛利率(%)"],
+        ["核心SaaS", 28, 62],
+        ["数据中台", 36, 48],
+        ["传统套件", 8, 55],
+        ["硬件终端", 12, 24]
+      ]
+    },
+    {
+      "key": "lollipop",
+      "canonicalName": "棒棒糖图",
+      "ribbonLabel": "棒棒糖",
+      "aliases": ["火柴杆图", "轻量排名图"],
+      "tier": "derived",
+      "minCols": 2,
+      "minNumericCols": 1,
+      "summary": "以细杆与圆点替代粗重柱体，在类别较多或含正负变动时保持极高视觉清爽度。",
+      "requiredColumns": "2 列：类别名称 + 数值",
+      "sampleTable": [
+        ["月份", "净增长(万)"],
+        ["1 月", 32],
+        ["2 月", -12],
+        ["3 月", 46],
+        ["4 月", 28],
+        ["5 月", 54]
+      ]
+    },
+    {
+      "key": "slope",
+      "canonicalName": "坡度图",
+      "ribbonLabel": "坡度图",
+      "aliases": ["两期趋势对比图", "排名变化折线图"],
+      "tier": "derived",
+      "minCols": 3,
+      "minNumericCols": 2,
+      "summary": "直观呈现多类别在两个时间节点的绝对值与排名升降趋势，按上升、下降与持平自动区分语义色。",
+      "requiredColumns": "3 列：类别名称 + 期初值 + 期末值",
+      "sampleTable": [
+        ["事业部", "2025 年", "2026 年"],
+        ["云服务", 120, 168],
+        ["企业办公", 175, 148],
+        ["智能硬件", 105, 105],
+        ["安全风控", 86, 129]
+      ]
+    },
+    {
+      "key": "step",
+      "canonicalName": "阶梯折线图",
+      "ribbonLabel": "阶梯图",
+      "aliases": ["分档跳变图", "阶梯电价/利率图"],
+      "tier": "derived",
+      "minCols": 2,
+      "minNumericCols": 2,
+      "summary": "精确展示离散阶跃变化过程，支持先平后跳 (step-after / hv) 与先跳后平 (step-before / vh) 两种语义。",
+      "requiredColumns": "2 列：有序 X（时间或档位）+ 数值 Y",
+      "sampleTable": [
+        ["用电档位", "单价(元)"],
+        [1, 0.52],
+        [2, 0.57],
+        [3, 0.82],
+        [4, 0.82]
+      ]
+    },
+    {
+      "key": "bullet",
+      "canonicalName": "子弹图",
+      "ribbonLabel": "子弹图",
+      "aliases": ["KPI 靶心绩效图", "目标达成对比条"],
+      "tier": "derived",
+      "minCols": 4,
+      "minNumericCols": 3,
+      "summary": "Stephen Few 经典 KPI 图表：以三档浅灰背景带、深蓝实际柱与红色目标竖标紧凑展示绩效达成。",
+      "requiredColumns": "4–6 列：指标名 + 实际值 + 目标值 + 差/中/优阈值",
+      "sampleTable": [
+        ["关键绩效指标", "实际值", "目标值", "差", "中", "优"],
+        ["季度营收(百万)", 84, 90, 60, 85, 100],
+        ["净推荐值(NPS)", 58, 55, 35, 50, 75]
+      ]
+    },
+    {
+      "key": "gauge",
+      "canonicalName": "半圆仪表盘",
+      "ribbonLabel": "仪表盘",
+      "aliases": ["达成率刻度图", "KPI 表盘图"],
+      "tier": "derived",
+      "minCols": 1,
+      "minNumericCols": 1,
+      "summary": "以半圆分段刻度与指针展示核心达成率，超限自动钳位至边界并在标题保留真实读数。",
+      "requiredColumns": "单值占比，或 4–6 列（名称 + 当前值 + 最小值 + 最大值 + 切点）",
+      "sampleTable": [
+        ["指标", "当前值", "最小值", "最大值", "警戒线", "达标线"],
+        ["年度目标达成率", 86, 0, 100, 60, 85]
+      ]
+    },
+    {
+      "key": "mekko",
+      "canonicalName": "不等宽柱形图",
+      "ribbonLabel": "不等宽柱",
+      "aliases": ["Marimekko 图", "马赛克市场格局图", "二维占比图"],
+      "tier": "derived",
+      "minCols": 3,
+      "minNumericCols": 2,
+      "summary": "同时以宽度表达市场体量、以高度表达效率或份额，呈现二维市场结构格局。",
+      "requiredColumns": "3 列：类别 + 宽度权重（如规模）+ 高度指标（如利润率）",
+      "sampleTable": [
+        ["细分市场", "市场规模(亿)", "毛利率(%)"],
+        ["华东核心", 45, 38],
+        ["华北重点", 30, 29],
+        ["华南新兴", 25, 44]
+      ]
+    },
+    {
+      "key": "waffle",
+      "canonicalName": "华夫饼微图",
+      "ribbonLabel": "华夫饼",
+      "aliases": ["十宫格进度图", "百分比方格图"],
+      "tier": "derived",
+      "minCols": 1,
+      "minNumericCols": 1,
+      "summary": "在 10×10 单元格方格中直观展示百分比进度，落位自动避让用户数据行高与列宽并绑定命名区域。",
+      "requiredColumns": "单值百分比 (0–1) 或 2 列（指标名 + 百分比）",
+      "sampleTable": [
+        ["指标名称", "完成进度"],
+        ["年度交付达成率", 0.76]
+      ]
+    },
+    {
+      "key": "rose",
+      "canonicalName": "南丁格尔玫瑰图",
+      "ribbonLabel": "玫瑰图",
+      "aliases": ["极区周期图", "鸡冠花图"],
+      "tier": "derived",
+      "minCols": 2,
+      "minNumericCols": 1,
+      "summary": "使用平方根半径映射确保扇区面积与数值成正比，消除视觉面积夸大，适合周期性对比。",
+      "requiredColumns": "2 列：周期标签（如季度/月份）+ 数值",
+      "sampleTable": [
+        ["月份", "活跃指数"],
+        ["Q1", 42],
+        ["Q2", 68],
+        ["Q3", 85],
+        ["Q4", 94]
+      ]
+    },
+    {
+      "key": "panel",
+      "canonicalName": "小倍数面板图",
+      "ribbonLabel": "面板图",
+      "aliases": ["多子图联动", "Small Multiples", "网格趋势对比图"],
+      "tier": "derived",
+      "minCols": 3,
+      "minNumericCols": 2,
+      "summary": "将多条同量纲序列拆分为独立子图网格并全局锁定一致坐标轴，彻底消除意大利面式交叉缠绕。",
+      "requiredColumns": "宽表：首列公共 X + 2–20 列同量纲 Y 序列",
+      "sampleTable": [
+        ["季度", "华东", "华北", "华南"],
+        [1, 24, 48, 30],
+        [2, 38, 76, 44],
+        [3, 32, 64, 58],
+        [4, 52, 82, 66]
+      ]
+    },
+    {
+      "key": "column",
+      "canonicalName": "簇状柱形图",
+      "ribbonLabel": "柱形图",
+      "aliases": ["竖向对比柱图", "分类排名柱图"],
+      "tier": "native",
+      "minCols": 2,
+      "minNumericCols": 1,
+      "summary": "经典纵向分类大小对比图（建议 ≤ 8 项），插入后可配合墨语「纵轴归零」与「样式提纯」。",
+      "requiredColumns": "2 列及以上：分类名称 + 数值列",
+      "sampleTable": [
+        ["渠道", "销售额(万)"],
+        ["官网直客", 142],
+        ["合作伙伴", 118],
+        ["电商旗舰", 96]
+      ]
+    },
+    {
+      "key": "bar",
+      "canonicalName": "簇状条形图",
+      "ribbonLabel": "条形图",
+      "aliases": ["横向排名图", "长标签对比图"],
+      "tier": "native",
+      "minCols": 2,
+      "minNumericCols": 1,
+      "summary": "适合类别较多或名称较长的排名对比，插入后可一键点击墨语「条形逆序」将第一名置顶。",
+      "requiredColumns": "2 列及以上：长分类名称 + 数值列",
+      "sampleTable": [
+        ["解决方案名称", "签约额(万)"],
+        ["企业级智能报表平台", 185],
+        ["跨端数据可视化引擎", 142],
+        ["质量过程监控套件", 108]
+      ]
+    },
+    {
+      "key": "line",
+      "canonicalName": "折线图",
+      "ribbonLabel": "折线图",
+      "aliases": ["连续趋势图", "时序曲线图"],
+      "tier": "native",
+      "minCols": 2,
+      "minNumericCols": 1,
+      "summary": "观察单组或少量序列（≤ 4 条）随时间连续演变的趋势，序列过多时建议改用小倍数面板图。",
+      "requiredColumns": "2 列及以上：时间/有序轴 + 数值序列",
+      "sampleTable": [
+        ["月份", "营收(万)"],
+        ["1月", 85],
+        ["2月", 92],
+        ["3月", 108]
+      ]
+    },
+    {
+      "key": "scatter",
+      "canonicalName": "XY 散点图",
+      "ribbonLabel": "散点图",
+      "aliases": ["相关性分析图", "双变量分布图"],
+      "tier": "native",
+      "minCols": 2,
+      "minNumericCols": 2,
+      "summary": "探索两个连续变量间的线性或非线性相关关系，可配合墨语「趋势误差」快速拟合趋势线与 R²。",
+      "requiredColumns": "2 列数值：X 指标 + Y 指标",
+      "sampleTable": [
+        ["投放费用(万)", "新增线索"],
+        [10, 120],
+        [20, 235],
+        [35, 390]
+      ]
+    }
+  ]
+}

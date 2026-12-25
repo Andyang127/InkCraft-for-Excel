@@ -1,57 +1,412 @@
 <Window x:Class="InkCraft.Excel.Dialogs.SettingsDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="墨语 · InkCraft 插件设置"
-        Width="440" Height="390"
+        xmlns:ui="clr-namespace:InkCraft.Excel.UI"
+        Title="墨语 · 插件设置中心"
+        Width="790"
+        Height="560"
+        MinWidth="720"
+        MinHeight="500"
         WindowStartupLocation="CenterScreen"
-        ResizeMode="NoResize"
-        FontFamily="Microsoft YaHei UI, Segoe UI"
-        Background="#F6F8FA">
-  <Grid Margin="16">
-    <Grid.RowDefinitions>
-      <RowDefinition Height="*" />
-      <RowDefinition Height="Auto" />
-    </Grid.RowDefinitions>
+        Background="{DynamicResource WinUiCanvasBrush}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/InkCraft.Excel;component/UI/WinUI3Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
 
-    <StackPanel Grid.Row="0">
-      <TextBlock Text="默认偏好设置（纯本地保存，零联网）" FontSize="14" FontWeight="SemiBold" Foreground="#1F2328" Margin="0,0,0,12" />
+    <Border BorderBrush="{StaticResource WinUiBorderHoverBrush}" BorderThickness="1" CornerRadius="8" Background="{StaticResource WinUiCanvasBrush}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
 
-      <TextBlock Text="默认辅助区放置模式" FontSize="11" Foreground="#57606A" Margin="0,0,0,4" />
-      <ComboBox x:Name="CmbAuxMode" Margin="0,0,0,10" Height="28">
-        <ComboBoxItem Tag="sameSheetRight" Content="同表右侧安全留白区（推荐）" />
-        <ComboBoxItem Tag="dedicatedSheet" Content="独立辅助表 _InkCraft_Data" />
-      </ComboBox>
+            <!-- Frameless Integrated TitleBar -->
+            <ui:WinUiTitleBar Grid.Row="0" TitleText="墨语 · 插件设置中心" SubtitleText="v0.1.0-m2" CloseRequested="OnCloseClick" />
 
-      <TextBlock Text="默认出版级配色主题" FontSize="11" Foreground="#57606A" Margin="0,0,0,4" />
-      <ComboBox x:Name="CmbTheme" Margin="0,0,0,10" Height="28">
-        <ComboBoxItem Tag="ink_blue_orange" Content="墨语蓝橙（默认）" />
-        <ComboBoxItem Tag="academic_okabe" Content="学术色盲友好 (Okabe-Ito)" />
-        <ComboBoxItem Tag="business_slate" Content="商业灰阶高亮" />
-      </ComboBox>
+            <!-- Main NavigationView + Content Area -->
+            <Grid Grid.Row="1" Margin="14,6,14,12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="188" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
 
-      <TextBlock Text="默认高清 PNG 导出分辨率 (DPI)" FontSize="11" Foreground="#57606A" Margin="0,0,0,4" />
-      <ComboBox x:Name="CmbExportDpi" Margin="0,0,0,10" Height="28">
-        <ComboBoxItem Tag="150" Content="150 DPI（屏幕演示）" />
-        <ComboBoxItem Tag="300" Content="300 DPI（论文/报告出版推荐）" />
-        <ComboBoxItem Tag="600" Content="600 DPI（高精度印刷）" />
-      </ComboBox>
+                <!-- Left WinUI 3 NavigationView -->
+                <Border Grid.Column="0" Style="{StaticResource WinUiCardBorder}" Padding="8">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Top" Text="设置分类" Style="{StaticResource WinUiCaptionText}" Margin="8,4,0,8" />
+                        <Border DockPanel.Dock="Bottom" Background="{StaticResource WinUiSubtleBrush}" BorderBrush="{StaticResource WinUiBorderBrush}"
+                                BorderThickness="1" CornerRadius="6" Padding="10,8" Margin="4,8,4,2">
+                            <StackPanel>
+                                <TextBlock Text="纯本地离线存储" FontSize="11.5" FontWeight="SemiBold" Foreground="{StaticResource WinUiSuccessTextBrush}" />
+                                <TextBlock Text="所有配置保存在本机用户目录，绝不上传云端。" FontSize="10.5"
+                                           Foreground="{StaticResource WinUiTextMutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </Border>
+                        <ListBox x:Name="NavList" Style="{StaticResource WinUiListBox}" SelectedIndex="0" SelectionChanged="NavList_SelectionChanged">
+                            <ListBoxItem Tag="appearance" Content="外观与图表" />
+                            <ListBoxItem Tag="data" Content="数据与安全" />
+                            <ListBoxItem Tag="export" Content="导出与交互" />
+                            <ListBoxItem Tag="diagnostics" Content="诊断与维护" />
+                            <ListBoxItem Tag="about" Content="关于墨语" />
+                        </ListBox>
+                    </DockPanel>
+                </Border>
 
-      <TextBlock Text="本地滚动日志级别（上限 2 MB × 3 份）" FontSize="11" Foreground="#57606A" Margin="0,0,0,4" />
-      <ComboBox x:Name="CmbLogLevel" Margin="0,0,0,10" Height="28">
-        <ComboBoxItem Tag="Error" Content="Error（仅错误）" />
-        <ComboBoxItem Tag="Warn" Content="Warn（警告与错误）" />
-        <ComboBoxItem Tag="Info" Content="Info（详细排查）" />
-      </ComboBox>
+                <!-- Right Settings Pages -->
+                <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+                    <Grid>
+                        <!-- Page 1: Appearance & Chart Standard -->
+                        <StackPanel x:Name="PageAppearance">
+                            <TextBlock Text="外观与图表规范" Style="{StaticResource WinUiTitleText}" Margin="2,0,0,2" />
+                            <TextBlock Text="定义新建与提纯图表时默认采用的出版级色板、画布比例、字体与标签规范。" Style="{StaticResource WinUiLabelText}" Margin="2,0,0,12" />
 
-      <CheckBox x:Name="ChkIncludeHidden" Content="统计与建图时默认包含筛选隐藏行" Foreground="#1F2328" Margin="0,4,0,0" />
-    </StackPanel>
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Left" MaxWidth="300">
+                                            <TextBlock Text="默认出版级配色主题" Style="{StaticResource WinUiSectionText}" />
+                                            <TextBlock Text="所有新建图表与一键提纯均优先使用该主题色板" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <ComboBox x:Name="CmbTheme" Width="210" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                  SelectionChanged="CmbTheme_SelectionChanged">
+                                            <ComboBoxItem Tag="fluent_modern" Content="Fluent 现代清朗（默认）" />
+                                            <ComboBoxItem Tag="editorial_slate" Content="咨询期刊风" />
+                                            <ComboBoxItem Tag="academic_okabe" Content="学术色盲友好 (Okabe-Ito)" />
+                                        </ComboBox>
+                                    </DockPanel>
+                                    <DockPanel Margin="0,10,0,0">
+                                        <TextBlock Text="当前色板预览：" Style="{StaticResource WinUiCaptionText}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <StackPanel x:Name="ThemeSwatchesPanel" Orientation="Horizontal" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </StackPanel>
+                            </Border>
 
-    <DockPanel Grid.Row="1" Margin="0,14,0,0">
-      <Button x:Name="BtnReset" Content="恢复默认" Width="82" Height="30" DockPanel.Dock="Left" Click="OnResetClick" />
-      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-        <Button x:Name="BtnCopyDiag" Content="复制诊断" Width="82" Height="30" Margin="0,0,8,0" Click="OnCopyDiagClick" />
-        <Button x:Name="BtnSave" Content="保存" Width="78" Height="30" Background="#1F77B4" Foreground="White" Click="OnSaveClick" />
-      </StackPanel>
-    </DockPanel>
-  </Grid>
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="300">
+                                        <TextBlock Text="默认画布尺寸预设" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="匹配报告、PPT 宽屏、A4 双栏或仪表板卡片尺寸" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="CmbCanvasPreset" Width="210" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <ComboBoxItem Tag="standard_report" Content="标准报告 (480×300 pt)" />
+                                        <ComboBoxItem Tag="ppt_widescreen" Content="PPT 宽屏 16:9 (560×315 pt)" />
+                                        <ComboBoxItem Tag="word_a4_half" Content="Word A4 双栏 (360×240 pt)" />
+                                        <ComboBoxItem Tag="dashboard_card" Content="仪表板卡片 (440×272 pt)" />
+                                    </ComboBox>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="300">
+                                        <TextBlock Text="默认图表字族" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="应用于图表标题、坐标轴刻度、图例与数据标签" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="CmbFontFamily" Width="210" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <ComboBoxItem Tag="Microsoft YaHei UI" Content="Microsoft YaHei UI（推荐）" />
+                                        <ComboBoxItem Tag="微软雅黑" Content="微软雅黑（经典中文）" />
+                                        <ComboBoxItem Tag="等线" Content="等线 (DengXian)" />
+                                        <ComboBoxItem Tag="Segoe UI" Content="Segoe UI（英文报告）" />
+                                    </ComboBox>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="360">
+                                        <TextBlock Text="建图自动执行出版级去噪与网格规范" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="自动清理冗余外框、弱化网格线至 0.5pt 淡雅虚线" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkAutoPolish" Style="{StaticResource WinUiToggleSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="360">
+                                        <TextBlock Text="默认显示关键数据标签" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="新建图表时为关键主系列开启无遮挡数据标签" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkShowLabels" Style="{StaticResource WinUiToggleSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Page 2: Data Engine & Safety -->
+                        <StackPanel x:Name="PageData" Visibility="Collapsed">
+                            <TextBlock Text="数据引擎与安全策略" Style="{StaticResource WinUiTitleText}" Margin="2,0,0,2" />
+                            <TextBlock Text="控制辅助计算区落位、筛选隐藏行口径以及样式回滚历史深度。" Style="{StaticResource WinUiLabelText}" Margin="2,0,0,12" />
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="290">
+                                        <TextBlock Text="默认辅助数据区放置位置" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="推荐使用独立辅助表，彻底避免侵占原业务表列宽" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="CmbAuxMode" Width="225" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <ComboBoxItem Tag="dedicatedSheet" Content="独立 _InkCraft_Data 表（推荐）" />
+                                        <ComboBoxItem Tag="sameSheetRight" Content="当前表安全右侧留白区" />
+                                    </ComboBox>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="360">
+                                        <TextBlock Text="自动隐藏 _InkCraft_Data 辅助工作表" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="新建或刷新独立辅助表后自动将其设为隐藏，保持工作簿整洁" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkHideAuxSheet" Style="{StaticResource WinUiToggleSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="360">
+                                        <TextBlock Text="统计与建图包含筛选隐藏行" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="关闭时仅按当前可见单元格计算，开启后包含筛选隐藏数据" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkIncludeHidden" Style="{StaticResource WinUiToggleSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="300">
+                                        <TextBlock Text="样式撤销回滚栈容量" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="每个工作簿保留最近 N 张图表的样式提纯/原生增强前快照" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="CmbRollbackCap" Width="170" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <ComboBoxItem Tag="5" Content="最近 5 次快照" />
+                                        <ComboBoxItem Tag="10" Content="最近 10 次快照" />
+                                        <ComboBoxItem Tag="20" Content="最近 20 次快照（推荐）" />
+                                    </ComboBox>
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Page 3: Export & Interaction -->
+                        <StackPanel x:Name="PageExport" Visibility="Collapsed">
+                            <TextBlock Text="导出与交互体验" Style="{StaticResource WinUiTitleText}" Margin="2,0,0,2" />
+                            <TextBlock Text="配置高清图像默认输出格式、分辨率、自动命名规则与操作反馈提示方式。" Style="{StaticResource WinUiLabelText}" Margin="2,0,0,12" />
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="300">
+                                        <TextBlock Text="默认高清 PNG 导出分辨率 (DPI)" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="论文与正式报告推荐 300 DPI，高精度印刷可选 600 DPI" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="CmbExportDpi" Width="210" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <ComboBoxItem Tag="150" Content="150 DPI（屏幕汇报 / PPT）" />
+                                        <ComboBoxItem Tag="300" Content="300 DPI（论文报告推荐）" />
+                                        <ComboBoxItem Tag="600" Content="600 DPI（高精度印刷）" />
+                                    </ComboBox>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="300">
+                                        <TextBlock Text="默认导出图像格式" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="PNG 适合跨平台插图，EMF 为 Windows 无损矢量图元" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="CmbExportFormat" Width="210" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              SelectionChanged="CmbExportFormat_SelectionChanged">
+                                        <ComboBoxItem Tag="png" Content="高清 PNG 位图（默认）" />
+                                        <ComboBoxItem Tag="emf" Content="无损矢量 EMF 图元" />
+                                    </ComboBox>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <StackPanel>
+                                    <DockPanel>
+                                        <StackPanel DockPanel.Dock="Left" MaxWidth="280">
+                                            <TextBlock Text="导出文件命名模板" Style="{StaticResource WinUiSectionText}" />
+                                            <TextBlock Text="支持变量：{ChartType}、{Date}、{Time}" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                        </StackPanel>
+                                        <TextBox x:Name="TxtFileNameTemplate" Width="235" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                                 TextChanged="TxtFileNameTemplate_TextChanged" />
+                                    </DockPanel>
+                                    <TextBlock x:Name="FileNamePreviewText" Style="{StaticResource WinUiCaptionText}"
+                                               Foreground="{StaticResource WinUiAccentPressedBrush}" Margin="0,7,0,0" />
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="300">
+                                        <TextBlock Text="操作成功反馈方式" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="轻量浮层 2.8 秒后自动消隐不打断工作；错误与警告始终弹窗提醒" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="CmbFeedbackMode" Width="210" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <ComboBoxItem Tag="toast" Content="轻量浮层通知（推荐）" />
+                                        <ComboBoxItem Tag="dialog" Content="WinUI 3 确认弹窗" />
+                                    </ComboBox>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="360">
+                                        <TextBlock Text="建图后自动展开「墨语工作台」" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="方便在生成图表后立即进行换肤、调尺寸与增量刷新" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <CheckBox x:Name="ChkAutoOpenPane" Style="{StaticResource WinUiToggleSwitch}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Page 4: Diagnostics & Maintenance -->
+                        <StackPanel x:Name="PageDiagnostics" Visibility="Collapsed">
+                            <TextBlock Text="诊断、日志与重置" Style="{StaticResource WinUiTitleText}" Margin="2,0,0,2" />
+                            <TextBlock Text="管理本地滚动诊断日志、快速复制脱敏排查信息或重置全部配置。" Style="{StaticResource WinUiLabelText}" Margin="2,0,0,12" />
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="300">
+                                        <TextBlock Text="本地滚动诊断日志级别" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="单文件上限 2 MB，最多保留 3 份，自动脱敏用户目录名" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="CmbLogLevel" Width="210" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <ComboBoxItem Tag="Error" Content="Error（仅记录异常错误）" />
+                                        <ComboBoxItem Tag="Warn" Content="Warn（警告与错误 · 推荐）" />
+                                        <ComboBoxItem Tag="Info" Content="Info（完整调试信息）" />
+                                    </ComboBox>
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="350">
+                                        <TextBlock Text="本机配置文件与日志目录" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock x:Name="SettingsPathText" Style="{StaticResource WinUiCaptionText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <Button Content="打开目录" Style="{StaticResource WinUiSecondaryButton}" HorizontalAlignment="Right"
+                                            VerticalAlignment="Center" Click="OnOpenLogFolderClick" />
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="350">
+                                        <TextBlock Text="脱敏环境诊断信息" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="一键复制宿主版本、架构、设置摘要与最近错误，方便提交 Issue" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <Button Content="复制脱敏诊断" Style="{StaticResource WinUiSecondaryButton}" HorizontalAlignment="Right"
+                                            VerticalAlignment="Center" Click="OnCopyDiagClick" />
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}" BorderBrush="#F2C4C9" Background="#FFFBFB">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left" MaxWidth="350">
+                                        <TextBlock Text="恢复全部默认设置" Style="{StaticResource WinUiSectionText}" Foreground="{StaticResource WinUiErrorTextBrush}" />
+                                        <TextBlock Text="将所有外观、数据、导出与日志选项还原为出厂推荐值" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <Button Content="恢复默认" Style="{StaticResource WinUiDangerButton}" HorizontalAlignment="Right"
+                                            VerticalAlignment="Center" Click="OnResetClick" />
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Page 5: Polished About InkCraft Page -->
+                        <StackPanel x:Name="PageAbout" Visibility="Collapsed">
+                            <Border Style="{StaticResource WinUiCardBorder}" Padding="18" Margin="0,0,0,10">
+                                <DockPanel>
+                                    <Border Width="54" Height="54" CornerRadius="12" Background="{StaticResource WinUiSubtleBrush}"
+                                            BorderBrush="{StaticResource WinUiBorderBrush}" BorderThickness="1" DockPanel.Dock="Left" Margin="0,0,14,0">
+                                        <Image x:Name="AboutHeroLogo" Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality" />
+                                    </Border>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                            <TextBlock Text="墨语 · InkCraft" Style="{StaticResource WinUiTitleText}" FontSize="18" />
+                                            <Border Background="{StaticResource WinUiAccentTintBrush}" CornerRadius="9" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="v0.1.0-m2" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource WinUiAccentPressedBrush}" />
+                                            </Border>
+                                            <Border Background="{StaticResource WinUiSuccessBgBrush}" CornerRadius="9" Padding="8,2" Margin="6,0,0,0" VerticalAlignment="Center">
+                                                <TextBlock Text="MIT 开源" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource WinUiSuccessTextBrush}" />
+                                            </Border>
+                                        </StackPanel>
+                                        <TextBlock Text="面向 Microsoft Excel 与 WPS 表格的出版级专业图表与数据规范引擎"
+                                                   Style="{StaticResource WinUiLabelText}" Margin="0,4,0,0" />
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+
+                            <!-- 3-Column Privacy & Offline Trust Cards -->
+                            <Grid Margin="0,0,0,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0" Background="{StaticResource WinUiSuccessBgBrush}" BorderBrush="#C4E8D8" BorderThickness="1" CornerRadius="8" Padding="11,9">
+                                    <StackPanel>
+                                        <TextBlock Text="纯本地离线" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource WinUiSuccessTextBrush}" />
+                                        <TextBlock Text="零联网请求 · 零数据上传" FontSize="10.5" Foreground="{StaticResource WinUiTextSecondaryBrush}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="2" Background="{StaticResource WinUiAccentTintBrush}" BorderBrush="#CDE2F6" BorderThickness="1" CornerRadius="8" Padding="11,9">
+                                    <StackPanel>
+                                        <TextBlock Text="零提权安装" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource WinUiAccentPressedBrush}" />
+                                        <TextBlock Text="用户态部署 · 兼容原有插件" FontSize="10.5" Foreground="{StaticResource WinUiTextSecondaryBrush}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="4" Background="{StaticResource WinUiCardBrush}" BorderBrush="{StaticResource WinUiBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="11,9">
+                                    <StackPanel>
+                                        <TextBlock Text="17 款专业图表" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource WinUiTextPrimaryBrush}" />
+                                        <TextBlock Text="统计 · 衍生 · 原生增强闭环" FontSize="10.5" Foreground="{StaticResource WinUiTextSecondaryBrush}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left">
+                                        <TextBlock Text="作者与维护" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="【浅醉·墨语】Andy_127  ·  ypj127@163.com" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <Button Content="复制邮箱" Style="{StaticResource WinUiSecondaryButton}" HorizontalAlignment="Right"
+                                            VerticalAlignment="Center" Click="OnCopyEmailClick" />
+                                </DockPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource WinUiSettingsCard}">
+                                <DockPanel>
+                                    <StackPanel DockPanel.Dock="Left">
+                                        <TextBlock Text="开源仓库与许可协议" Style="{StaticResource WinUiSectionText}" />
+                                        <TextBlock Text="https://github.com/Andyang127/  ·  MIT License" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                    </StackPanel>
+                                    <Button Content="复制地址" Style="{StaticResource WinUiSecondaryButton}" HorizontalAlignment="Right"
+                                            VerticalAlignment="Center" Click="OnCopyRepoClick" />
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+
+            <!-- Unified Footer Bar -->
+            <Border Grid.Row="2" Background="{StaticResource WinUiCardBrush}" BorderBrush="{StaticResource WinUiBorderBrush}"
+                    BorderThickness="0,1,0,0" CornerRadius="0,0,7,7" Padding="16,11">
+                <DockPanel>
+                    <TextBlock x:Name="InlineStatusText" VerticalAlignment="Center" FontSize="11.5"
+                               Foreground="{StaticResource WinUiSuccessTextBrush}" />
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button Content="取消" Width="84" Style="{StaticResource WinUiSecondaryButton}" Margin="0,0,8,0" Click="OnCloseClick" />
+                        <Button x:Name="BtnSave" Content="保存并生效" MinWidth="112" Style="{StaticResource WinUiPrimaryButton}" Click="OnSaveClick" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+        </Grid>
+    </Border>
 </Window>

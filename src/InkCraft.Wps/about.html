@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>关于墨语 · InkCraft</title>
+  <link rel="stylesheet" href="./winui3.css" />
+  <style>
+    body { display: flex; flex-direction: column; height: 100vh; }
+    .body-wrap { flex: 1; padding: 14px 18px; overflow-y: auto; }
+    .hero-card { display: flex; align-items: center; gap: 14px; padding: 16px; margin-bottom: 10px; }
+    .hero-logo { width: 54px; height: 54px; border-radius: 12px; background: var(--winui-subtle); border: 1px solid var(--winui-border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .hero-logo img { width: 38px; height: 38px; }
+    .trust-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+    .trust-tile { border-radius: 8px; padding: 9px 10px; border: 1px solid var(--winui-border); background: var(--winui-card); }
+    .trust-tile.green { background: var(--winui-success-bg); border-color: #C4E8D8; }
+    .trust-tile.blue { background: var(--winui-accent-tint); border-color: #CDE2F6; }
+    .diag-pre { margin: 0; padding: 10px; border-radius: 6px; background: var(--winui-subtle); border: 1px solid var(--winui-border); font-family: Consolas, var(--winui-font); font-size: 11px; color: var(--winui-text-secondary); white-space: pre-wrap; max-height: 110px; overflow-y: auto; }
+    .footer-bar { display: flex; justify-content: space-between; align-items: center; padding: 11px 18px; background: var(--winui-card); border-top: 1px solid var(--winui-border); }
+  </style>
+</head>
+<body>
+  <div class="body-wrap">
+    <div class="winui-card hero-card">
+      <div class="hero-logo"><img src="images/brand_logo.png" onerror="this.src='images/about.png'" alt="" /></div>
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:18px;font-weight:600;">墨语 · InkCraft</span>
+          <span class="winui-badge">v0.1.0-m2</span>
+          <span class="winui-badge match">MIT 开源</span>
+        </div>
+        <div class="winui-subtitle">面向 Microsoft Excel 与 WPS 表格的出版级专业图表与数据规范引擎</div>
+      </div>
+    </div>
+
+    <div class="trust-grid">
+      <div class="trust-tile green">
+        <div style="font-weight:600;color:var(--winui-success-text);font-size:12px;">纯本地离线</div>
+        <div style="font-size:10.5px;color:var(--winui-text-secondary);margin-top:2px;">零联网请求 · 零上传</div>
+      </div>
+      <div class="trust-tile blue">
+        <div style="font-weight:600;color:var(--winui-accent-pressed);font-size:12px;">零提权部署</div>
+        <div style="font-size:10.5px;color:var(--winui-text-secondary);margin-top:2px;">用户态安装 · 零冲突</div>
+      </div>
+      <div class="trust-tile">
+        <div style="font-weight:600;font-size:12px;">17 款专业图表</div>
+        <div style="font-size:10.5px;color:var(--winui-text-secondary);margin-top:2px;">出版级视觉标准</div>
+      </div>
+    </div>
+
+    <div class="winui-settings-card" style="padding:10px 14px;">
+      <div class="winui-settings-meta">
+        <div class="winui-settings-title" style="font-size:12.5px;">作者与开源项目</div>
+        <div class="winui-settings-desc">【浅醉·墨语】Andy_127  ·  ypj127@163.com  ·  github.com/Andyang127/</div>
+      </div>
+      <button id="btnCopyRepo" type="button" class="winui-btn">复制主页</button>
+    </div>
+
+    <div class="winui-card" style="padding:12px 14px;">
+      <div class="winui-card-title" style="margin-bottom:6px;font-size:12px;">环境诊断信息（已自动脱敏）</div>
+      <pre id="diagText" class="diag-pre"></pre>
+    </div>
+  </div>
+
+  <div class="footer-bar">
+    <span id="copyStatus" style="font-size:11.5px;color:var(--winui-success-text);"></span>
+    <div style="display:flex;gap:8px;">
+      <button id="btnCopyDiag" type="button" class="winui-btn">复制脱敏诊断</button>
+      <button id="btnClose" type="button" class="winui-btn primary">关闭</button>
+    </div>
+  </div>
+  <script src="about.js"></script>
+</body>
+</html>

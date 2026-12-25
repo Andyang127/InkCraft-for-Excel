@@ -2,129 +2,338 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <title>墨语 · 专业图表助手</title>
+  <title>墨语工作台</title>
+  <link rel="stylesheet" href="./winui3.css" />
   <style>
-    * { box-sizing: border-box; }
-    body { margin: 0; padding: 14px; font-family: "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; font-size: 12px; color: #1F2328; background: #FFFFFF; }
-    h1 { margin: 0 0 2px; font-size: 15px; font-weight: 700; }
-    .sub { color: #656D76; font-size: 11px; margin-bottom: 12px; }
-    .card { background: #F6F8FA; border: 1px solid #D0D7DE; border-radius: 6px; padding: 10px; margin-bottom: 10px; }
-    .card-title { font-weight: 700; font-size: 12px; margin-bottom: 6px; color: #1F2328; }
-    .row { margin-bottom: 8px; }
-    label { display: block; font-size: 11px; color: #424A53; margin-bottom: 3px; }
-    select { width: 100%; height: 28px; border: 1px solid #D0D7DE; border-radius: 4px; padding: 0 6px; font-family: inherit; font-size: 12px; background: #fff; }
-    button { width: 100%; height: 32px; background: #1F77B4; color: #fff; border: 0; border-radius: 5px; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
-    button.secondary { background: #FFFFFF; color: #1F2328; border: 1px solid #D0D7DE; }
-    button.warn { background: #D55E00; }
-    .hidden { display: none; }
-    .meta { color: #656D76; font-size: 11px; margin-top: 3px; }
-    .banner { padding: 8px; border-radius: 4px; font-size: 11px; margin-bottom: 8px; background: #FFF8C5; border: 1px solid #D4A72C; color: #4D2D00; }
-    .banner.ok { background: #DAFBE1; border-color: #4AC26B; color: #116329; }
-    .audit-list { list-style: none; margin: 4px 0 8px; padding: 0; }
-    .audit-list li { font-size: 11px; padding: 3px 0; color: #424A53; }
-    .msg { font-size: 11px; color: #1F77B4; margin-top: 4px; white-space: pre-wrap; }
-    .msg.err { color: #D62728; }
+    body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    .pane-top { padding: 12px 14px 10px; background: var(--winui-canvas); border-bottom: 1px solid var(--winui-border); flex-shrink: 0; }
+    .hdr { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .hdr-brand { display: flex; align-items: center; gap: 8px; }
+    .hdr-brand img { width: 20px; height: 20px; border-radius: 4px; }
+    .pivot-bar { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; }
+    .pivot-bar button { width: 100%; text-align: center; }
+    .pane-scroll { flex: 1; overflow-y: auto; padding: 12px 14px 20px; }
+    .meta { color: var(--winui-text-muted); font-size: 11px; margin-top: 4px; }
+    .audit-list { list-style: none; margin: 4px 0 10px; padding: 0; }
+    .audit-list li { font-size: 11.5px; padding: 3px 0; color: var(--winui-text-secondary); }
+    .msg { font-size: 11.5px; color: var(--winui-accent-pressed); margin-top: 6px; white-space: pre-wrap; }
+    .msg.err { color: var(--winui-error-text); }
+    .banner { padding: 8px 10px; border-radius: 6px; font-size: 11.5px; margin-bottom: 10px; background: var(--winui-warning-bg); border: 1px solid #F4DCA8; color: var(--winui-warning-text); }
+    .banner.ok { background: var(--winui-success-bg); border-color: #C4E8D8; color: var(--winui-success-text); }
+    .compact-card { background: var(--winui-card); border: 1px solid var(--winui-border); border-radius: 8px; padding: 11px 12px; margin-bottom: 8px; }
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px solid #F0F3F7; }
+    .toggle-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .toggle-row:first-child { padding-top: 0; }
+    .toggle-label { font-size: 12px; font-weight: 500; color: var(--winui-text-primary); }
+    .toggle-sub { font-size: 10.5px; color: var(--winui-text-muted); margin-top: 1px; }
+    .hero-card { display: flex; align-items: center; gap: 12px; padding: 13px; margin-bottom: 10px; }
+    .hero-logo { width: 44px; height: 44px; border-radius: 10px; background: var(--winui-subtle); border: 1px solid var(--winui-border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .hero-logo img { width: 30px; height: 30px; }
+    .trust-stack { display: grid; grid-template-columns: 1fr; gap: 6px; margin-bottom: 10px; }
+    .trust-tile { border-radius: 7px; padding: 8px 10px; border: 1px solid var(--winui-border); background: var(--winui-card); display: flex; justify-content: space-between; align-items: center; }
+    .trust-tile.green { background: var(--winui-success-bg); border-color: #C4E8D8; }
+    .trust-tile.blue { background: var(--winui-accent-tint); border-color: #CDE2F6; }
+    .diag-pre { margin: 0; padding: 8px 10px; border-radius: 6px; background: var(--winui-subtle); border: 1px solid var(--winui-border); font-family: Consolas, var(--winui-font); font-size: 10.5px; color: var(--winui-text-secondary); white-space: pre-wrap; max-height: 110px; overflow-y: auto; }
+    .pane-toast { position: fixed; left: 12px; right: 12px; bottom: 12px; padding: 10px 12px; border-radius: 8px; background: #FFFFFF; border: 1px solid #C4E8D8; border-left: 4px solid var(--winui-success-text); box-shadow: 0 6px 18px rgba(31, 36, 45, 0.14); z-index: 9999; cursor: pointer; }
   </style>
 </head>
 <body>
-  <h1>墨语 · InkCraft</h1>
-  <div class="sub">出版级图表 · 实时联动 · 规范自检 (v0.1.0-m1)</div>
-
-  <div class="card">
-    <div class="card-title" id="modeTitle">等待选区或图表切换...</div>
-    <div id="statusDetail" class="meta">请选择数据区域或图表对象</div>
-    <div id="latency" class="meta">同步耗时：- | DPI：-</div>
+  <!-- Frameless Docked Header + WinUI 3 Pivot Tabs -->
+  <div class="pane-top">
+    <div class="hdr">
+      <div class="hdr-brand">
+        <img src="images/brand_logo.png" onerror="this.src='images/audit_pane.png'" alt="" />
+        <span style="font-size:14.5px;font-weight:600;">墨语工作台</span>
+      </div>
+      <span class="winui-badge">v0.1.0-m2</span>
+    </div>
+    <div class="winui-segmented pivot-bar" role="tablist">
+      <button id="pivotWorkbench" type="button" class="active" data-tab="workbench">工作台</button>
+      <button id="pivotSettings" type="button" data-tab="settings">设置</button>
+      <button id="pivotAbout" type="button" data-tab="about">关于</button>
+    </div>
   </div>
 
-  <!-- Mode 1: Data Selection -->
-  <div id="panelRange" class="card hidden">
-    <div class="card-title">基于当前选区生成出版级图表</div>
-    <div class="row">
-      <label for="selChartType">图表类型</label>
-      <select id="selChartType">
-        <option value="pareto">排列图（80% 累计曲线）</option>
-        <option value="spc">控制图 (SPC · I-MR)</option>
-        <option value="histogram">直方图（COUNTIFS 实时分箱）</option>
-        <option value="boxplot">箱形图（支持负值偏移与离群点）</option>
-        <option value="gantt">甘特图（透明占位进度条）</option>
-        <option value="dumbbell">哑铃图（前期/后期差值连接）</option>
-        <option value="tornado">旋风图（左右对称正负去号）</option>
-        <option value="quadrant">四象限图（均值/中位数十字线）</option>
-        <option value="lollipop">棒棒糖图（0 基线垂直杆）</option>
-        <option value="bar_reverse">条形逆序排名图（数值轴置顶）</option>
-        <option value="mekko">不等宽柱形图 Mekko（100 行）</option>
-        <option value="rose">南丁格尔玫瑰图（360 点面积扇面）</option>
-      </select>
-    </div>
-    <div class="row">
-      <label for="selThemeCreate">色盲友好配色主题</label>
-      <select id="selThemeCreate">
-        <option value="ink_blue_orange">墨语蓝橙（默认）</option>
-        <option value="academic_okabe">学术色盲友好 (Okabe-Ito)</option>
-        <option value="business_slate">商业灰阶高亮</option>
-      </select>
-    </div>
-    <div class="row">
-      <label for="selPresetCreate">画布尺寸预设（零遮挡自动落位）</label>
-      <select id="selPresetCreate">
-        <option value="standard_report">标准报告 (480×300)</option>
-        <option value="ppt_widescreen">PPT 16:9 宽屏 (560×315)</option>
-        <option value="word_a4_half">Word A4 双栏 (360×240)</option>
-        <option value="dashboard_card">仪表板紧凑卡 (440×272)</option>
-      </select>
-    </div>
-    <div class="row">
-      <label for="selAuxMode">辅助区托管模式</label>
-      <select id="selAuxMode">
-        <option value="dedicatedSheet">独立 _InkCraft_Data 表（推荐，原表零污染）</option>
-        <option value="sameSheetRight">当前表安全右侧（防覆盖探测）</option>
-      </select>
-    </div>
-    <button id="btnCreateChart" type="button">基于选区一键生成</button>
+  <div class="pane-scroll">
+    <!-- TAB 1: WORKBENCH -->
+    <section id="tab-workbench">
+      <div class="winui-card" style="margin-bottom:10px;">
+        <div class="winui-card-title" id="modeTitle" style="margin-bottom:4px;">等待选区或图表切换...</div>
+        <div id="statusDetail" class="meta" style="color:var(--winui-text-secondary);">请选择数据区域或图表对象</div>
+        <div id="latency" class="meta">同步耗时：- | DPI：-</div>
+      </div>
+
+      <!-- Mode 1: Data Selection -->
+      <div id="panelRange" class="winui-card hidden" style="margin-bottom:10px;">
+        <div class="winui-card-title">基于当前选区生成专业图表</div>
+        <div class="winui-field">
+          <label for="selChartType">图表类型</label>
+          <select id="selChartType">
+            <option value="pareto">帕累托图（排列图 / 二八图）</option>
+            <option value="histogram">频数直方图（分布图）</option>
+            <option value="boxplot">箱线图（箱形图 / 四分位图）</option>
+            <option value="spc">单值-移动极差控制图 (I-MR)</option>
+            <option value="gantt">项目甘特图（进度排期图）</option>
+            <option value="dumbbell">哑铃图（前后差值对比图）</option>
+            <option value="tornado">旋风图（蝴蝶图 / 对称条形图）</option>
+            <option value="quadrant">四象限散点图（波士顿矩阵图）</option>
+            <option value="lollipop">棒棒糖图（火柴杆图）</option>
+            <option value="slope">坡度图（两期趋势对比图）</option>
+            <option value="step">阶梯折线图（分档跳变图）</option>
+            <option value="bullet">子弹图（KPI 靶心绩效图）</option>
+            <option value="gauge">半圆仪表盘（达成率刻度图）</option>
+            <option value="mekko">不等宽柱形图（Marimekko）</option>
+            <option value="waffle">华夫饼微图（十宫格进度图）</option>
+            <option value="rose">南丁格尔玫瑰图（极区周期图）</option>
+            <option value="panel">小倍数面板图（多子图联动）</option>
+            <option value="bar_reverse">条形逆序排名图</option>
+          </select>
+        </div>
+        <div class="winui-field">
+          <label for="selThemeCreate">出版级配色主题</label>
+          <select id="selThemeCreate">
+            <option value="fluent_modern">Fluent 现代清朗（默认）</option>
+            <option value="editorial_slate">咨询期刊风</option>
+            <option value="academic_okabe">学术色盲友好 (Okabe-Ito)</option>
+          </select>
+        </div>
+        <div class="winui-field">
+          <label for="selPresetCreate">画布尺寸预设</label>
+          <select id="selPresetCreate">
+            <option value="standard_report">标准报告 (480×300)</option>
+            <option value="ppt_widescreen">PPT 宽屏 16:9 (560×315)</option>
+            <option value="word_a4_half">Word A4 双栏 (360×240)</option>
+            <option value="dashboard_card">仪表板卡片 (440×272)</option>
+          </select>
+        </div>
+        <div class="winui-field">
+          <label for="selAuxMode">辅助数据托管位置</label>
+          <select id="selAuxMode">
+            <option value="dedicatedSheet">独立 _InkCraft_Data 表（推荐，原表零侵入）</option>
+            <option value="sameSheetRight">当前表安全右侧留白区</option>
+          </select>
+        </div>
+        <button id="btnCreateChart" type="button" class="winui-btn primary full">基于选区一键生成</button>
+      </div>
+
+      <!-- Mode 2: InkCraft Managed Chart -->
+      <div id="panelInkCraft" class="winui-card hidden" style="margin-bottom:10px;">
+        <div class="winui-card-title">受控图表联动与换肤</div>
+        <div id="dirtyBanner" class="banner ok">点击「检测源数据变更」或直接一键无损刷新</div>
+        <div class="winui-field">
+          <label for="selThemeEdit">角色保护切换配色主题</label>
+          <select id="selThemeEdit">
+            <option value="fluent_modern">Fluent 现代清朗（默认）</option>
+            <option value="editorial_slate">咨询期刊风</option>
+            <option value="academic_okabe">学术色盲友好 (Okabe-Ito)</option>
+          </select>
+        </div>
+        <div class="winui-field">
+          <label for="selPresetEdit">画布尺寸预设</label>
+          <select id="selPresetEdit">
+            <option value="standard_report">标准报告 (480×300)</option>
+            <option value="ppt_widescreen">PPT 宽屏 16:9 (560×315)</option>
+            <option value="word_a4_half">Word A4 双栏 (360×240)</option>
+            <option value="dashboard_card">仪表板卡片 (440×272)</option>
+          </select>
+        </div>
+        <button id="btnRefreshChart" type="button" class="winui-btn primary full">一键无损刷新（自动适配增删行）</button>
+        <button id="btnApplyTheme" type="button" class="winui-btn full">应用主题与画布尺寸</button>
+        <button id="btnCheckDirty" type="button" class="winui-btn full">检测源数据变更</button>
+      </div>
+
+      <!-- Mode 3: Native Chart 6-Rule Audit -->
+      <div id="panelNative" class="winui-card hidden" style="margin-bottom:10px;">
+        <div class="winui-card-title">原生图表 6 项规范自检</div>
+        <ul id="auditList" class="audit-list"></ul>
+        <div class="winui-field">
+          <label for="selThemeNative">提纯配色主题</label>
+          <select id="selThemeNative">
+            <option value="fluent_modern">Fluent 现代清朗（默认）</option>
+            <option value="editorial_slate">咨询期刊风</option>
+            <option value="academic_okabe">学术色盲友好 (Okabe-Ito)</option>
+          </select>
+        </div>
+        <button id="btnPolishNative" type="button" class="winui-btn primary full">一键样式提纯</button>
+      </div>
+
+      <div id="feedback" class="msg"></div>
+    </section>
+
+    <!-- TAB 2: FRAMELESS INLINE SETTINGS -->
+    <section id="tab-settings" class="hidden">
+      <div class="compact-card">
+        <div class="winui-card-title">外观与图表规范</div>
+        <div class="winui-field">
+          <label for="cfgTheme">默认出版级配色主题</label>
+          <select id="cfgTheme">
+            <option value="fluent_modern">Fluent 现代清朗（默认）</option>
+            <option value="editorial_slate">咨询期刊风</option>
+            <option value="academic_okabe">学术色盲友好 (Okabe-Ito)</option>
+          </select>
+          <div id="cfgSwatches" class="winui-swatches" style="margin-top:6px;"></div>
+        </div>
+        <div class="winui-field">
+          <label for="cfgCanvasPreset">默认画布尺寸预设</label>
+          <select id="cfgCanvasPreset">
+            <option value="standard_report">标准报告 (480×300 pt)</option>
+            <option value="ppt_widescreen">PPT 宽屏 16:9 (560×315 pt)</option>
+            <option value="word_a4_half">Word A4 双栏 (360×240 pt)</option>
+            <option value="dashboard_card">仪表板卡片 (440×272 pt)</option>
+          </select>
+        </div>
+        <div class="winui-field" style="margin-bottom:6px;">
+          <label for="cfgFontFamily">默认图表字族</label>
+          <select id="cfgFontFamily">
+            <option value="Microsoft YaHei UI">Microsoft YaHei UI（推荐）</option>
+            <option value="微软雅黑">微软雅黑（经典中文）</option>
+            <option value="等线">等线 (DengXian)</option>
+            <option value="Segoe UI">Segoe UI（英文报告）</option>
+          </select>
+        </div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">建图自动执行出版级去噪</div><div class="toggle-sub">0.5pt 淡雅虚线网格与纯净白底</div></div>
+          <label class="winui-switch"><input id="cfgAutoPolish" type="checkbox" /><span class="winui-switch-track"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">默认显示关键数据标签</div><div class="toggle-sub">新建图表时为关键系列开启标签</div></div>
+          <label class="winui-switch"><input id="cfgShowLabels" type="checkbox" /><span class="winui-switch-track"></span></label>
+        </div>
+      </div>
+
+      <div class="compact-card">
+        <div class="winui-card-title">数据引擎与安全策略</div>
+        <div class="winui-field">
+          <label for="cfgAuxMode">默认辅助数据区位置</label>
+          <select id="cfgAuxMode">
+            <option value="dedicatedSheet">独立 _InkCraft_Data 表（推荐）</option>
+            <option value="sameSheetRight">当前表安全右侧留白区</option>
+          </select>
+        </div>
+        <div class="winui-field" style="margin-bottom:6px;">
+          <label for="cfgRollbackCap">样式撤销回滚栈容量</label>
+          <select id="cfgRollbackCap">
+            <option value="5">最近 5 次快照</option>
+            <option value="10">最近 10 次快照</option>
+            <option value="20">最近 20 次快照（推荐）</option>
+          </select>
+        </div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">自动隐藏 _InkCraft_Data 辅助表</div><div class="toggle-sub">建图后保持工作簿标签整洁</div></div>
+          <label class="winui-switch"><input id="cfgHideAux" type="checkbox" /><span class="winui-switch-track"></span></label>
+        </div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">统计与建图包含筛选隐藏行</div><div class="toggle-sub">关闭时仅按可见单元格计算</div></div>
+          <label class="winui-switch"><input id="cfgIncludeHidden" type="checkbox" /><span class="winui-switch-track"></span></label>
+        </div>
+      </div>
+
+      <div class="compact-card">
+        <div class="winui-card-title">导出与交互反馈</div>
+        <div class="winui-field">
+          <label for="cfgExportDpi">默认导出分辨率偏好 (DPI)</label>
+          <select id="cfgExportDpi">
+            <option value="150">150 DPI（屏幕汇报）</option>
+            <option value="300">300 DPI（论文报告）</option>
+            <option value="600">600 DPI（出版印刷）</option>
+          </select>
+        </div>
+        <div class="winui-field">
+          <label for="cfgFileTemplate">导出文件命名模板（{ChartType} / {Date}）</label>
+          <input id="cfgFileTemplate" type="text" />
+          <div id="cfgFilePreview" style="font-size:10.5px;color:var(--winui-accent-pressed);margin-top:4px;"></div>
+        </div>
+        <div class="winui-field" style="margin-bottom:6px;">
+          <label for="cfgFeedbackMode">操作成功反馈方式</label>
+          <select id="cfgFeedbackMode">
+            <option value="toast">工作台无边框轻提示（推荐）</option>
+            <option value="dialog">WinUI 3 模态确认弹窗</option>
+          </select>
+        </div>
+        <div class="toggle-row">
+          <div><div class="toggle-label">建图后自动展开「墨语工作台」</div><div class="toggle-sub">便于连续换肤、调尺寸与增量刷新</div></div>
+          <label class="winui-switch"><input id="cfgAutoOpenPane" type="checkbox" /><span class="winui-switch-track"></span></label>
+        </div>
+      </div>
+
+      <div class="compact-card">
+        <div class="winui-card-title">诊断与维护</div>
+        <div class="winui-field">
+          <label for="cfgLogLevel">本地日志级别</label>
+          <select id="cfgLogLevel">
+            <option value="Error">Error（仅异常错误）</option>
+            <option value="Warn">Warn（警告与错误）</option>
+            <option value="Info">Info（完整排查）</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:8px;">
+          <button id="btnCfgCopyDiag" type="button" class="winui-btn" style="flex:1;">复制脱敏诊断</button>
+          <button id="btnCfgReset" type="button" class="winui-btn danger" style="flex:1;">恢复默认</button>
+        </div>
+        <div id="cfgResetConfirm" class="winui-inline-confirm hidden">
+          <span>确认恢复全部默认设置？</span>
+          <div style="display:flex;gap:6px;">
+            <button id="btnCfgResetCancel" type="button" class="winui-btn" style="height:25px;padding:0 9px;font-size:11px;">取消</button>
+            <button id="btnCfgResetOk" type="button" class="winui-btn danger" style="height:25px;padding:0 9px;font-size:11px;">确认</button>
+          </div>
+        </div>
+      </div>
+
+      <button id="btnCfgSave" type="button" class="winui-btn primary full">保存设置并立即生效</button>
+      <div id="cfgStorageHint" class="meta" style="text-align:center;"></div>
+    </section>
+
+    <!-- TAB 3: FRAMELESS INLINE ABOUT -->
+    <section id="tab-about" class="hidden">
+      <div class="winui-card hero-card">
+        <div class="hero-logo"><img src="images/brand_logo.png" onerror="this.src='images/about.png'" alt="" /></div>
+        <div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span style="font-size:15.5px;font-weight:600;">墨语 · InkCraft</span>
+            <span class="winui-badge match">MIT 开源</span>
+          </div>
+          <div style="font-size:11px;color:var(--winui-text-secondary);margin-top:2px;">出版级专业图表与数据规范引擎</div>
+        </div>
+      </div>
+
+      <div class="trust-stack">
+        <div class="trust-tile green">
+          <span style="font-weight:600;color:var(--winui-success-text);font-size:12px;">纯本地离线运行</span>
+          <span style="font-size:10.5px;color:var(--winui-text-secondary);">零联网 · 零上传</span>
+        </div>
+        <div class="trust-tile blue">
+          <span style="font-weight:600;color:var(--winui-accent-pressed);font-size:12px;">零提权用户态部署</span>
+          <span style="font-size:10.5px;color:var(--winui-text-secondary);">兼容原有插件</span>
+        </div>
+        <div class="trust-tile">
+          <span style="font-weight:600;font-size:12px;">17 款专业图表库</span>
+          <span style="font-size:10.5px;color:var(--winui-text-secondary);">统计 · 衍生 · 增强</span>
+        </div>
+      </div>
+
+      <div class="compact-card">
+        <div style="font-size:12px;font-weight:600;margin-bottom:3px;">作者与开源项目</div>
+        <div style="font-size:11px;color:var(--winui-text-secondary);margin-bottom:8px;">【浅醉·墨语】Andy_127 · ypj127@163.com<br />https://github.com/Andyang127/</div>
+        <div style="display:flex;gap:8px;">
+          <button id="btnAboutCopyEmail" type="button" class="winui-btn" style="flex:1;">复制邮箱</button>
+          <button id="btnAboutCopyRepo" type="button" class="winui-btn" style="flex:1;">复制仓库</button>
+        </div>
+      </div>
+
+      <div class="compact-card">
+        <div class="winui-card-title" style="margin-bottom:6px;font-size:12px;">环境诊断信息（已自动脱敏）</div>
+        <pre id="aboutDiagPre" class="diag-pre"></pre>
+        <button id="btnAboutCopyDiag" type="button" class="winui-btn full" style="margin-top:8px;margin-bottom:0;">复制脱敏诊断信息</button>
+      </div>
+    </section>
   </div>
 
-  <!-- Mode 2: InkCraft Managed Chart -->
-  <div id="panelInkCraft" class="card hidden">
-    <div class="card-title">墨语受控图表 · 联动与精修</div>
-    <div id="dirtyBanner" class="banner ok">点击「检测源数据变更」或直接一键刷新</div>
-    <div class="row">
-      <label for="selThemeEdit">角色保护一键换肤</label>
-      <select id="selThemeEdit">
-        <option value="ink_blue_orange">墨语蓝橙（默认）</option>
-        <option value="academic_okabe">学术色盲友好 (Okabe-Ito)</option>
-        <option value="business_slate">商业灰阶高亮</option>
-      </select>
-    </div>
-    <div class="row">
-      <label for="selPresetEdit">画布尺寸预设</label>
-      <select id="selPresetEdit">
-        <option value="standard_report">标准报告 (480×300)</option>
-        <option value="ppt_widescreen">PPT 16:9 宽屏 (560×315)</option>
-        <option value="word_a4_half">Word A4 双栏 (360×240)</option>
-        <option value="dashboard_card">仪表板紧凑卡 (440×272)</option>
-      </select>
-    </div>
-    <button id="btnRefreshChart" type="button">一键无损刷新（自动适配增删行）</button>
-    <button id="btnApplyTheme" type="button" class="secondary">应用主题与尺寸（保护辅助系列）</button>
-    <button id="btnCheckDirty" type="button" class="secondary">检测源数据是否变更</button>
+  <!-- Frameless WinUI 3 In-Pane Toast Banner -->
+  <div id="toastBanner" class="pane-toast hidden" title="点击关闭">
+    <div id="toastTitle" style="font-size:12px;font-weight:600;color:var(--winui-text-primary);"></div>
+    <div id="toastBody" style="font-size:11px;color:var(--winui-text-secondary);margin-top:2px;"></div>
   </div>
 
-  <!-- Mode 3: Native Chart 6-Rule Audit -->
-  <div id="panelNative" class="card hidden">
-    <div class="card-title">原生图表 6 项规范自检</div>
-    <ul id="auditList" class="audit-list"></ul>
-    <div class="row">
-      <label for="selThemeNative">精修配色主题</label>
-      <select id="selThemeNative">
-        <option value="ink_blue_orange">墨语蓝橙（默认）</option>
-        <option value="academic_okabe">学术色盲友好 (Okabe-Ito)</option>
-        <option value="business_slate">商业灰阶高亮</option>
-      </select>
-    </div>
-    <button id="btnPolishNative" type="button">一键出版级精修</button>
-  </div>
-
-  <div id="feedback" class="msg"></div>
   <script src="./taskpane.js"></script>
 </body>
 </html>

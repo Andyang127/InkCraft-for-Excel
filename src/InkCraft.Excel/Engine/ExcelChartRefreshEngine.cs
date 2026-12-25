@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using InkCraft.Core.Charts;
+using InkCraft.Core.Copy;
 using InkCraft.Core.Data;
 using InkCraft.Core.Formula;
 using InkCraft.Core.Host;
@@ -16,7 +17,7 @@ namespace InkCraft.Excel.Engine;
 public sealed class CreateChartRequest
 {
     public string ChartType { get; set; } = "bar_reverse";
-    public string ThemeId { get; set; } = "ink_blue_orange";
+    public string ThemeId { get; set; } = "fluent_modern";
     public string CanvasPreset { get; set; } = "standard_report";
     public string AuxMode { get; set; } = "dedicatedSheet";
     public string? Title { get; set; }
@@ -24,6 +25,8 @@ public sealed class CreateChartRequest
     public bool ClampLclToZero { get; set; }
     public bool IncludeMrChart { get; set; }
     public string QuadrantCrosshairMode { get; set; } = "mean";
+    public string StepMode { get; set; } = "step-after";
+    public bool IncludeHiddenRows { get; set; }
 }
 
 public sealed class DirtyCheckResult
@@ -50,7 +53,8 @@ public static class ExcelChartRefreshEngine
     private static readonly HashSet<string> SupportedRefreshTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         "bar_reverse", "histogram", "boxplot", "mekko", "rose",
-        "pareto", "spc", "gantt", "dumbbell", "tornado", "quadrant", "lollipop"
+        "pareto", "spc", "gantt", "dumbbell", "tornado", "quadrant", "lollipop",
+        "slope", "step", "bullet", "gauge"
     };
     private const int XlColumnClustered = 51;
     private const int XlColumnStacked = 52;
@@ -100,9 +104,28 @@ public static class ExcelChartRefreshEngine
                 sheet.Cells[srcRect.StartRow, srcRect.StartCol],
                 sheet.Cells[srcRect.EndRow, srcRect.EndCol]];
         }
+        else
+        {
+            // Whole-column / oversized selection guard (e.g. A:B = 1,048,576 rows -> clamp to UsedRange BEFORE reading .Value2)
+            var usedRect = TryGetUsedRangeRect((object)sheet);
+            if (usedRect.HasValue)
+            {
+                var clamped = DynamicRangeExpander.ClampSelectionToUsedRange(srcRect, usedRect.Value);
+                if (clamped.StartRow != srcRect.StartRow || clamped.StartCol != srcRect.StartCol ||
+                    clamped.Rows != srcRect.Rows || clamped.Cols != srcRect.Cols)
+                {
+                    srcRect = clamped;
+                    effectiveSelection = sheet.Range[
+                        sheet.Cells[srcRect.StartRow, srcRect.StartCol],
+                        sheet.Cells[srcRect.EndRow, srcRect.EndCol]];
+                }
+            }
+        }
 
-        var rawGrid = Normalize2D(effectiveSelection.Value2);
+        object?[,] rawGrid = Normalize2D((object?)effectiveSelection.Value2);
+        var totalRows = rawGrid.GetLength(0);
         var totalCols = rawGrid.GetLength(1);
+        var chartDisplayName = TerminologyRegistry.GetChartTerm(req.ChartType)?.CanonicalName ?? req.ChartType;
         var minCols = GetMinColsForChart(req.ChartType);
         if (totalCols < minCols)
         {
@@ -110,14 +133,23 @@ public static class ExcelChartRefreshEngine
             {
                 Success = false,
                 ErrorCode = ErrorCodes.EmptyOrInvalidSelection,
-                Message = $"图表类型「{req.ChartType}」至少需要 {minCols} 列数据，当前仅选中 {totalCols} 列。"
+                Message = $"图表类型「{chartDisplayName}」至少需要 {minCols} 列数据，当前仅选中 {totalCols} 列。"
             };
         }
+        var hasHeader = !((string.Equals(req.ChartType, "gauge", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(req.ChartType, "waffle", StringComparison.OrdinalIgnoreCase)) && totalRows <= 1);
+
+        var hiddenSkipped = 0;
+        if (!req.IncludeHiddenRows && totalRows > 0)
+        {
+            (rawGrid, hiddenSkipped) = FilterHiddenRows((object)sheet, rawGrid, srcRect.StartRow, hasHeader);
+        }
+
         var sanitized = DataSanitizer.Sanitize(rawGrid, new SanitizeOptions
         {
-            HasHeader = true,
+            HasHeader = hasHeader,
             NumericColumns = GetNumericColsForChart(req.ChartType, totalCols),
-            MinCleanRows = 2
+            MinCleanRows = GetMinCleanRowsForChart(req.ChartType)
         });
 
         if (!sanitized.Success)
@@ -127,11 +159,17 @@ public static class ExcelChartRefreshEngine
 
         var srcA1 = ExcelTransactionalAuxManager.FormatA1Rect(srcRect);
         var id = $"IC_{req.ChartType.ToUpperInvariant()}_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+        var useDedicated = string.Equals(req.AuxMode, "dedicatedSheet", StringComparison.OrdinalIgnoreCase);
+
+        if (string.Equals(req.ChartType, "waffle", StringComparison.OrdinalIgnoreCase))
+        {
+            return ExcelM2ChartBinder.CreateWaffleRangeVisual((object)wb, (object)sheet, sanitized, id, req.ThemeId, useDedicated, req.Title);
+        }
 
         BuiltAuxPayload payload;
         try
         {
-            payload = BuildAuxPayload(req.ChartType, sanitized, sheetName, srcRect, req);
+            payload = BuildAuxPayload(req.ChartType, sanitized, sheetName, srcRect, req, hasHeader);
         }
         catch (Exception ex)
         {
@@ -142,7 +180,6 @@ public static class ExcelChartRefreshEngine
             return new EngineActionResult { Success = false, ErrorCode = errCode, Message = msg };
         }
 
-        var useDedicated = string.Equals(req.AuxMode, "dedicatedSheet", StringComparison.OrdinalIgnoreCase);
         dynamic auxSheet = useDedicated ? ExcelAuxAreaWriter.GetOrCreateSheet(wb, "_InkCraft_Data") : sheet;
         var preferredCol = useDedicated ? 1 : srcRect.StartCol + srcRect.Cols + 2;
 
@@ -156,11 +193,29 @@ public static class ExcelChartRefreshEngine
             id,
             shiftDown: useDedicated);
 
-        if (payload.Formulas != null)
+        ApplyAuxFormulas(auxSheet, aux, payload);
+
+        if (string.Equals(req.ChartType, "panel", StringComparison.OrdinalIgnoreCase) && payload.M2Payload?.PanelPlan != null)
         {
-            auxSheet.Range[
-                auxSheet.Cells[aux.StartRow + 1, aux.StartCol + 1],
-                auxSheet.Cells[aux.StartRow + payload.Formulas.GetLength(0), aux.StartCol + 1]].Formula = payload.Formulas;
+            var panelOccupied = CollectOccupiedRects(sheet);
+            var panelTemplateMeta = new InkCraftMetadata
+            {
+                SchemaVersion = 1,
+                SourceSheet = new SheetIdentity { Name = sheetName },
+                SourceRange = srcA1,
+                AuxMode = useDedicated ? "dedicatedSheet" : "sameSheetRight",
+                AuxSheet = new SheetIdentity { Name = aux.SheetName },
+                AuxRange = aux.Address,
+                RefreshMode = payload.RefreshMode,
+                SeriesRoles = payload.Roles,
+                Params = new Newtonsoft.Json.Linq.JObject { ["stepMode"] = req.StepMode },
+                SourceFingerprint = sanitized.Fingerprint,
+                SourceRows = srcRect.Rows,
+                SourceCols = srcRect.Cols,
+                ThemeId = req.ThemeId,
+                CanvasPreset = req.CanvasPreset
+            };
+            return ExcelM2ChartBinder.CreatePanelChartGroup((object)sheet, aux, payload.M2Payload, panelOccupied, panelTemplateMeta, req.ThemeId, req.CanvasPreset);
         }
 
         var occupied = CollectOccupiedRects(sheet);
@@ -179,7 +234,7 @@ public static class ExcelChartRefreshEngine
         catch (Exception ex)
         {
             try { chartObj.Delete(); } catch { /* ignore */ }
-            var writtenRect = ExcelTransactionalAuxManager.ParseA1Rect(aux.Address);
+            GridRect? writtenRect = ExcelTransactionalAuxManager.ParseA1Rect(Convert.ToString(aux.Address));
             if (writtenRect.HasValue)
             {
                 try
@@ -217,7 +272,8 @@ public static class ExcelChartRefreshEngine
                 ["spcMode"] = req.SpcMode,
                 ["clampLclToZero"] = req.ClampLclToZero,
                 ["includeMrChart"] = req.IncludeMrChart,
-                ["quadrantCrosshairMode"] = req.QuadrantCrosshairMode
+                ["quadrantCrosshairMode"] = req.QuadrantCrosshairMode,
+                ["stepMode"] = req.StepMode
             },
             SourceFingerprint = sanitized.Fingerprint,
             SourceRows = srcRect.Rows,
@@ -270,8 +326,9 @@ public static class ExcelChartRefreshEngine
         var res = new EngineActionResult
         {
             Success = true,
-            Message = $"已基于当前选区生成「{req.ChartType}」（{sanitized.CleanRows.Count} 行有效数据，零遮挡落位）。"
+            Message = $"已基于当前选区生成「{chartDisplayName}」（{sanitized.CleanRows.Count} 行有效数据，零遮挡落位）。"
         };
+        if (hiddenSkipped > 0) res.Warnings.Add($"已按设置排除 {hiddenSkipped} 行筛选/隐藏数据。");
         foreach (var w in sanitized.Warnings) res.Warnings.Add(w.Message);
         foreach (var w in payload.CalcWarnings) res.Warnings.Add(w);
         return res;
@@ -345,11 +402,30 @@ public static class ExcelChartRefreshEngine
         // Critical #1: Allowlist supported chart types & reject self-referential demo aux blocks before any mutation
         if (!SupportedRefreshTypes.Contains(meta.ChartType))
         {
+            if (string.Equals(meta.ChartType, "spc_mr", StringComparison.OrdinalIgnoreCase))
+            {
+                return new EngineActionResult
+                {
+                    Success = false,
+                    ErrorCode = ErrorCodes.UnsupportedObjectType,
+                    Message = "当前选中为 I-MR 移动极差副图，请选中对应的 I 控制图主图执行联动刷新。"
+                };
+            }
+            if (string.Equals(meta.ChartType, "panel", StringComparison.OrdinalIgnoreCase))
+            {
+                return new EngineActionResult
+                {
+                    Success = false,
+                    ErrorCode = ErrorCodes.UnsupportedObjectType,
+                    Message = "面板图组暂不支持原地增删子图刷新，请选中最新数据区重新生成面板图组。"
+                };
+            }
+            var termLabel = TerminologyRegistry.GetChartTerm(meta.ChartType)?.CanonicalName ?? meta.ChartType;
             return new EngineActionResult
             {
                 Success = false,
                 ErrorCode = ErrorCodes.UnsupportedObjectType,
-                Message = $"图表类型「{meta.ChartType}」当前为门禁样板/非单源表联动图，不支持自动刷新，已保持原图不变。"
+                Message = $"图表类型「{termLabel}」当前不支持自动增量刷新，已保持原图不变。"
             };
         }
         if (meta.AuxSheet != null &&
@@ -396,11 +472,13 @@ public static class ExcelChartRefreshEngine
         catch { /* ignore */ }
 
         var slice = SliceTopRows(probeGrid, change.NewRect.Rows);
+        var refreshHasHeader = !((string.Equals(meta.ChartType, "gauge", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(meta.ChartType, "waffle", StringComparison.OrdinalIgnoreCase)) && slice.GetLength(0) <= 1);
         var sanitized = DataSanitizer.Sanitize(slice, new SanitizeOptions
         {
-            HasHeader = true,
+            HasHeader = refreshHasHeader,
             NumericColumns = GetNumericColsForChart(meta.ChartType, rect.Cols),
-            MinCleanRows = 2
+            MinCleanRows = GetMinCleanRowsForChart(meta.ChartType)
         });
         if (!sanitized.Success)
         {
@@ -415,12 +493,13 @@ public static class ExcelChartRefreshEngine
             SpcMode = meta.Params?["spcMode"]?.ToString() ?? "IMR",
             ClampLclToZero = meta.Params?["clampLclToZero"]?.ToObject<bool>() ?? false,
             IncludeMrChart = meta.Params?["includeMrChart"]?.ToObject<bool>() ?? false,
-            QuadrantCrosshairMode = meta.Params?["quadrantCrosshairMode"]?.ToString() ?? "mean"
+            QuadrantCrosshairMode = meta.Params?["quadrantCrosshairMode"]?.ToString() ?? "mean",
+            StepMode = meta.Params?["stepMode"]?.ToString() ?? "step-after"
         };
         BuiltAuxPayload payload;
         try
         {
-            payload = BuildAuxPayload(meta.ChartType, sanitized, meta.SourceSheet.Name, change.NewRect, refreshReq);
+            payload = BuildAuxPayload(meta.ChartType, sanitized, meta.SourceSheet.Name, change.NewRect, refreshReq, refreshHasHeader);
         }
         catch (Exception ex)
         {
@@ -442,14 +521,9 @@ public static class ExcelChartRefreshEngine
 
         try
         {
-            if (payload.Formulas != null)
-            {
-                tx.Placement.Sheet.Range[
-                    tx.Placement.Sheet.Cells[tx.Placement.StartRow + 1, tx.Placement.StartCol + 1],
-                    tx.Placement.Sheet.Cells[tx.Placement.StartRow + payload.Formulas.GetLength(0), tx.Placement.StartCol + 1]].Formula = payload.Formulas;
-            }
+            ApplyAuxFormulas(tx.Placement.Sheet, tx.Placement, payload);
 
-            var themeId = meta.ThemeId ?? "ink_blue_orange";
+            var themeId = meta.ThemeId ?? "fluent_modern";
             BindSeriesToAux(chartObj, meta.ChartType, tx.Placement, payload, themeId, string.IsNullOrEmpty(savedState.TitleText) ? "数据分析图表" : savedState.TitleText);
 
             // Commit cleanup ONLY AFTER rebind succeeds
@@ -493,10 +567,30 @@ public static class ExcelChartRefreshEngine
         public object[,]? Formulas { get; set; }
         public BoxplotPlan? BoxPlan { get; set; }
         public M1BuiltPayload? M1Payload { get; set; }
+        public M2BuiltPayload? M2Payload { get; set; }
         public List<string> CalcWarnings { get; } = new();
     }
 
-    private static BuiltAuxPayload BuildAuxPayload(string chartType, SanitizedTableResult sanitized, string sourceSheetName, GridRect sourceRect, CreateChartRequest req)
+    private static void ApplyAuxFormulas(dynamic auxSheet, AuxPlacement aux, BuiltAuxPayload payload)
+    {
+        if (payload.Formulas != null)
+        {
+            auxSheet.Range[
+                auxSheet.Cells[aux.StartRow + 1, aux.StartCol + 1],
+                auxSheet.Cells[aux.StartRow + payload.Formulas.GetLength(0), aux.StartCol + 1]].Formula = payload.Formulas;
+        }
+        if (payload.M2Payload?.FormulaBlock != null)
+        {
+            var fb = payload.M2Payload.FormulaBlock;
+            var fRows = fb.Formulas.GetLength(0);
+            var fCols = fb.Formulas.GetLength(1);
+            auxSheet.Range[
+                auxSheet.Cells[aux.StartRow + 1, aux.StartCol + fb.StartColOffset],
+                auxSheet.Cells[aux.StartRow + fRows, aux.StartCol + fb.StartColOffset + fCols - 1]].Formula = fb.Formulas;
+        }
+    }
+
+    private static BuiltAuxPayload BuildAuxPayload(string chartType, SanitizedTableResult sanitized, string sourceSheetName, GridRect sourceRect, CreateChartRequest req, bool hasHeader = true)
     {
         if (ExcelM1ChartBinder.IsM1BinderType(chartType))
         {
@@ -512,6 +606,20 @@ public static class ExcelChartRefreshEngine
             return outPayload;
         }
 
+        if (ExcelM2ChartBinder.IsM2BinderType(chartType))
+        {
+            var m2 = ExcelM2ChartBinder.BuildPayload(chartType, sanitized, sourceSheetName, sourceRect, hasHeader, req);
+            var outPayload = new BuiltAuxPayload
+            {
+                Matrix = m2.Matrix,
+                Roles = m2.Roles,
+                RefreshMode = m2.RefreshMode,
+                M2Payload = m2
+            };
+            outPayload.CalcWarnings.AddRange(m2.Warnings);
+            return outPayload;
+        }
+
         if (chartType == "histogram")
         {
             // Skip header row (StartRow + 1) so numeric headers are never counted in COUNTIFS
@@ -521,7 +629,7 @@ public static class ExcelChartRefreshEngine
             var dataRangeA1 = ExcelTransactionalAuxManager.FormatA1Rect(dataRect);
             var vals = sanitized.CleanRows.Select(r => Convert.ToDouble(r[0])).ToArray();
             var res = HistogramCalculator.Calculate(vals, new HistogramOptions { SourceRangeRef = SheetNameEscaper.BuildRangeRef(sourceSheetName, dataRangeA1) });
-            if (!res.Success) throw new InvalidOperationException(res.ErrorMessage);
+            if (!res.Success) throw new InvalidOperationException($"[{res.ErrorCode}] {res.ErrorMessage}");
             var m = new object[res.Value!.Bins.Count + 1, 2];
             var f = new object[res.Value.Bins.Count, 1];
             m[0, 0] = "分箱区间"; m[0, 1] = "频数(COUNTIFS)";
@@ -547,7 +655,7 @@ public static class ExcelChartRefreshEngine
                 });
             }
             var res = BoxplotCalculator.Calculate(groups);
-            if (!res.Success) throw new InvalidOperationException(res.ErrorMessage);
+            if (!res.Success) throw new InvalidOperationException($"[{res.ErrorCode}] {res.ErrorMessage}");
             var bPlan = res.Value!;
             var m = new object[bPlan.Groups.Count + 1, 7];
             m[0, 0] = "分组"; m[0, 1] = "底座(Q1)"; m[0, 2] = "下箱体"; m[0, 3] = "上箱体"; m[0, 4] = "下须误差"; m[0, 5] = "上须误差"; m[0, 6] = "均值";
@@ -576,7 +684,7 @@ public static class ExcelChartRefreshEngine
                 Height = r.Length > 2 ? Convert.ToDouble(r[2]) : Convert.ToDouble(r[1])
             }).ToArray();
             var res = MekkoCalculator.Calculate(items);
-            if (!res.Success) throw new InvalidOperationException(res.ErrorMessage);
+            if (!res.Success) throw new InvalidOperationException($"[{res.ErrorCode}] {res.ErrorMessage}");
             var p = res.Value!;
             var m = new object[p.MatrixRows.Count + 1, p.Categories.Count + 1];
             m[0, 0] = "";
@@ -597,7 +705,7 @@ public static class ExcelChartRefreshEngine
                 Value = Convert.ToDouble(r[1])
             }).ToArray();
             var res = RoseCalculator.Calculate(items, new RoseOptions { Scaling = RoseScalingMode.Area, TotalVertices = 360 });
-            if (!res.Success) throw new InvalidOperationException(res.ErrorMessage);
+            if (!res.Success) throw new InvalidOperationException($"[{res.ErrorCode}] {res.ErrorMessage}");
             var p = res.Value!;
             var m = new object[p.Vertices.Count + 1, p.Sectors.Count + 1];
             m[0, 0] = "";
@@ -629,6 +737,12 @@ public static class ExcelChartRefreshEngine
         if (ExcelM1ChartBinder.IsM1BinderType(chartType) && payload.M1Payload != null)
         {
             ExcelM1ChartBinder.BindChart(chartObj, chartType, aux, payload.M1Payload, themeId, title);
+            return;
+        }
+
+        if (ExcelM2ChartBinder.IsM2BinderType(chartType) && payload.M2Payload != null)
+        {
+            ExcelM2ChartBinder.BindChart(chartObj, chartType, aux, payload.M2Payload, themeId, title);
             return;
         }
 
@@ -786,10 +900,15 @@ public static class ExcelChartRefreshEngine
         }
     }
 
-    private static int GetMinColsForChart(string chartType) =>
-        ExcelM1ChartBinder.IsM1BinderType(chartType)
-            ? ExcelM1ChartBinder.GetMinCols(chartType)
-            : (chartType == "histogram" || chartType == "boxplot" ? 1 : 2);
+    private static int GetMinColsForChart(string chartType)
+    {
+        if (ExcelM1ChartBinder.IsM1BinderType(chartType)) return ExcelM1ChartBinder.GetMinCols(chartType);
+        if (ExcelM2ChartBinder.IsM2BinderType(chartType)) return ExcelM2ChartBinder.GetMinCols(chartType);
+        return chartType == "histogram" || chartType == "boxplot" ? 1 : 2;
+    }
+
+    private static int GetMinCleanRowsForChart(string chartType) =>
+        ExcelM2ChartBinder.IsM2BinderType(chartType) ? ExcelM2ChartBinder.GetMinCleanRows(chartType) : 2;
 
     private static (RangeChangePlan change, object?[,] probeGrid) ProbeContiguousSource(object srcSheetObj, GridRect prevRect)
     {
@@ -821,10 +940,72 @@ public static class ExcelChartRefreshEngine
     private static int[] GetNumericColsForChart(string chartType, int totalCols)
     {
         if (ExcelM1ChartBinder.IsM1BinderType(chartType)) return ExcelM1ChartBinder.GetNumericCols(chartType, totalCols);
+        if (ExcelM2ChartBinder.IsM2BinderType(chartType)) return ExcelM2ChartBinder.GetNumericCols(chartType, totalCols);
         if (chartType == "histogram") return new[] { 0 };
         if (chartType == "mekko") return totalCols >= 3 ? new[] { 1, 2 } : new[] { 1 };
         if (chartType == "boxplot") return Enumerable.Range(0, totalCols).ToArray();
         return totalCols >= 2 ? new[] { 1 } : new[] { 0 };
+    }
+
+    private static GridRect? TryGetUsedRangeRect(object sheetObj)
+    {
+        try
+        {
+            dynamic sheet = sheetObj;
+            dynamic used = sheet.UsedRange;
+            if (used is null) return null;
+            var r = Convert.ToInt32(used.Row);
+            var c = Convert.ToInt32(used.Column);
+            var rows = Convert.ToInt32(used.Rows.Count);
+            var cols = Convert.ToInt32(used.Columns.Count);
+            return rows > 0 && cols > 0 ? new GridRect(r, c, rows, cols) : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static (object?[,] Filtered, int Skipped) FilterHiddenRows(object sheetObj, object?[,] rawGrid, int startRow, bool hasHeader)
+    {
+        var totalRows = rawGrid.GetLength(0);
+        var totalCols = rawGrid.GetLength(1);
+        var rLo = rawGrid.GetLowerBound(0);
+        var cLo = rawGrid.GetLowerBound(1);
+        var keepIndices = new List<int>(totalRows);
+        var skipped = 0;
+        dynamic sheet = sheetObj;
+
+        for (var r = 0; r < totalRows; r++)
+        {
+            if (hasHeader && r == 0)
+            {
+                keepIndices.Add(r);
+                continue;
+            }
+            var isHidden = false;
+            try
+            {
+                isHidden = Convert.ToBoolean(sheet.Rows[startRow + r].Hidden);
+            }
+            catch { /* ignore on mocks or hosts without Rows.Hidden */ }
+
+            if (isHidden) skipped++;
+            else keepIndices.Add(r);
+        }
+
+        if (skipped == 0) return (rawGrid, 0);
+
+        var filtered = new object?[keepIndices.Count, totalCols];
+        for (var i = 0; i < keepIndices.Count; i++)
+        {
+            var srcR = keepIndices[i];
+            for (var c = 0; c < totalCols; c++)
+            {
+                filtered[i, c] = rawGrid[rLo + srcR, cLo + c];
+            }
+        }
+        return (filtered, skipped);
     }
 
     private static object?[,] Normalize2D(object? raw)

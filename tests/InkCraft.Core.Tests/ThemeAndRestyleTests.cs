@@ -14,15 +14,15 @@ public class ThemeAndRestyleTests
     {
         var all = ThemeRegistry.GetThemes();
         Assert.AreEqual(3, all.Count);
-        CollectionAssert.Contains(all.Select(t => t.Id).ToList(), "ink_blue_orange");
+        CollectionAssert.Contains(all.Select(t => t.Id).ToList(), "fluent_modern");
+        CollectionAssert.Contains(all.Select(t => t.Id).ToList(), "editorial_slate");
         CollectionAssert.Contains(all.Select(t => t.Id).ToList(), "academic_okabe");
-        CollectionAssert.Contains(all.Select(t => t.Id).ToList(), "business_slate");
 
-        var okabe = ThemeRegistry.GetTheme("academic_okabe");
-        Assert.AreEqual("#0072B2", okabe.SeriesHex[0]);
-        // #0072B2 -> R=0x00, G=0x72, B=0xB2 -> BGR = 0x00B27200
-        Assert.AreEqual(0x00B27200, ThemeRegistry.HexToBgr("#0072B2"));
-        Assert.AreEqual(0x00B27200, okabe.SeriesRgb[0]);
+        var fluent = ThemeRegistry.GetTheme("fluent_modern");
+        Assert.AreEqual("#2B88D8", fluent.SeriesHex[0]);
+        // #2B88D8 -> R=0x2B, G=0x88, B=0xD8 -> BGR = 0x00D8882B
+        Assert.AreEqual(0x00D8882B, ThemeRegistry.HexToBgr("#2B88D8"));
+        Assert.AreEqual(0x00D8882B, fluent.SeriesRgb[0]);
     }
 
     [TestMethod]

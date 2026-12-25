@@ -8,6 +8,7 @@ import {
   type WpsAuxPlacement,
   type WpsWorkbookLike
 } from '../poc2/wpsAuxWriter';
+import { getPrimaryZhFont } from '../styling/wpsChartThemeStyler';
 
 export interface TransactionalAuxCommit {
   placement: WpsAuxPlacement;
@@ -135,7 +136,7 @@ function writeAuxBlockAt(
     `[墨语辅助区 | ID: ${id} | ${chartType} | ${refreshMode} | 请勿手动修改结构]`;
   try {
     bannerRange.Interior.Color = rgb(0xf2, 0xf2, 0xf2);
-    bannerRange.Font.Name = '微软雅黑';
+    bannerRange.Font.Name = getPrimaryZhFont();
     bannerRange.Font.Size = 8.5;
     bannerRange.Font.Color = rgb(0x65, 0x6d, 0x76);
   } catch { /* ignore */ }

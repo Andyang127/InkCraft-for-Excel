@@ -5,7 +5,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using ExcelDna.Integration;
+using InkCraft.Core.Config;
 using InkCraft.Core.Metadata;
+using InkCraft.Core.Styling;
 using InkCraft.Excel.Engine;
 using InkCraft.Excel.Styling;
 
@@ -23,10 +25,55 @@ public sealed class ExcelPaneSnapshot
 
 public partial class PocTaskPaneControl : UserControl
 {
+    private readonly SettingsStore _settingsStore = new();
+
     public PocTaskPaneControl()
     {
         InitializeComponent();
-        Loaded += (_, _) => UpdateDpiInfo();
+        Loaded += (_, _) =>
+        {
+            UpdateDpiInfo();
+            SyncDefaultsFromSettings();
+        };
+    }
+
+    private InkCraftSettings ApplySettingsToRuntime()
+    {
+        var s = _settingsStore.Load();
+        ExcelChartThemeStyler.ApplyRenderPreferences(s.DefaultFontFamily, s.AutoApplyPolishOnCreate, s.ShowDataLabelsByDefault);
+        ExcelStyleRollbackManager.ApplyCapacity(s.StyleRollbackCapacity);
+        return s;
+    }
+
+    private void SyncDefaultsFromSettings()
+    {
+        try
+        {
+            var s = _settingsStore.Load();
+            SelectComboByTag(CreateThemeCombo, ThemeRegistry.NormalizeThemeId(s.DefaultThemeId));
+            SelectComboByTag(NativeThemeCombo, ThemeRegistry.NormalizeThemeId(s.DefaultThemeId));
+            SelectComboByTag(CreatePresetCombo, s.DefaultCanvasPreset);
+            SelectComboByTag(CreateAuxModeCombo, s.DefaultAuxMode);
+        }
+        catch { /* ignore */ }
+    }
+
+    private static void TryHideAuxSheet(dynamic wb)
+    {
+        try
+        {
+            var count = Convert.ToInt32(wb.Worksheets.Count);
+            for (var i = 1; i <= count; i++)
+            {
+                dynamic s = wb.Worksheets[i];
+                if (string.Equals(Convert.ToString(s.Name), "_InkCraft_Data", StringComparison.OrdinalIgnoreCase))
+                {
+                    s.Visible = 0;
+                    break;
+                }
+            }
+        }
+        catch { /* ignore */ }
     }
 
     public void ApplySnapshot(ExcelPaneSnapshot snap, long elapsedMs)
@@ -48,12 +95,12 @@ public partial class PocTaskPaneControl : UserControl
 
         if (snap.Mode == "inkcraft_chart" && snap.Metadata != null)
         {
-            SelectComboByTag(EditThemeCombo, snap.Metadata.ThemeId);
+            SelectComboByTag(EditThemeCombo, ThemeRegistry.NormalizeThemeId(snap.Metadata.ThemeId));
             SelectComboByTag(EditPresetCombo, snap.Metadata.CanvasPreset);
             DirtyBannerText.Text = "源数据状态待检（点击检测或直接无损刷新）";
-            DirtyBanner.Background = new SolidColorBrush(Color.FromRgb(0xDA, 0xFB, 0xE1));
-            DirtyBanner.BorderBrush = new SolidColorBrush(Color.FromRgb(0x4A, 0xC2, 0x6B));
-            DirtyBannerText.Foreground = new SolidColorBrush(Color.FromRgb(0x11, 0x63, 0x29));
+            DirtyBanner.Background = new SolidColorBrush(Color.FromRgb(0xE7, 0xF6, 0xEF));
+            DirtyBanner.BorderBrush = new SolidColorBrush(Color.FromRgb(0xC4, 0xE8, 0xD8));
+            DirtyBannerText.Foreground = new SolidColorBrush(Color.FromRgb(0x1E, 0x7E, 0x57));
         }
         else if (snap.Mode == "native_chart")
         {
@@ -86,8 +133,8 @@ public partial class PocTaskPaneControl : UserControl
     private void ShowMessage(string text, bool isError)
     {
         GuardResultText.Foreground = isError
-            ? new SolidColorBrush(Color.FromRgb(0xD6, 0x27, 0x28))
-            : new SolidColorBrush(Color.FromRgb(0x1F, 0x77, 0xB4));
+            ? (Brush)FindResource("WinUiErrorTextBrush")
+            : (Brush)FindResource("WinUiAccentPressedBrush");
         GuardResultText.Text = text;
     }
 
@@ -100,12 +147,12 @@ public partial class PocTaskPaneControl : UserControl
         if (!result.Success || result.Value == null)
         {
             ShowMessage($"[{result.ErrorCode}] {result.ErrorMessage}", isError: true);
-            LatencyText.Text = $"探活耗时：{sw.ElapsedMilliseconds} ms";
+            LatencyText.Text = $"同步耗时：{sw.ElapsedMilliseconds} ms";
             return;
         }
 
         ApplySnapshot(result.Value, sw.ElapsedMilliseconds);
-        ShowMessage("探活正常。", isError: false);
+        ShowMessage("当前选区状态已同步。", isError: false);
     }
 
     private static dynamic? TryGetEmbeddedChartObject(dynamic app)
@@ -127,12 +174,15 @@ public partial class PocTaskPaneControl : UserControl
 
     private void OnCreateFromSelectionClick(object sender, RoutedEventArgs e)
     {
+        var settings = ApplySettingsToRuntime();
+        var auxMode = GetSelectedTag(CreateAuxModeCombo, settings.DefaultAuxMode);
         var req = new CreateChartRequest
         {
             ChartType = GetSelectedTag(ChartTypeCombo, "bar_reverse"),
-            ThemeId = GetSelectedTag(CreateThemeCombo, "ink_blue_orange"),
-            CanvasPreset = GetSelectedTag(CreatePresetCombo, "standard_report"),
-            AuxMode = GetSelectedTag(CreateAuxModeCombo, "dedicatedSheet")
+            ThemeId = GetSelectedTag(CreateThemeCombo, settings.DefaultThemeId),
+            CanvasPreset = GetSelectedTag(CreatePresetCombo, settings.DefaultCanvasPreset),
+            AuxMode = auxMode,
+            IncludeHiddenRows = settings.IncludeHiddenRows
         };
 
         var guardRes = AddInEntry.Guard.Execute<EngineActionResult>(() =>
@@ -145,7 +195,12 @@ public partial class PocTaskPaneControl : UserControl
             {
                 return new EngineActionResult { Success = false, ErrorCode = "IC-E001", Message = "请先打开工作簿并选中数据区域。" };
             }
-            return (EngineActionResult)ExcelChartRefreshEngine.CreateFromSelection(wb, ws, sel, req);
+            var created = (EngineActionResult)ExcelChartRefreshEngine.CreateFromSelection(wb, ws, sel, req);
+            if (created.Success && settings.HideDedicatedAuxSheet && string.Equals(auxMode, "dedicatedSheet", StringComparison.OrdinalIgnoreCase))
+            {
+                TryHideAuxSheet(wb);
+            }
+            return created;
         }, suspendHostUi: true);
 
         if (!guardRes.Success || guardRes.Value == null)
@@ -182,14 +237,14 @@ public partial class PocTaskPaneControl : UserControl
         var chk = guardRes.Value;
         DirtyBannerText.Text = chk.Summary;
         DirtyBanner.Background = chk.IsDirty
-            ? new SolidColorBrush(Color.FromRgb(0xFF, 0xF8, 0xC5))
-            : new SolidColorBrush(Color.FromRgb(0xDA, 0xFB, 0xE1));
+            ? (Brush)FindResource("WinUiWarningBgBrush")
+            : (Brush)FindResource("WinUiSuccessBgBrush");
         DirtyBanner.BorderBrush = chk.IsDirty
-            ? new SolidColorBrush(Color.FromRgb(0xD4, 0xA7, 0x2C))
-            : new SolidColorBrush(Color.FromRgb(0x4A, 0xC2, 0x6B));
+            ? new SolidColorBrush(Color.FromRgb(0xE8, 0xD2, 0xA6))
+            : new SolidColorBrush(Color.FromRgb(0xC4, 0xE8, 0xD8));
         DirtyBannerText.Foreground = chk.IsDirty
-            ? new SolidColorBrush(Color.FromRgb(0x4D, 0x2D, 0x00))
-            : new SolidColorBrush(Color.FromRgb(0x11, 0x63, 0x29));
+            ? (Brush)FindResource("WinUiWarningTextBrush")
+            : (Brush)FindResource("WinUiSuccessTextBrush");
     }
 
     private void OnRefreshInkCraftChartClick(object sender, RoutedEventArgs e)
@@ -217,29 +272,34 @@ public partial class PocTaskPaneControl : UserControl
         if (action.Success)
         {
             DirtyBannerText.Text = "源数据已同步最新";
-            DirtyBanner.Background = new SolidColorBrush(Color.FromRgb(0xDA, 0xFB, 0xE1));
+            DirtyBanner.Background = (Brush)FindResource("WinUiSuccessBgBrush");
+            DirtyBannerText.Foreground = (Brush)FindResource("WinUiSuccessTextBrush");
         }
         PocTaskPaneHost.RefreshPassive(force: true);
     }
 
     private void OnRestyleInkCraftChartClick(object sender, RoutedEventArgs e)
     {
-        var themeId = GetSelectedTag(EditThemeCombo, "ink_blue_orange");
+        _ = ApplySettingsToRuntime();
+        var themeId = GetSelectedTag(EditThemeCombo, "fluent_modern");
         var presetId = GetSelectedTag(EditPresetCombo, "standard_report");
 
         var guardRes = AddInEntry.Guard.Execute(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
+            dynamic? wb = app.ActiveWorkbook;
+            dynamic? ws = app.ActiveSheet;
             dynamic? co = TryGetEmbeddedChartObject(app);
-            if (co is null) return "请先选中嵌入式墨语图表。";
+            if (wb is null || ws is null || co is null) return "请先选中嵌入式墨语图表。";
             var alt = Convert.ToString(co.ShapeRange.AlternativeText) ?? string.Empty;
             var meta = MetadataEnvelope.TryExtract(alt);
             if (meta == null) return "未检测到墨语元数据。";
+            ExcelStyleRollbackManager.CaptureBeforeMutation(wb, ws, co);
             ExcelChartThemeStyler.RestyleChart(co, meta, themeId, presetId);
             meta.ThemeId = themeId;
             meta.CanvasPreset = presetId;
             co.ShapeRange.AlternativeText = MetadataEnvelope.AppendOrReplace(alt, meta);
-            return $"已应用主题「{themeId}」与尺寸「{presetId}」（辅助系列已保护）。";
+            return $"已应用主题「{themeId}」与尺寸「{presetId}」（辅助系列已保护，支持撤销样式）。";
         }, suspendHostUi: true);
 
         ShowMessage(guardRes.Success ? (guardRes.Value ?? "完成") : $"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: !guardRes.Success);
@@ -248,14 +308,18 @@ public partial class PocTaskPaneControl : UserControl
 
     private void OnPolishNativeChartClick(object sender, RoutedEventArgs e)
     {
-        var themeId = GetSelectedTag(NativeThemeCombo, "ink_blue_orange");
+        _ = ApplySettingsToRuntime();
+        var themeId = GetSelectedTag(NativeThemeCombo, "fluent_modern");
         var guardRes = AddInEntry.Guard.Execute(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
+            dynamic? wb = app.ActiveWorkbook;
+            dynamic? ws = app.ActiveSheet;
             dynamic? co = TryGetEmbeddedChartObject(app);
-            if (co is null) return "请先选中嵌入式图表。";
+            if (wb is null || ws is null || co is null) return "请先选中嵌入式图表。";
+            ExcelStyleRollbackManager.CaptureBeforeMutation(wb, ws, co);
             ExcelChartAudit.ApplyOneClickPolish(co, themeId);
-            return "已完成原生图表 6 项出版级精修。";
+            return "已完成原生图表 6 项出版级精修（已保存撤销快照）。";
         }, suspendHostUi: true);
 
         ShowMessage(guardRes.Success ? (guardRes.Value ?? "完成") : $"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: !guardRes.Success);

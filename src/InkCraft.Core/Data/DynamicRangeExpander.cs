@@ -40,6 +40,47 @@ public sealed class RangeChangePlan
 public static class DynamicRangeExpander
 {
     /// <summary>
+    /// Clamps oversized selections (such as whole-column A:B = 1,048,576 rows or whole-row 1:10 = 16,384 cols)
+    /// to the active worksheet's UsedRange before COM Value2 materialization so Excel/WPS never OOM or hang.
+    /// </summary>
+    public static GridRect ClampSelectionToUsedRange(GridRect selection, GridRect usedRange)
+    {
+        if (selection.Rows <= 0 || selection.Cols <= 0 || usedRange.Rows <= 0 || usedRange.Cols <= 0)
+        {
+            return selection;
+        }
+
+        var startRow = selection.StartRow;
+        var endRow = selection.EndRow;
+        var startCol = selection.StartCol;
+        var endCol = selection.EndCol;
+
+        if (endRow > usedRange.EndRow && startRow <= usedRange.EndRow)
+        {
+            if (startRow < usedRange.StartRow && selection.Rows >= 1000)
+            {
+                startRow = usedRange.StartRow;
+            }
+            endRow = usedRange.EndRow;
+        }
+
+        if (endCol > usedRange.EndCol && startCol <= usedRange.EndCol)
+        {
+            if (startCol < usedRange.StartCol && selection.Cols >= 200)
+            {
+                startCol = usedRange.StartCol;
+            }
+            endCol = usedRange.EndCol;
+        }
+
+        var clampedRows = Math.Max(0, endRow - startRow + 1);
+        var clampedCols = Math.Max(0, endCol - startCol + 1);
+        return clampedRows > 0 && clampedCols > 0
+            ? new GridRect(startRow, startCol, clampedRows, clampedCols)
+            : selection;
+    }
+
+    /// <summary>
     /// Probes contiguous non-empty rows starting at <paramref name="previous"/> within <paramref name="probeWindow"/>.
     /// Stops expanding at the first full blank row so disconnected footer notes are never absorbed.
     /// </summary>

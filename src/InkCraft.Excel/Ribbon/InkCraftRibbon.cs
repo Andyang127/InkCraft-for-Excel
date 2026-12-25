@@ -5,29 +5,37 @@ using System.Drawing;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Windows.Forms;
 using ExcelDna.Integration;
 using ExcelDna.Integration.CustomUI;
 using InkCraft.Core.Config;
+using InkCraft.Core.Copy;
 using InkCraft.Core.Diagnostics;
 using InkCraft.Core.Metadata;
+using InkCraft.Core.Native;
 using InkCraft.Core.Ribbon;
+using InkCraft.Core.Wizard;
 using InkCraft.Excel.Dialogs;
 using InkCraft.Excel.Engine;
 using InkCraft.Excel.Export;
+using InkCraft.Excel.Native;
 using InkCraft.Excel.Styling;
 using InkCraft.Excel.TaskPane;
+using InkCraft.Excel.UI;
 
 namespace InkCraft.Excel.Ribbon;
 
 [ComVisible(true)]
 public sealed class InkCraftRibbon : ExcelRibbon
 {
-    private const string AppVersion = "0.1.0-m1";
-    private static readonly string[] ThemeCycleOrder = { "ink_blue_orange", "academic_okabe", "business_slate" };
+    private const string AppVersion = "0.1.0-m2";
+    private static readonly string[] ThemeCycleOrder = { "fluent_modern", "editorial_slate", "academic_okabe" };
 
     private static readonly Dictionary<string, string> ControlIconMap = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["ic_btn_zero_y"] = "zero_y.png",
+        ["ic_btn_bar_reverse"] = "bar_reverse.png",
+        ["ic_btn_trend_error"] = "trend_error.png",
+        ["ic_btn_secondary_color"] = "secondary_color.png",
         ["ic_btn_pareto"] = "pareto.png",
         ["ic_btn_spc"] = "spc.png",
         ["ic_btn_histogram"] = "histogram.png",
@@ -38,6 +46,14 @@ public sealed class InkCraftRibbon : ExcelRibbon
         ["ic_menu_more_derived"] = "more_derived.png",
         ["ic_btn_quadrant"] = "quadrant.png",
         ["ic_btn_lollipop"] = "lollipop.png",
+        ["ic_btn_slope"] = "slope.png",
+        ["ic_btn_step"] = "step.png",
+        ["ic_btn_bullet"] = "bullet.png",
+        ["ic_btn_gauge"] = "gauge.png",
+        ["ic_btn_mekko"] = "mekko.png",
+        ["ic_btn_waffle"] = "waffle.png",
+        ["ic_btn_rose"] = "rose.png",
+        ["ic_btn_panel"] = "panel.png",
         ["ic_btn_poc_pane"] = "audit_pane.png",
         ["ic_btn_audit_pane"] = "audit_pane.png",
         ["ic_btn_denoise"] = "denoise.png",
@@ -45,6 +61,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
         ["ic_btn_unit_scale"] = "unit_scale.png",
         ["ic_btn_restore_style"] = "restore_style.png",
         ["ic_btn_export"] = "export.png",
+        ["ic_btn_wizard"] = "wizard.png",
         ["ic_btn_settings"] = "settings.png",
         ["ic_btn_about"] = "about.png"
     };
@@ -59,7 +76,15 @@ public sealed class InkCraftRibbon : ExcelRibbon
         ["ic_btn_dumbbell"] = "dumbbell",
         ["ic_btn_tornado"] = "tornado",
         ["ic_btn_quadrant"] = "quadrant",
-        ["ic_btn_lollipop"] = "lollipop"
+        ["ic_btn_lollipop"] = "lollipop",
+        ["ic_btn_slope"] = "slope",
+        ["ic_btn_step"] = "step",
+        ["ic_btn_bullet"] = "bullet",
+        ["ic_btn_gauge"] = "gauge",
+        ["ic_btn_mekko"] = "mekko",
+        ["ic_btn_waffle"] = "waffle",
+        ["ic_btn_rose"] = "rose",
+        ["ic_btn_panel"] = "panel"
     };
 
     private IRibbonUI? _ribbonUi;
@@ -108,21 +133,73 @@ public sealed class InkCraftRibbon : ExcelRibbon
         }
     }
 
-    public void OnToggleTaskPane(IRibbonControl control) => PocTaskPaneHost.Toggle();
+    private void ExecuteRibbonSafe(string title, Action action)
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"{title} unhandled error: {ex.Message}");
+            WinUiDialogService.ShowError($"墨语 · {title}", $"执行失败：{ex.Message}");
+        }
+    }
+
+    public void OnToggleTaskPane(IRibbonControl control) =>
+        ExecuteRibbonSafe("墨语工作台", () => PocTaskPaneHost.Toggle());
 
     public void OnCreateM1Chart(IRibbonControl control)
     {
         if (control == null || !ControlChartMap.TryGetValue(control.Id, out var chartType)) return;
+        var label = TerminologyRegistry.GetChartTerm(chartType)?.CanonicalName ?? chartType;
+        ExecuteRibbonSafe(label, () => CreateChartByType(chartType));
+    }
+
+    private static void ApplySettingsToRuntime(InkCraftSettings settings)
+    {
+        ExcelChartThemeStyler.ApplyRenderPreferences(
+            settings.DefaultFontFamily,
+            settings.AutoApplyPolishOnCreate,
+            settings.ShowDataLabelsByDefault);
+        ExcelStyleRollbackManager.ApplyCapacity(settings.StyleRollbackCapacity);
+    }
+
+    private void CreateChartByType(string chartType)
+    {
         var settings = _settingsStore.Load();
+        ApplySettingsToRuntime(settings);
 
         var includeMr = false;
         if (string.Equals(chartType, "spc", StringComparison.OrdinalIgnoreCase))
         {
-            includeMr = MessageBox.Show(
-                "默认生成 I 图（单值控制图）。是否同时附加 MR 移动极差副图组成控制图组？",
+            var spcChoice = WinUiDialogService.ShowChoiceCards(
                 "墨语 · 控制图 (SPC)",
-                MessageBoxButtons.YesNo,
-                MessageBoxIcon.Question) == DialogResult.Yes;
+                "选择统计过程控制图模式",
+                "单值图（I 图）适合常规监控，附带 MR 副图可同时监控相邻波动幅度。",
+                new[]
+                {
+                    new WinUiChoiceOption { Key = "i", Title = "单值控制图（I 图）", Description = "生成标准单值控制图与 UCL / CL / LCL 警戒线及越界点标注。", Badge = "默认" },
+                    new WinUiChoiceOption { Key = "imr", Title = "单值-移动极差组合图（I-MR 图组）", Description = "同时附加 MR 移动极差副图，联合监控过程均值与离散波动。", Badge = "推荐" }
+                });
+            if (spcChoice == null) return;
+            includeMr = spcChoice == "imr";
+        }
+
+        var stepMode = "step-after";
+        if (string.Equals(chartType, "step", StringComparison.OrdinalIgnoreCase))
+        {
+            var chosen = WinUiDialogService.ShowChoiceCards(
+                "墨语 · 阶梯折线图",
+                "选择阶梯跳变方向",
+                "用于表示政策档位、阶梯电价、费率切换等离散阶段变化。",
+                new[]
+                {
+                    new WinUiChoiceOption { Key = "step-after", Title = "先平后跳（step-after / hv）", Description = "在下一节点到达前保持当前水平，到点垂直跳变。", Badge = "默认" },
+                    new WinUiChoiceOption { Key = "step-before", Title = "先跳后平（step-before / vh）", Description = "节点起点立即垂直跳变，并维持新水平至下一节点。" }
+                });
+            if (chosen == null) return;
+            stepMode = chosen;
         }
 
         var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
@@ -135,22 +212,281 @@ public sealed class InkCraftRibbon : ExcelRibbon
             {
                 return new EngineActionResult { Success = false, ErrorCode = "IC-E001", Message = "请先打开工作簿并选中有效数据区域。" };
             }
-            return ExcelChartRefreshEngine.CreateFromSelection(wb, ws, sel, new CreateChartRequest
+            var created = ExcelChartRefreshEngine.CreateFromSelection(wb, ws, sel, new CreateChartRequest
             {
                 ChartType = chartType,
                 ThemeId = settings.DefaultThemeId,
                 CanvasPreset = settings.DefaultCanvasPreset,
                 AuxMode = settings.DefaultAuxMode,
-                IncludeMrChart = includeMr
+                IncludeMrChart = includeMr,
+                StepMode = stepMode,
+                IncludeHiddenRows = settings.IncludeHiddenRows
             });
+            if (created.Success && settings.HideDedicatedAuxSheet && string.Equals(settings.DefaultAuxMode, "dedicatedSheet", StringComparison.OrdinalIgnoreCase))
+            {
+                TryHideAuxSheet(wb);
+            }
+            return created;
         }, suspendHostUi: true);
 
-        ShowActionFeedback($"生成 {chartType}", result);
+        var termName = TerminologyRegistry.GetChartTerm(chartType)?.CanonicalName ?? chartType;
+        ShowActionFeedback($"生成{termName}", result, settings.SuccessFeedbackMode);
+        if (result.Success && result.Value?.Success == true && settings.AutoOpenTaskPaneOnCreate)
+        {
+            try { PocTaskPaneHost.EnsureVisible(); } catch { /* ignore */ }
+        }
     }
 
-    public void OnDenoise(IRibbonControl control)
+    private static void TryHideAuxSheet(dynamic wb)
+    {
+        try
+        {
+            var count = Convert.ToInt32(wb.Worksheets.Count);
+            for (var i = 1; i <= count; i++)
+            {
+                dynamic s = wb.Worksheets[i];
+                if (string.Equals(Convert.ToString(s.Name), "_InkCraft_Data", StringComparison.OrdinalIgnoreCase))
+                {
+                    s.Visible = 0; // xlSheetHidden
+                    break;
+                }
+            }
+        }
+        catch { /* ignore */ }
+    }
+
+    public void OnZeroYAxis(IRibbonControl control) => ExecuteRibbonSafe("纵轴归零", () =>
     {
         var settings = _settingsStore.Load();
+        ApplySettingsToRuntime(settings);
+        var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            if (!TryGetEmbeddedChart((object)app, out dynamic wb, out dynamic ws, out dynamic co))
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中工作表中的嵌入式图表。" };
+            }
+            return ExcelNativeEnhancementService.ZeroYAxis((object)wb, (object)ws, (object)co, new Func<bool>(() =>
+                WinUiDialogService.ShowConfirm(
+                    "墨语 · 纵轴归零",
+                    "检测到当前数据全部为负值",
+                    "是否将纵轴上限归零（MaximumScale = 0）以符合负值图表基线规范？",
+                    primaryText: "将上限归零",
+                    secondaryText: "保持不变")));
+        }, suspendHostUi: true);
+
+        ShowActionFeedback("纵轴归零", result, settings.SuccessFeedbackMode);
+    });
+
+    public void OnBarReverse(IRibbonControl control) => ExecuteRibbonSafe("条形逆序", () =>
+    {
+        var settings = _settingsStore.Load();
+        ApplySettingsToRuntime(settings);
+        var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            if (!TryGetEmbeddedChart((object)app, out dynamic wb, out dynamic ws, out dynamic co))
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中工作表中的 2D 条形图。" };
+            }
+            return ExcelNativeEnhancementService.ReverseBarCategories(wb, ws, co);
+        }, suspendHostUi: true);
+
+        ShowActionFeedback("条形逆序", result, settings.SuccessFeedbackMode);
+    });
+
+    public void OnTrendOrErrorBar(IRibbonControl control) => ExecuteRibbonSafe("趋势误差", () =>
+    {
+        var settings = _settingsStore.Load();
+        ApplySettingsToRuntime(settings);
+        dynamic checkApp = ExcelDnaUtil.Application;
+        if (!TryGetEmbeddedChart((object)checkApp, out _, out _, out dynamic checkCo))
+        {
+            WinUiDialogService.ShowWarning("墨语 · 趋势误差", "[IC-E005] 请先选中工作表中的嵌入式图表。");
+            return;
+        }
+        var isStacked2D = false;
+        try { isStacked2D = NativeEnhancementRules.Is2DStacked(Convert.ToInt32(checkCo.Chart.ChartType)); } catch { /* ignore */ }
+
+        var dlg = new TrendErrorDialog(isStacked2D);
+        if (dlg.ShowDialog() != true || dlg.ResultRequest == null) return;
+        var req = dlg.ResultRequest;
+
+        var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            if (!TryGetEmbeddedChart((object)app, out dynamic wb, out dynamic ws, out dynamic co))
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中工作表中的嵌入式图表。" };
+            }
+            return ExcelNativeEnhancementService.ApplyTrendlineOrErrorBar(wb, ws, co, req);
+        }, suspendHostUi: true);
+
+        ShowActionFeedback("趋势误差", result, settings.SuccessFeedbackMode);
+    });
+
+    public void OnSecondaryAxisColor(IRibbonControl control) => ExecuteRibbonSafe("次轴同色", () =>
+    {
+        var settings = _settingsStore.Load();
+        ApplySettingsToRuntime(settings);
+        var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            if (!TryGetEmbeddedChart((object)app, out dynamic wb, out dynamic ws, out dynamic co))
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中包含次坐标轴的嵌入式图表。" };
+            }
+            return ExcelNativeEnhancementService.SyncSecondaryAxisColor(wb, ws, co);
+        }, suspendHostUi: true);
+
+        ShowActionFeedback("次轴同色", result, settings.SuccessFeedbackMode);
+    });
+
+    public void OnOpenWizard(IRibbonControl control)
+    {
+        try
+        {
+            var profile = CaptureSelectionProfile();
+            var dlg = new ChartWizardDialog(profile);
+            if (dlg.ShowDialog() == true && !string.IsNullOrWhiteSpace(dlg.SelectedChartKey))
+            {
+                if (string.Equals(dlg.SelectedAction, "insertSample", StringComparison.OrdinalIgnoreCase))
+                {
+                    InsertSampleTableForChart(dlg.SelectedChartKey!, autoCreate: false);
+                }
+                else if (string.Equals(dlg.SelectedAction, "insertSampleAndCreate", StringComparison.OrdinalIgnoreCase))
+                {
+                    InsertSampleTableForChart(dlg.SelectedChartKey!, autoCreate: true);
+                }
+                else
+                {
+                    CreateChartByType(dlg.SelectedChartKey!);
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"ChartWizardDialog error: {ex.Message}");
+            WinUiDialogService.ShowError("墨语 · 选型向导", $"打开选型向导失败：{ex.Message}");
+        }
+    }
+
+    private static SelectionProfile CaptureSelectionProfile()
+    {
+        try
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            dynamic sel = app.Selection;
+            if (sel is null) return new SelectionProfile();
+            var raw = sel.Value2;
+            object?[,] grid;
+            if (raw is object[,] arr) grid = arr;
+            else if (raw != null) grid = new object?[,] { { raw } };
+            else return new SelectionProfile();
+
+            var rows = grid.GetLength(0);
+            var cols = grid.GetLength(1);
+            var rLo = grid.GetLowerBound(0);
+            var cLo = grid.GetLowerBound(1);
+            var startR = rows > 1 ? 1 : 0;
+            var numCols = 0;
+            for (var c = 0; c < cols; c++)
+            {
+                var hasNum = false;
+                for (var r = startR; r < rows; r++)
+                {
+                    var v = grid[rLo + r, cLo + c];
+                    if (v is double or int or long or decimal)
+                    {
+                        hasNum = true;
+                        break;
+                    }
+                }
+                if (hasNum) numCols++;
+            }
+            var addr = string.Empty;
+            try { addr = Convert.ToString(sel.Address) ?? string.Empty; } catch { /* ignore */ }
+            return new SelectionProfile
+            {
+                HasSelection = rows > 0 && cols > 0,
+                TotalRows = rows,
+                TotalCols = cols,
+                NumericCols = numCols,
+                Address = addr
+            };
+        }
+        catch
+        {
+            return new SelectionProfile();
+        }
+    }
+
+    private void InsertSampleTableForChart(string chartKey, bool autoCreate)
+    {
+        var settings = _settingsStore.Load();
+        var term = TerminologyRegistry.GetChartTerm(chartKey);
+        if (term == null || term.SampleTable.Count < 2) return;
+
+        var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            dynamic wb = app.ActiveWorkbook;
+            if (wb is null)
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E001", Message = "请先打开工作簿。" };
+            }
+            dynamic ws = wb.Worksheets.Add();
+            var rows = term.SampleTable.Count;
+            var cols = term.SampleTable[0].Count;
+            var matrix = new object[rows, cols];
+            for (var r = 0; r < rows; r++)
+            {
+                for (var c = 0; c < cols && c < term.SampleTable[r].Count; c++)
+                {
+                    matrix[r, c] = term.SampleTable[r][c];
+                }
+            }
+            dynamic rng = ws.Range[ws.Cells[1, 1], ws.Cells[rows, cols]];
+            rng.Value2 = matrix;
+            try { rng.Columns.AutoFit(); } catch { /* ignore */ }
+            try { rng.Select(); } catch { /* ignore */ }
+
+            if (autoCreate)
+            {
+                ApplySettingsToRuntime(settings);
+                var created = ExcelChartRefreshEngine.CreateFromSelection(wb, ws, rng, new CreateChartRequest
+                {
+                    ChartType = chartKey,
+                    ThemeId = settings.DefaultThemeId,
+                    CanvasPreset = settings.DefaultCanvasPreset,
+                    AuxMode = settings.DefaultAuxMode,
+                    IncludeHiddenRows = settings.IncludeHiddenRows
+                });
+                if (created.Success && settings.HideDedicatedAuxSheet && string.Equals(settings.DefaultAuxMode, "dedicatedSheet", StringComparison.OrdinalIgnoreCase))
+                {
+                    TryHideAuxSheet(wb);
+                }
+                return created;
+            }
+
+            return new EngineActionResult
+            {
+                Success = true,
+                Message = $"已在新工作表插入「{term.CanonicalName}」标准示例数据并自动选中，现在可直接点击功能区对应图表按钮一键生成。"
+            };
+        }, suspendHostUi: true);
+
+        ShowActionFeedback(autoCreate ? $"生成{term.CanonicalName}" : "插入示例数据", result, settings.SuccessFeedbackMode);
+        if (autoCreate && result.Success && result.Value?.Success == true && settings.AutoOpenTaskPaneOnCreate)
+        {
+            try { PocTaskPaneHost.EnsureVisible(); } catch { /* ignore */ }
+        }
+    }
+
+    public void OnDenoise(IRibbonControl control) => ExecuteRibbonSafe("样式提纯", () =>
+    {
+        var settings = _settingsStore.Load();
+        ApplySettingsToRuntime(settings);
         var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
@@ -161,21 +497,23 @@ public sealed class InkCraftRibbon : ExcelRibbon
             var meta = TryExtractMeta((object)co);
             if (meta != null && string.Equals(meta.ObjectModel, "RangeVisual", StringComparison.OrdinalIgnoreCase))
             {
-                return new EngineActionResult { Success = false, ErrorCode = "IC-E006", Message = "区域微图（华夫饼）不支持一键去噪。" };
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E006", Message = "区域微图（华夫饼图）不支持样式提纯。" };
             }
             ExcelStyleRollbackManager.CaptureBeforeMutation(wb, ws, co);
             foreach (var target in ResolveChartOrGroup((object)ws, (object)co, meta))
             {
                 ExcelChartAudit.ApplyOneClickPolish(target, settings.DefaultThemeId, TryExtractMeta(target));
             }
-            return new EngineActionResult { Success = true, Message = "已完成出版级一键去噪与规范精修（已保护辅助系列并保存恢复快照）。" };
+            return new EngineActionResult { Success = true, Message = "已完成出版级样式提纯（已保护辅助系列并保存恢复快照）。" };
         }, suspendHostUi: true);
 
-        ShowActionFeedback("一键去噪", result);
-    }
+        ShowActionFeedback("样式提纯", result, settings.SuccessFeedbackMode);
+    });
 
-    public void OnCycleTheme(IRibbonControl control)
+    public void OnCycleTheme(IRibbonControl control) => ExecuteRibbonSafe("主题配色", () =>
     {
+        var settings = _settingsStore.Load();
+        ApplySettingsToRuntime(settings);
         _themeCycleIndex = (_themeCycleIndex + 1) % ThemeCycleOrder.Length;
         var nextTheme = ThemeCycleOrder[_themeCycleIndex];
 
@@ -189,7 +527,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
             var rootMeta = TryExtractMeta((object)co);
             if (rootMeta != null && string.Equals(rootMeta.ObjectModel, "RangeVisual", StringComparison.OrdinalIgnoreCase))
             {
-                return new EngineActionResult { Success = false, ErrorCode = "IC-E006", Message = "区域微图（华夫饼）不支持主题配色。" };
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E006", Message = "区域微图（华夫饼图）不支持主题配色。" };
             }
             ExcelStyleRollbackManager.CaptureBeforeMutation(wb, ws, co);
             foreach (var targetObj in ResolveChartOrGroup((object)ws, (object)co, rootMeta))
@@ -202,7 +540,6 @@ public sealed class InkCraftRibbon : ExcelRibbon
                 {
                     ExcelChartThemeStyler.RestyleChart(target, meta, nextTheme);
                     meta.ThemeId = nextTheme;
-                    // Important #3: preserve user-authored AlternativeText prefix!
                     target.ShapeRange.AlternativeText = MetadataEnvelope.AppendOrReplace(alt, meta);
                 }
                 else
@@ -210,21 +547,26 @@ public sealed class InkCraftRibbon : ExcelRibbon
                     ExcelChartAudit.ApplyOneClickPolish(target, nextTheme);
                 }
             }
-            return new EngineActionResult { Success = true, Message = $"已切换主题「{nextTheme}」（辅助系列已保护，支持一键恢复样式）。" };
+            return new EngineActionResult { Success = true, Message = $"已切换主题「{nextTheme}」（辅助系列已保护，支持一键撤销样式）。" };
         }, suspendHostUi: true);
 
-        ShowActionFeedback("主题配色", result);
-    }
+        ShowActionFeedback("主题配色", result, settings.SuccessFeedbackMode);
+    });
 
-    public void OnUnitScale(IRibbonControl control)
+    public void OnUnitScale(IRibbonControl control) => ExecuteRibbonSafe("量级缩写", () =>
     {
-        var choice = MessageBox.Show(
-            "选择无损自定义单位格式（绝不修改原单元格数值）：\n• 点击「是」应用千位 K（0.0,\"K\"）\n• 点击「否」应用百万位 M（0.0,,\"M\"）\n• 点击「取消」返回",
-            "墨语 · 单位减负",
-            MessageBoxButtons.YesNoCancel,
-            MessageBoxIcon.Question);
-        if (choice == DialogResult.Cancel) return;
-        var unitKey = choice == DialogResult.Yes ? "K" : "M";
+        var settings = _settingsStore.Load();
+        ApplySettingsToRuntime(settings);
+        var unitKey = WinUiDialogService.ShowChoiceCards(
+            "墨语 · 量级缩写",
+            "选择无损自定义量级格式",
+            "仅修改坐标轴与标签显示格式，绝不更改原单元格数值，支持一键撤销样式。",
+            new[]
+            {
+                new WinUiChoiceOption { Key = "K", Title = "千位缩写 K（0.0,\"K\"）", Description = "适合万元以下大额指标，如 125,000 显示为 125.0K。", Badge = "常用" },
+                new WinUiChoiceOption { Key = "M", Title = "百万位缩写 M（0.0,,\"M\"）", Description = "适合营收、GMV 等百万级以上大额数据，如 3,450,000 显示为 3.5M。" }
+            });
+        if (string.IsNullOrEmpty(unitKey)) return;
 
         var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
         {
@@ -233,14 +575,15 @@ public sealed class InkCraftRibbon : ExcelRibbon
             {
                 return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中工作表中的嵌入式图表。" };
             }
-            return ExcelUnitScaleService.ApplyUnitScale(wb, ws, co, unitKey);
+            return ExcelUnitScaleService.ApplyUnitScale(wb, ws, co, unitKey!);
         }, suspendHostUi: true);
 
-        ShowActionFeedback("单位减负", result);
-    }
+        ShowActionFeedback("量级缩写", result, settings.SuccessFeedbackMode);
+    });
 
-    public void OnRestoreStyle(IRibbonControl control)
+    public void OnRestoreStyle(IRibbonControl control) => ExecuteRibbonSafe("撤销样式", () =>
     {
+        var settings = _settingsStore.Load();
         var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
@@ -251,19 +594,31 @@ public sealed class InkCraftRibbon : ExcelRibbon
             return ExcelStyleRollbackManager.RestoreSelected(wb, ws, co);
         }, suspendHostUi: true);
 
-        ShowActionFeedback("恢复样式", result);
-    }
+        ShowActionFeedback("撤销样式", result, settings.SuccessFeedbackMode);
+    });
 
-    public void OnExportImage(IRibbonControl control)
+    public void OnExportImage(IRibbonControl control) => ExecuteRibbonSafe("导出图片", () =>
     {
+        dynamic checkApp = ExcelDnaUtil.Application;
+        if (!TryGetEmbeddedChart((object)checkApp, out _, out _, out dynamic checkCo))
+        {
+            WinUiDialogService.ShowWarning("墨语 · 导出图片", "[IC-E005] 请先选中工作表中的嵌入式图表。");
+            return;
+        }
+
         var settings = _settingsStore.Load();
-        using var dlg = new SaveFileDialog
+        var chartTypeTag = TryExtractMeta((object)checkCo)?.ChartType ?? "Chart";
+        var defaultExt = string.Equals(settings.DefaultExportFormat, "emf", StringComparison.OrdinalIgnoreCase) ? "emf" : "png";
+        var suggestedFile = SettingsStore.FormatExportFileName(settings.ExportFileNameTemplate, chartTypeTag, defaultExt);
+
+        using var dlg = new System.Windows.Forms.SaveFileDialog
         {
             Title = $"导出高清图表（当前默认 {settings.DefaultExportDpi} DPI）",
             Filter = $"高清 PNG ({settings.DefaultExportDpi} DPI)|*.png|无损矢量 EMF|*.emf",
-            FileName = $"InkCraft_Chart_{DateTime.Now:yyyyMMdd_HHmmss}.png"
+            FilterIndex = defaultExt == "emf" ? 2 : 1,
+            FileName = suggestedFile
         };
-        if (dlg.ShowDialog() != DialogResult.OK) return;
+        if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
 
         var format = Path.GetExtension(dlg.FileName).Equals(".emf", StringComparison.OrdinalIgnoreCase)
             ? ExportImageFormat.Emf
@@ -287,68 +642,70 @@ public sealed class InkCraftRibbon : ExcelRibbon
         if (!result.Success)
         {
             _logger.Error($"Export failed: [{result.ErrorCode}] {result.ErrorMessage}");
-            MessageBox.Show($"[{result.ErrorCode}] {result.ErrorMessage}", "墨语 · 导出图片", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            WinUiDialogService.ShowError("墨语 · 导出图片", $"[{result.ErrorCode}] {result.ErrorMessage}");
             return;
         }
 
         var exp = result.Value!;
-        MessageBox.Show(
-            exp.Success ? exp.Message : $"[{exp.ErrorCode}] {exp.Message}",
-            "墨语 · 导出图片",
-            MessageBoxButtons.OK,
-            exp.Success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-    }
+        if (exp.Success)
+        {
+            WinUiDialogService.ShowSuccess("墨语 · 导出图片", exp.Message, settings.SuccessFeedbackMode);
+        }
+        else
+        {
+            WinUiDialogService.ShowWarning("墨语 · 导出图片", $"[{exp.ErrorCode}] {exp.Message}");
+        }
+    });
 
     public void OnSettings(IRibbonControl control)
     {
         try
         {
             var dlg = new SettingsDialog(_settingsStore, BuildRedactedDiagnostics);
-            dlg.ShowDialog();
+            if (dlg.ShowDialog() == true)
+            {
+                var updated = _settingsStore.Load();
+                ApplySettingsToRuntime(updated);
+                WinUiDialogService.ShowSuccess("墨语 · 插件设置", "偏好设置已保存并立即生效。", updated.SuccessFeedbackMode);
+            }
         }
         catch (Exception ex)
         {
             _logger.Error($"SettingsDialog error: {ex.Message}");
-            MessageBox.Show($"打开设置窗口失败：{ex.Message}", "墨语 · 插件设置", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            WinUiDialogService.ShowError("墨语 · 插件设置", $"打开设置中心失败：{ex.Message}");
         }
     }
 
     public void OnAbout(IRibbonControl control)
     {
-        var diag = BuildRedactedDiagnostics();
-        var msg =
-            $"墨语 · InkCraft  v{AppVersion}\n" +
-            "Excel / WPS 专业图表增强插件\n" +
-            "核心功能：统计与高阶衍生图表、出版级美化、零遮挡排版、高清矢量导出\n" +
-            "隐私承诺：纯本地离线运行 · 零联网请求 · 零数据上传\n" +
-            "By：【浅醉·墨语】Andy_127\n" +
-            "Email：ypj127@163.com\n" +
-            "GitHub：https://github.com/Andyang127/\n" +
-            "Copyright © 2026 andy127\n\n" +
-            "--- 环境诊断（已脱敏，点击「是」复制到剪贴板）---\n" + diag;
-
-        if (MessageBox.Show(msg, "关于墨语 · InkCraft", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+        try
         {
-            try { Clipboard.SetText(diag); } catch { /* clipboard may be locked */ }
+            var dlg = new AboutDialog(AppVersion, BuildRedactedDiagnostics());
+            dlg.ShowDialog();
+        }
+        catch (Exception ex)
+        {
+            _logger.Error($"AboutDialog error: {ex.Message}");
+            WinUiDialogService.ShowInfo("关于墨语 · InkCraft", $"墨语 · InkCraft v{AppVersion}\n{BuildRedactedDiagnostics()}");
         }
     }
 
-    private void ShowActionFeedback(string title, InkCraft.Core.Host.GuardResult<EngineActionResult> guardRes)
+    private void ShowActionFeedback(string title, InkCraft.Core.Host.GuardResult<EngineActionResult> guardRes, string feedbackMode = "toast")
     {
         if (!guardRes.Success)
         {
             _logger.Error($"{title} guard error: [{guardRes.ErrorCode}] {guardRes.ErrorMessage}");
-            MessageBox.Show($"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", $"墨语 · {title}", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            WinUiDialogService.ShowError($"墨语 · {title}", $"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}");
             return;
         }
         var act = guardRes.Value!;
         if (!act.Success)
         {
             _logger.Warn($"{title} rejected: [{act.ErrorCode}] {act.Message}");
+            WinUiDialogService.ShowWarning($"墨语 · {title}", $"[{act.ErrorCode}] {act.Message}", act.Warnings);
+            return;
         }
-        var body = act.Success ? act.Message : $"[{act.ErrorCode}] {act.Message}";
-        if (act.Warnings.Count > 0) body += "\n\n警告：\n- " + string.Join("\n- ", act.Warnings);
-        MessageBox.Show(body, $"墨语 · {title}", MessageBoxButtons.OK, act.Success ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        WinUiDialogService.ShowSuccess($"墨语 · {title}", act.Message, feedbackMode, act.Warnings);
     }
 
     private static InkCraftMetadata? TryExtractMeta(object chartObj)
@@ -440,7 +797,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
             $"OS: {Environment.OSVersion}\n" +
             $"Host: Microsoft Excel {excelVersion} ({(Environment.Is64BitProcess ? "x64" : "x86")})\n" +
             $"XllPath: {ExcelDnaUtil.XllPath}\n" +
-            $"Settings: aux={s.DefaultAuxMode}, theme={s.DefaultThemeId}, dpi={s.DefaultExportDpi}, log={s.LogLevel}\n" +
+            $"Settings: aux={s.DefaultAuxMode}, theme={s.DefaultThemeId}, font={s.DefaultFontFamily}, dpi={s.DefaultExportDpi}, feedback={s.SuccessFeedbackMode}, log={s.LogLevel}\n" +
             $"LastLog: {_logger.ReadLastErrorRedacted()}\n" +
             $"Process: {Process.GetCurrentProcess().ProcessName}";
 

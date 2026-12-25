@@ -126,7 +126,7 @@ export function auditWpsChart(chart: any): ChartAuditReport {
 
 export function applyWpsOneClickPolish(
   chartObject: any,
-  themeId = 'ink_blue_orange',
+  themeId = 'fluent_modern',
   existingMeta?: WpsMetadataPayload
 ): void {
   // Critical #1: Always auto-extract metadata when omitted so transparentSpacer/referenceLine/outlier are strictly protected!

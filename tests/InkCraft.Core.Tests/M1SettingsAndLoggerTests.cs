@@ -21,7 +21,7 @@ public class M1SettingsAndLoggerTests
             // Missing file returns defaults
             var def = store.Load();
             Assert.AreEqual("sameSheetRight", def.DefaultAuxMode);
-            Assert.AreEqual("ink_blue_orange", def.DefaultThemeId);
+            Assert.AreEqual("fluent_modern", def.DefaultThemeId);
             Assert.AreEqual(300, def.DefaultExportDpi);
             Assert.IsFalse(def.IncludeHiddenRows);
 
@@ -45,12 +45,46 @@ public class M1SettingsAndLoggerTests
             // Corrupt JSON falls back cleanly to defaults without throwing
             File.WriteAllText(path, "{ broken_json");
             var recovered = store.Load();
-            Assert.AreEqual("ink_blue_orange", recovered.DefaultThemeId);
+            Assert.AreEqual("fluent_modern", recovered.DefaultThemeId);
 
             // ResetDefaults persists clean defaults
             var reset = store.ResetDefaults();
             Assert.AreEqual(300, reset.DefaultExportDpi);
             Assert.AreEqual(300, store.Load().DefaultExportDpi);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+        }
+    }
+
+    [TestMethod]
+    public void SettingsStore_MigratesLegacyPartialJsonSanitizesBoundsAndFormatsExportFileName()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "InkCraft_Test_Settings_Mig_" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(dir);
+            var path = Path.Combine(dir, "settings.json");
+            // Simulate minimal Phase-1 legacy JSON with missing new fields and out-of-range rollback
+            File.WriteAllText(path, "{\"DefaultThemeId\":\"ink_blue_orange\",\"StyleRollbackCapacity\":-9,\"SuccessFeedbackMode\":\"bad\"}");
+            var store = new SettingsStore(path);
+            var loaded = store.Load();
+
+            Assert.AreEqual("Microsoft YaHei UI", loaded.DefaultFontFamily);
+            Assert.IsTrue(loaded.AutoApplyPolishOnCreate);
+            Assert.IsTrue(loaded.ShowDataLabelsByDefault);
+            Assert.IsFalse(loaded.HideDedicatedAuxSheet);
+            Assert.AreEqual(20, loaded.StyleRollbackCapacity);
+            Assert.AreEqual("png", loaded.DefaultExportFormat);
+            Assert.AreEqual("toast", loaded.SuccessFeedbackMode);
+            Assert.IsFalse(loaded.AutoOpenTaskPaneOnCreate);
+
+            var formatted = SettingsStore.FormatExportFileName("InkCraft_{ChartType}_{Date}", "pareto", "png", new DateTime(2026, 12, 25, 21, 30, 0));
+            Assert.AreEqual("InkCraft_pareto_20261225.png", formatted);
+            var sanitized = SettingsStore.FormatExportFileName("bad:name*?", "slope", "emf", new DateTime(2026, 12, 25, 0, 0, 0));
+            Assert.IsFalse(sanitized.Contains(":") || sanitized.Contains("*") || sanitized.Contains("?"));
+            Assert.IsTrue(sanitized.EndsWith(".emf"));
         }
         finally
         {

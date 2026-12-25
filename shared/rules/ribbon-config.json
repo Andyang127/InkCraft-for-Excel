@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "tabId": "ic_tab_main",
   "tabLabel": "墨语",
-  "activeMilestone": "M1",
+  "activeMilestone": "M2",
   "excludedControlIds": [],
   "groups": [
     {
@@ -10,7 +10,7 @@
       "label": "原生增强",
       "milestone": "M2",
       "controls": [
-        { "id": "ic_btn_zero_y", "label": "Y轴归零", "milestone": "M2" },
+        { "id": "ic_btn_zero_y", "label": "纵轴归零", "milestone": "M2" },
         { "id": "ic_btn_bar_reverse", "label": "条形逆序", "milestone": "M2" },
         { "id": "ic_btn_trend_error", "label": "趋势误差", "milestone": "M2" },
         { "id": "ic_btn_secondary_color", "label": "次轴同色", "milestone": "M2" }
@@ -22,9 +22,9 @@
       "milestone": "M1",
       "controls": [
         { "id": "ic_btn_pareto", "label": "排列图", "milestone": "M1" },
-        { "id": "ic_btn_spc", "label": "控制图", "milestone": "M1" },
         { "id": "ic_btn_histogram", "label": "直方图", "milestone": "M1" },
-        { "id": "ic_btn_boxplot", "label": "箱形图", "milestone": "M1" }
+        { "id": "ic_btn_boxplot", "label": "箱线图", "milestone": "M1" },
+        { "id": "ic_btn_spc", "label": "控制图", "milestone": "M1" }
       ]
     },
     {
@@ -44,12 +44,12 @@
             { "id": "ic_btn_lollipop", "label": "棒棒糖", "milestone": "M1" },
             { "id": "ic_btn_slope", "label": "坡度图", "milestone": "M2" },
             { "id": "ic_btn_step", "label": "阶梯图", "milestone": "M2" },
+            { "id": "ic_btn_rose", "label": "玫瑰图", "milestone": "M2" },
+            { "id": "ic_btn_panel", "label": "面板图", "milestone": "M2" },
             { "id": "ic_btn_bullet", "label": "子弹图", "milestone": "M2" },
             { "id": "ic_btn_gauge", "label": "仪表盘", "milestone": "M2" },
             { "id": "ic_btn_mekko", "label": "不等宽柱", "milestone": "M2" },
-            { "id": "ic_btn_waffle", "label": "华夫饼", "milestone": "M2" },
-            { "id": "ic_btn_rose", "label": "玫瑰图", "milestone": "M2" },
-            { "id": "ic_btn_panel", "label": "面板图", "milestone": "M2" }
+            { "id": "ic_btn_waffle", "label": "华夫饼", "milestone": "M2" }
           ]
         }
       ]
@@ -59,12 +59,12 @@
       "label": "规范校验",
       "milestone": "POC1",
       "controls": [
-        { "id": "ic_btn_poc_pane", "label": "规范自检", "milestone": "POC1" },
+        { "id": "ic_btn_poc_pane", "label": "墨语工作台", "milestone": "POC1" },
         { "id": "ic_btn_audit_pane", "label": "规范自检", "milestone": "M3" },
-        { "id": "ic_btn_denoise", "label": "一键去噪", "milestone": "M1" },
+        { "id": "ic_btn_denoise", "label": "样式提纯", "milestone": "M1" },
         { "id": "ic_btn_theme", "label": "主题配色", "milestone": "M1" },
-        { "id": "ic_btn_unit_scale", "label": "单位减负", "milestone": "M1" },
-        { "id": "ic_btn_restore_style", "label": "恢复样式", "milestone": "M1" }
+        { "id": "ic_btn_unit_scale", "label": "量级缩写", "milestone": "M1" },
+        { "id": "ic_btn_restore_style", "label": "撤销样式", "milestone": "M1" }
       ]
     },
     {
@@ -80,20 +80,9 @@
     },
     {
       "id": "ic_grp_delivery",
-      "label": "交付关于",
+      "label": "交付与关于",
       "milestone": "POC1",
       "controls": [
-        { "id": "ic_btn_poc_inspect", "label": "选区探活", "milestone": "POC1" },
-        {
-          "id": "ic_menu_poc2",
-          "label": "探针验证",
-          "milestone": "POC1",
-          "items": [
-            { "id": "ic_btn_poc2_stats", "label": "PoC-2 统计图", "milestone": "POC1" },
-            { "id": "ic_btn_poc3_prims", "label": "PoC-3 误差格式", "milestone": "POC1" },
-            { "id": "ic_btn_poc8_derived", "label": "PoC-8 衍生门禁", "milestone": "POC1" }
-          ]
-        },
         { "id": "ic_btn_export", "label": "导出图片", "milestone": "M1" },
         { "id": "ic_btn_wizard", "label": "选型向导", "milestone": "M2" },
         { "id": "ic_btn_settings", "label": "插件设置", "milestone": "M1" },

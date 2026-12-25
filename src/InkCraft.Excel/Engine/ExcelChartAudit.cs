@@ -135,7 +135,7 @@ public static class ExcelChartAudit
         return report;
     }
 
-    public static void ApplyOneClickPolish(dynamic chartObject, string themeId = "ink_blue_orange", InkCraftMetadata? existingMeta = null)
+    public static void ApplyOneClickPolish(dynamic chartObject, string themeId = "fluent_modern", InkCraftMetadata? existingMeta = null)
     {
         // Critical #1: Always auto-extract InkCraft metadata if caller omitted it so seriesRoles are NEVER violated!
         if (existingMeta == null)

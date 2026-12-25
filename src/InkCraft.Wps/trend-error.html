@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>墨语 · 趋势线与误差线</title>
+  <link rel="stylesheet" href="./winui3.css" />
+  <style>
+    body { display: flex; flex-direction: column; height: 100vh; }
+    .body-wrap { flex: 1; padding: 14px 18px; overflow-y: auto; }
+    .tabs { display: flex; gap: 16px; margin: 10px 0 12px; }
+    .tabs label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-weight: 500; }
+    .footer-bar { display: flex; justify-content: flex-end; gap: 8px; padding: 11px 18px; background: var(--winui-card); border-top: 1px solid var(--winui-border); }
+  </style>
+</head>
+<body>
+  <div class="body-wrap">
+    <div class="winui-subtitle" style="margin-top:0;">自动跳过辅助占位系列，支持前置定义域校验与一键撤销。</div>
+
+    <div class="tabs">
+      <label><input type="radio" name="mode" value="trendline" id="rbTrend" checked /> 拟合趋势线</label>
+      <label><input type="radio" name="mode" value="errorBar" id="rbError" /> 统计误差线（支持 2D 堆积图）</label>
+    </div>
+
+    <div id="stackedHint" class="winui-infobar warning hidden" style="margin-bottom:10px;">
+      当前选中为 2D 堆积图表：已自动禁用趋势线选项，可直接配置统计误差线。
+    </div>
+
+    <div class="winui-card">
+      <div id="trendPanel">
+        <div class="winui-field">
+          <label for="selTrend">趋势线模型</label>
+          <select id="selTrend">
+            <option value="linear">线性回归 (Linear)</option>
+            <option value="logarithmic">对数回归 (Logarithmic · 要求 X &gt; 0)</option>
+            <option value="exponential">指数回归 (Exponential · 要求 Y &gt; 0)</option>
+            <option value="power">幂函数回归 (Power · 要求 X &gt; 0 且 Y &gt; 0)</option>
+            <option value="polynomial">多项式回归 (Polynomial · 2–6 阶)</option>
+            <option value="movingAvg">移动平均 (Moving Average)</option>
+          </select>
+        </div>
+        <div id="polyRow" class="winui-field hidden">
+          <label for="selPoly">多项式阶数 (2–6)</label>
+          <select id="selPoly"><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select>
+        </div>
+        <div class="winui-field"><label><input type="checkbox" id="chkEq" checked /> 在图表上显示回归方程</label></div>
+        <div class="winui-field" style="margin-bottom:0;"><label><input type="checkbox" id="chkR2" checked /> 在图表上显示决定系数 R²</label></div>
+      </div>
+      <div id="errorPanel" class="hidden">
+        <div class="winui-field">
+          <label for="selError">误差线统计方式</label>
+          <select id="selError">
+            <option value="stdDev">标准差 (Standard Deviation)</option>
+            <option value="stdError">标准误差 (Standard Error)</option>
+            <option value="percent">百分比 (Percentage %)</option>
+            <option value="fixedValue">固定数值 (Fixed Value)</option>
+          </select>
+        </div>
+        <div id="amtRow" class="winui-field" style="margin-bottom:0;">
+          <label for="inpAmt">倍数 / 数值</label>
+          <input id="inpAmt" type="number" step="0.1" value="1" />
+        </div>
+      </div>
+    </div>
+
+    <div id="statusMsg" style="margin-top:8px;font-size:12px;color:var(--winui-text-secondary);"></div>
+  </div>
+
+  <div class="footer-bar">
+    <button id="btnCancel" type="button" class="winui-btn">取消</button>
+    <button id="btnApply" type="button" class="winui-btn primary">应用到图表</button>
+  </div>
+  <script src="trendError.js"></script>
+</body>
+</html>

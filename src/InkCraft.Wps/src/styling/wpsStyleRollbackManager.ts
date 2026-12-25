@@ -7,9 +7,11 @@ import {
   type SeriesStyleSnapshot
 } from './styleSnapshotStore';
 
+const XL_CATEGORY = 1;
 const XL_VALUE = 2;
 const XL_PRIMARY = 1;
-const PROTECTED_ROLES = new Set(['transparentSpacer', 'thresholdBand', 'referenceLine', 'labelHelper']);
+const XL_SECONDARY = 2;
+const PROTECTED_ROLES = new Set(['transparentSpacer', 'thresholdBand', 'referenceLine', 'labelHelper', 'outlier']);
 
 export const globalWpsStyleSnapshotStore = new StyleSnapshotStore(20);
 
@@ -44,6 +46,34 @@ function captureSingle(chartObj: any, meta: WpsMetadataPayload | null): ChartSty
   try { snap.chartAreaBorderVisible = Number(ch.ChartArea.Format.Line.Visible) !== 0; } catch { /* ignore */ }
   try { snap.hasLegend = Boolean(ch.HasLegend); } catch { /* ignore */ }
   try { snap.valueAxisNumberFormat = String(ch.Axes(XL_VALUE, XL_PRIMARY).TickLabels.NumberFormat ?? ''); } catch { /* ignore */ }
+  try {
+    const vAx = ch.Axes(XL_VALUE, XL_PRIMARY);
+    if (typeof vAx.MinimumScale === 'number') snap.valueAxisMinScale = vAx.MinimumScale;
+    if (typeof vAx.MinimumScaleIsAuto === 'boolean') snap.valueAxisMinIsAuto = vAx.MinimumScaleIsAuto;
+    if (typeof vAx.MaximumScale === 'number') snap.valueAxisMaxScale = vAx.MaximumScale;
+    if (typeof vAx.MaximumScaleIsAuto === 'boolean') snap.valueAxisMaxIsAuto = vAx.MaximumScaleIsAuto;
+    if (typeof vAx?.TickLabels?.Font?.Color === 'number') snap.primaryValueAxisTickRgb = vAx.TickLabels.Font.Color;
+    if (typeof vAx?.Format?.Line?.ForeColor?.RGB === 'number') snap.primaryValueAxisLineRgb = vAx.Format.Line.ForeColor.RGB;
+    if (vAx?.HasTitle && typeof vAx?.AxisTitle?.Format?.TextFrame2?.TextRange?.Font?.Fill?.ForeColor?.RGB === 'number') {
+      snap.primaryValueAxisTitleRgb = vAx.AxisTitle.Format.TextFrame2.TextRange.Font.Fill.ForeColor.RGB;
+    }
+  } catch { /* ignore */ }
+  try {
+    const cAx = ch.Axes(XL_CATEGORY, XL_PRIMARY);
+    if (typeof cAx.ReversePlotOrder === 'boolean') snap.categoryReversePlotOrder = cAx.ReversePlotOrder;
+    if (typeof cAx.TickLabelPosition === 'number') snap.categoryTickLabelPosition = cAx.TickLabelPosition;
+  } catch { /* ignore */ }
+  try {
+    const hasSec = typeof ch.HasAxis === 'function' ? Boolean(ch.HasAxis(XL_VALUE, XL_SECONDARY)) : false;
+    if (hasSec) {
+      const sAx = ch.Axes(XL_VALUE, XL_SECONDARY);
+      if (typeof sAx?.TickLabels?.Font?.Color === 'number') snap.secondaryValueAxisTickRgb = sAx.TickLabels.Font.Color;
+      if (typeof sAx?.Format?.Line?.ForeColor?.RGB === 'number') snap.secondaryValueAxisLineRgb = sAx.Format.Line.ForeColor.RGB;
+      if (sAx?.HasTitle && typeof sAx?.AxisTitle?.Format?.TextFrame2?.TextRange?.Font?.Fill?.ForeColor?.RGB === 'number') {
+        snap.secondaryValueAxisTitleRgb = sAx.AxisTitle.Format.TextFrame2.TextRange.Font.Fill.ForeColor.RGB;
+      }
+    }
+  } catch { /* ignore */ }
 
   const protectedSet = getProtectedIndices(meta);
   let count = 0;
@@ -61,6 +91,12 @@ function captureSingle(chartObj: any, meta: WpsMetadataPayload | null): ChartSty
         ss.dataLabelNumberFormat = String(dl?.NumberFormat ?? '');
       }
     } catch { /* ignore */ }
+    try {
+      if (typeof s.Trendlines === 'function') ss.trendlineCount = Number(s.Trendlines().Count ?? 0);
+    } catch { /* ignore */ }
+    try {
+      if (typeof s.HasErrorBars === 'boolean') ss.hasErrorBars = s.HasErrorBars;
+    } catch { /* ignore */ }
     snap.seriesColors.push(ss);
   }
   return snap;
@@ -68,13 +104,40 @@ function captureSingle(chartObj: any, meta: WpsMetadataPayload | null): ChartSty
 
 function restoreSingle(chartObj: any, meta: WpsMetadataPayload | null, snap: ChartStyleSnapshot): void {
   const ch = chartObj.Chart;
-  try { if (snap.chartAreaBorderVisible !== undefined) ch.ChartArea.Format.Line.Visible = snap.chartAreaBorderVisible ? 1 : 0; } catch { /* ignore */ }
+  try { if (snap.chartAreaBorderVisible !== undefined) ch.ChartArea.Format.Line.Visible = snap.chartAreaBorderVisible ? -1 : 0; } catch { /* ignore */ }
   try { if (snap.hasLegend !== undefined) ch.HasLegend = snap.hasLegend; } catch { /* ignore */ }
   try {
-    if (snap.valueAxisNumberFormat) {
-      ch.Axes(XL_VALUE, XL_PRIMARY).TickLabels.NumberFormat = snap.valueAxisNumberFormat;
+    const vAx = ch.Axes(XL_VALUE, XL_PRIMARY);
+    if (snap.valueAxisNumberFormat) vAx.TickLabels.NumberFormat = snap.valueAxisNumberFormat;
+    if (snap.valueAxisMinScale !== undefined) try { vAx.MinimumScale = snap.valueAxisMinScale; } catch { /* ignore */ }
+    if (snap.valueAxisMinIsAuto !== undefined) try { vAx.MinimumScaleIsAuto = snap.valueAxisMinIsAuto; } catch { /* ignore */ }
+    if (snap.valueAxisMaxScale !== undefined) try { vAx.MaximumScale = snap.valueAxisMaxScale; } catch { /* ignore */ }
+    if (snap.valueAxisMaxIsAuto !== undefined) try { vAx.MaximumScaleIsAuto = snap.valueAxisMaxIsAuto; } catch { /* ignore */ }
+    if (snap.primaryValueAxisTickRgb !== undefined) try { vAx.TickLabels.Font.Color = snap.primaryValueAxisTickRgb; } catch { /* ignore */ }
+    if (snap.primaryValueAxisLineRgb !== undefined) try { vAx.Format.Line.ForeColor.RGB = snap.primaryValueAxisLineRgb; } catch { /* ignore */ }
+    if (snap.primaryValueAxisTitleRgb !== undefined) {
+      try { if (vAx.HasTitle) vAx.AxisTitle.Format.TextFrame2.TextRange.Font.Fill.ForeColor.RGB = snap.primaryValueAxisTitleRgb; } catch { /* ignore */ }
     }
   } catch { /* ignore */ }
+  try {
+    const cAx = ch.Axes(XL_CATEGORY, XL_PRIMARY);
+    if (snap.categoryReversePlotOrder !== undefined) try { cAx.ReversePlotOrder = snap.categoryReversePlotOrder; } catch { /* ignore */ }
+    if (snap.categoryTickLabelPosition !== undefined) try { cAx.TickLabelPosition = snap.categoryTickLabelPosition; } catch { /* ignore */ }
+  } catch { /* ignore */ }
+  if (
+    snap.secondaryValueAxisTickRgb !== undefined ||
+    snap.secondaryValueAxisLineRgb !== undefined ||
+    snap.secondaryValueAxisTitleRgb !== undefined
+  ) {
+    try {
+      const sAx = ch.Axes(XL_VALUE, XL_SECONDARY);
+      if (snap.secondaryValueAxisTickRgb !== undefined) try { sAx.TickLabels.Font.Color = snap.secondaryValueAxisTickRgb; } catch { /* ignore */ }
+      if (snap.secondaryValueAxisLineRgb !== undefined) try { sAx.Format.Line.ForeColor.RGB = snap.secondaryValueAxisLineRgb; } catch { /* ignore */ }
+      if (snap.secondaryValueAxisTitleRgb !== undefined) {
+        try { if (sAx.HasTitle) sAx.AxisTitle.Format.TextFrame2.TextRange.Font.Fill.ForeColor.RGB = snap.secondaryValueAxisTitleRgb; } catch { /* ignore */ }
+      }
+    } catch { /* ignore */ }
+  }
 
   const protectedSet = getProtectedIndices(meta);
   let count = 0;
@@ -91,6 +154,20 @@ function restoreSingle(chartObj: any, meta: WpsMetadataPayload | null, snap: Cha
         dl.NumberFormat = ss.dataLabelNumberFormat;
       }
     } catch { /* ignore */ }
+    if (ss.trendlineCount !== undefined && typeof s.Trendlines === 'function') {
+      try {
+        const curTl = Number(s.Trendlines().Count ?? 0);
+        for (let ti = curTl; ti > ss.trendlineCount; ti--) {
+          s.Trendlines(ti).Delete();
+        }
+      } catch { /* ignore */ }
+    }
+    if (ss.hasErrorBars === false && s.HasErrorBars) {
+      try {
+        if (typeof s.ErrorBars?.Delete === 'function') s.ErrorBars.Delete();
+        else s.HasErrorBars = false;
+      } catch { /* ignore */ }
+    }
   }
 }
 

@@ -1,28 +1,53 @@
+import { designTokens } from '../design/designTokens';
 import { getCanvasPreset } from '../layout/canvasLayoutEngine';
 import { rgb, type WpsMetadataPayload } from '../poc2/wpsAuxWriter';
-import { getTheme } from './themeRegistry';
+import { getTheme, hexToBgr } from './themeRegistry';
 
-export const PRIMARY_ZH_FONT = '微软雅黑';
-export const DEFAULT_WIDTH_PT = 460;
-export const DEFAULT_HEIGHT_PT = 285;
+export const PRIMARY_ZH_FONT = designTokens.chartChrome.fontZh;
+export const DEFAULT_WIDTH_PT = designTokens.chartChrome.canvasWidthPt;
+export const DEFAULT_HEIGHT_PT = designTokens.chartChrome.canvasHeightPt;
 
-export const INK_BLUE_ORANGE_SERIES = [
-  rgb(0x1f, 0x77, 0xb4), // #1F77B4
-  rgb(0xff, 0x7f, 0x0e), // #FF7F0E
-  rgb(0x2c, 0xa0, 0x2c), // #2CA02C
-  rgb(0x94, 0x67, 0xbd), // #9467BD
-  rgb(0x17, 0xbe, 0xcf), // #17BECF
-  rgb(0x8c, 0x56, 0x4b)  // #8C564B
-];
+let fontFamilyOverride: string | null = null;
+let autoPolishOnCreate = true;
+let showDataLabelsByDefault = true;
 
-export const TITLE_COLOR = rgb(0x1f, 0x23, 0x28);
-export const SUBTITLE_COLOR = rgb(0x65, 0x6d, 0x76);
-export const AXIS_TEXT_COLOR = rgb(0x42, 0x4a, 0x53);
-export const GRIDLINE_COLOR = rgb(0xe5, 0xe5, 0xe5);
-export const AXIS_LINE_COLOR = rgb(0xd0, 0xd7, 0xde);
-export const CARD_BORDER_COLOR = rgb(0xe5, 0xe7, 0xeb);
-export const ALERT_COLOR = rgb(0xd6, 0x27, 0x28);
-export const MUTED_DARK = rgb(0x8b, 0x94, 0x9e);
+export interface WpsRenderPreferences {
+  fontFamily?: string | null;
+  autoPolish?: boolean;
+  showDataLabels?: boolean;
+}
+
+export function applyWpsRenderPreferences(prefs: WpsRenderPreferences): void {
+  if (prefs.fontFamily !== undefined) {
+    const trimmed = prefs.fontFamily ? prefs.fontFamily.trim() : '';
+    fontFamilyOverride = trimmed || null;
+  }
+  if (prefs.autoPolish !== undefined) {
+    autoPolishOnCreate = Boolean(prefs.autoPolish);
+  }
+  if (prefs.showDataLabels !== undefined) {
+    showDataLabelsByDefault = Boolean(prefs.showDataLabels);
+  }
+}
+
+export function getPrimaryZhFont(): string {
+  return fontFamilyOverride ?? PRIMARY_ZH_FONT;
+}
+
+export function shouldShowWpsDataLabels(): boolean {
+  return showDataLabelsByDefault;
+}
+
+export const INK_BLUE_ORANGE_SERIES = getTheme(designTokens.defaultThemeId).seriesRgb;
+
+export const TITLE_COLOR = designTokens.chartChromeBgr.title;
+export const SUBTITLE_COLOR = designTokens.chartChromeBgr.subtitle;
+export const AXIS_TEXT_COLOR = designTokens.chartChromeBgr.axisText;
+export const GRIDLINE_COLOR = designTokens.chartChromeBgr.gridline;
+export const AXIS_LINE_COLOR = designTokens.chartChromeBgr.axisLine;
+export const CARD_BORDER_COLOR = designTokens.chartChromeBgr.cardBorder;
+export const ALERT_COLOR = designTokens.chartPaletteBgr.alert;
+export const MUTED_DARK = hexToBgr(designTokens.chartPalette.neutralSeriesHex);
 
 const XL_LEGEND_POSITION_TOP = -4160;
 const MSO_LINE_DASH = 4;
@@ -30,29 +55,32 @@ const MSO_LINE_DASH = 4;
 export function applyWpsChartBaseStyle(
   chart: any,
   title: string,
-  titleSizePt = 13.5,
+  titleSizePt = designTokens.chartChrome.titlePt,
   showLegend = false
 ): void {
-  try {
-    chart.ChartArea.Format.Fill.ForeColor.RGB = rgb(0xff, 0xff, 0xff);
-    chart.ChartArea.Format.Line.Visible = 1;
-    chart.ChartArea.Format.Line.ForeColor.RGB = CARD_BORDER_COLOR;
-    chart.ChartArea.Format.Line.Weight = 0.75;
-  } catch {
-    // ignore on minimal hosts/mocks
-  }
+  const fontZh = getPrimaryZhFont();
+  if (autoPolishOnCreate) {
+    try {
+      chart.ChartArea.Format.Fill.ForeColor.RGB = rgb(0xff, 0xff, 0xff);
+      chart.ChartArea.Format.Line.Visible = 1;
+      chart.ChartArea.Format.Line.ForeColor.RGB = CARD_BORDER_COLOR;
+      chart.ChartArea.Format.Line.Weight = designTokens.chartChrome.cardBorderWeightPt;
+    } catch {
+      // ignore on minimal hosts/mocks
+    }
 
-  try {
-    chart.PlotArea.Format.Fill.Visible = 0;
-    chart.PlotArea.Format.Line.Visible = 0;
-  } catch {
-    // ignore
+    try {
+      chart.PlotArea.Format.Fill.Visible = 0;
+      chart.PlotArea.Format.Line.Visible = 0;
+    } catch {
+      // ignore
+    }
   }
 
   try {
     const f = chart.ChartArea.Format.TextFrame2.TextRange.Font;
-    f.NameFarEast = PRIMARY_ZH_FONT;
-    f.Name = PRIMARY_ZH_FONT;
+    f.NameFarEast = fontZh;
+    f.Name = fontZh;
     f.Size = 9;
     f.Fill.ForeColor.RGB = AXIS_TEXT_COLOR;
   } catch {
@@ -63,14 +91,14 @@ export function applyWpsChartBaseStyle(
   chart.ChartTitle.Text = title;
   try {
     const tf = chart.ChartTitle.Format.TextFrame2.TextRange.Font;
-    tf.NameFarEast = PRIMARY_ZH_FONT;
-    tf.Name = PRIMARY_ZH_FONT;
+    tf.NameFarEast = fontZh;
+    tf.Name = fontZh;
     tf.Size = titleSizePt;
     tf.Bold = -1;
     tf.Fill.ForeColor.RGB = TITLE_COLOR;
   } catch {
     try {
-      chart.ChartTitle.Font.Name = PRIMARY_ZH_FONT;
+      chart.ChartTitle.Font.Name = fontZh;
       chart.ChartTitle.Font.Size = titleSizePt;
       chart.ChartTitle.Font.Bold = true;
       chart.ChartTitle.Font.Color = TITLE_COLOR;
@@ -86,8 +114,8 @@ export function applyWpsChartBaseStyle(
       chart.Legend.Format.Line.Visible = 0;
       chart.Legend.Format.Fill.Visible = 0;
       const lf = chart.Legend.Format.TextFrame2.TextRange.Font;
-      lf.NameFarEast = PRIMARY_ZH_FONT;
-      lf.Name = PRIMARY_ZH_FONT;
+      lf.NameFarEast = fontZh;
+      lf.Name = fontZh;
       lf.Size = 9;
       lf.Fill.ForeColor.RGB = AXIS_TEXT_COLOR;
     } catch {
@@ -107,13 +135,16 @@ export function styleWpsAxis(
     numberFormat?: string;
   } = {}
 ): void {
+  const fontZh = getPrimaryZhFont();
   try {
     const axis = chart.Axes(axisType, axisGroup);
-    axis.MajorTickMark = -4142;
-    axis.MinorTickMark = -4142;
+    if (autoPolishOnCreate) {
+      axis.MajorTickMark = -4142;
+      axis.MinorTickMark = -4142;
+    }
 
     try {
-      axis.TickLabels.Font.Name = PRIMARY_ZH_FONT;
+      axis.TickLabels.Font.Name = fontZh;
       axis.TickLabels.Font.Size = 9;
       axis.TickLabels.Font.Color = AXIS_TEXT_COLOR;
     } catch {
@@ -124,32 +155,34 @@ export function styleWpsAxis(
       axis.TickLabels.NumberFormat = options.numberFormat;
     }
 
-    if (options.showAxisLine !== false) {
-      try {
-        axis.Format.Line.Visible = 1;
-        axis.Format.Line.ForeColor.RGB = AXIS_LINE_COLOR;
-        axis.Format.Line.Weight = 0.75;
-      } catch {
-        // ignore
+    if (autoPolishOnCreate) {
+      if (options.showAxisLine !== false) {
+        try {
+          axis.Format.Line.Visible = 1;
+          axis.Format.Line.ForeColor.RGB = AXIS_LINE_COLOR;
+          axis.Format.Line.Weight = 0.75;
+        } catch {
+          // ignore
+        }
+      } else {
+        try {
+          axis.Format.Line.Visible = 0;
+        } catch {
+          // ignore
+        }
       }
-    } else {
-      try {
-        axis.Format.Line.Visible = 0;
-      } catch {
-        // ignore
-      }
-    }
 
-    const showGrid = options.showMajorGridlines === true;
-    axis.HasMajorGridlines = showGrid;
-    if (showGrid) {
-      try {
-        axis.MajorGridlines.Format.Line.Visible = 1;
-        axis.MajorGridlines.Format.Line.ForeColor.RGB = GRIDLINE_COLOR;
-        axis.MajorGridlines.Format.Line.Weight = 0.75;
-        axis.MajorGridlines.Format.Line.DashStyle = MSO_LINE_DASH;
-      } catch {
-        // ignore
+      const showGrid = options.showMajorGridlines === true;
+      axis.HasMajorGridlines = showGrid;
+      if (showGrid) {
+        try {
+          axis.MajorGridlines.Format.Line.Visible = 1;
+          axis.MajorGridlines.Format.Line.ForeColor.RGB = GRIDLINE_COLOR;
+          axis.MajorGridlines.Format.Line.Weight = designTokens.chartChrome.gridlineWeightPt;
+          axis.MajorGridlines.Format.Line.DashStyle = MSO_LINE_DASH;
+        } catch {
+          // ignore
+        }
       }
     }
 
@@ -158,8 +191,8 @@ export function styleWpsAxis(
         axis.HasTitle = true;
         axis.AxisTitle.Text = options.axisTitle;
         const atf = axis.AxisTitle.Format.TextFrame2.TextRange.Font;
-        atf.NameFarEast = PRIMARY_ZH_FONT;
-        atf.Name = PRIMARY_ZH_FONT;
+        atf.NameFarEast = fontZh;
+        atf.Name = fontZh;
         atf.Size = 9;
         atf.Fill.ForeColor.RGB = SUBTITLE_COLOR;
       } catch {
@@ -176,13 +209,18 @@ export function styleWpsDataLabels(
   options: { numberFormat?: string; position?: number; textColor?: number } = {}
 ): void {
   try {
+    if (!showDataLabelsByDefault) {
+      series.HasDataLabels = false;
+      return;
+    }
+    const fontZh = getPrimaryZhFont();
     series.HasDataLabels = true;
     const dl = typeof series.DataLabels === 'function' ? series.DataLabels() : series.DataLabels;
     if (options.position !== undefined) dl.Position = options.position;
     if (options.numberFormat) dl.NumberFormat = options.numberFormat;
     const f = dl.Format.TextFrame2.TextRange.Font;
-    f.NameFarEast = PRIMARY_ZH_FONT;
-    f.Name = PRIMARY_ZH_FONT;
+    f.NameFarEast = fontZh;
+    f.Name = fontZh;
     f.Size = 9;
     f.Fill.ForeColor.RGB = options.textColor ?? AXIS_TEXT_COLOR;
   } catch {
@@ -219,7 +257,7 @@ export function restyleWpsChart(
   }
 
   if (existingTitle) {
-    applyWpsChartBaseStyle(ch, existingTitle, 13.5, Boolean(ch.HasLegend));
+    applyWpsChartBaseStyle(ch, existingTitle, designTokens.chartChrome.titlePt, Boolean(ch.HasLegend));
   }
 
   let seriesCount = 0;
@@ -263,7 +301,7 @@ export function restyleWpsChart(
           try {
             ser.Points(1).Format.Fill.Visible = 0;
             ser.Points(1).Format.Line.Visible = 0;
-            ser.Points(2).Format.Fill.ForeColor.RGB = TITLE_COLOR;
+            ser.Points(2).Format.Fill.ForeColor.RGB = designTokens.semanticBgr.gaugeNeedle;
             ser.Points(2).Format.Line.Visible = 0;
             ser.Points(3).Format.Fill.Visible = 0;
             ser.Points(3).Format.Line.Visible = 0;

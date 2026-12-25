@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>墨语 · 导出图表</title>
+  <link rel="stylesheet" href="./winui3.css" />
+  <style>
+    body { display: flex; flex-direction: column; height: 100vh; }
+    .body-wrap { flex: 1; padding: 16px 18px; overflow-y: auto; }
+    .footer-bar { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; background: var(--winui-card); border-top: 1px solid var(--winui-border); }
+  </style>
+</head>
+<body>
+  <div class="body-wrap">
+    <div class="winui-card" style="margin-bottom:10px;">
+      <div class="winui-card-title">导出文件位置</div>
+      <div class="winui-field">
+        <label for="txtPath">完整输出路径（PNG 格式）</label>
+        <input id="txtPath" type="text" placeholder="C:\Users\Public\InkCraft_Chart.png" />
+      </div>
+      <div class="winui-infobar" style="margin-top:8px;">
+        WPS 表格原生 Chart.Export 接口上限为 96 DPI；如需 300/600 DPI 出版级图像或矢量 EMF，建议使用 Excel 端导出。
+      </div>
+    </div>
+    <div id="exportStatus" class="winui-infobar hidden"></div>
+  </div>
+
+  <div class="footer-bar">
+    <button id="btnCancel" type="button" class="winui-btn">关闭</button>
+    <button id="btnExport" type="button" class="winui-btn primary">立即导出 PNG</button>
+  </div>
+  <script src="exportDialog.js"></script>
+</body>
+</html>

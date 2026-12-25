@@ -7,11 +7,11 @@ import type { WpsMetadataPayload } from '../../src/InkCraft.Wps/src/poc2/wpsAuxW
 describe('ThemeRegistry, Role-Aware Restyler & Negative-Q1 Boxplot (TS)', () => {
   it('loads all 3 themes from shared/rules/themes.json with exact BGR conversion', () => {
     const all = getThemes();
-    expect(all.map((t) => t.id)).toEqual(['ink_blue_orange', 'academic_okabe', 'business_slate']);
-    const okabe = getTheme('academic_okabe');
-    expect(okabe.seriesHex[0]).toBe('#0072B2');
-    expect(hexToBgr('#0072B2')).toBe(0x00b27200);
-    expect(okabe.seriesRgb[0]).toBe(0x00b27200);
+    expect(all.map((t) => t.id)).toEqual(['fluent_modern', 'editorial_slate', 'academic_okabe']);
+    const fluent = getTheme('fluent_modern');
+    expect(fluent.seriesHex[0]).toBe('#2B88D8');
+    expect(hexToBgr('#2B88D8')).toBe(0x00d8882b);
+    expect(fluent.seriesRgb[0]).toBe(0x00d8882b);
   });
 
   it('shifts Boxplot BaselineOffset cleanly when Q1 < 0 while keeping BaseSpacer >= 0', () => {
