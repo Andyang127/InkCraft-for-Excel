@@ -75,7 +75,7 @@ internal static class Program
 
             case "uninstall-excel":
             {
-                var res = svc.UninstallExcel(optionsSubKey, manifestPath);
+                var res = svc.UninstallExcel(optionsSubKey, manifestPath, fallbackInstallDir: installRoot);
                 Console.WriteLine(res.Message);
                 return res.Success ? 0 : (res.RequiresManualRepair ? 4 : 1);
             }

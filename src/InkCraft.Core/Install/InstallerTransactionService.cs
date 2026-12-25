@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
 namespace InkCraft.Core.Install;
@@ -22,6 +23,7 @@ public sealed class InstallerOpResult
 public sealed class InstallerTransactionService
 {
     public static readonly string[] GuardedHostProcessNames = { "EXCEL", "et", "wps", "wpsoffice" };
+    private static readonly Regex InkCraftWpsDirRegex = new(@"^InkCraft_\d+\.\d+\.\d+$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private readonly Func<IReadOnlyList<string>> _runningHostsProvider;
 
     public InstallerTransactionService(Func<IReadOnlyList<string>>? runningHostsProvider = null)
@@ -169,7 +171,7 @@ public sealed class InstallerTransactionService
         }
     }
 
-    public InstallerOpResult UninstallExcel(string optionsSubKey, string manifestPath)
+    public InstallerOpResult UninstallExcel(string optionsSubKey, string manifestPath, string? fallbackInstallDir = null)
     {
         var guard = EnsureHostsClosed();
         if (guard != null) return guard;
@@ -182,30 +184,55 @@ public sealed class InstallerTransactionService
                 manualRepair: true);
         }
 
-        if (loadRes.Status == ManifestLoadStatus.Missing || loadRes.Manifest?.Excel == null)
+        var candidates = new List<string>();
+        if (loadRes.Status == ManifestLoadStatus.Loaded && !string.IsNullOrWhiteSpace(loadRes.Manifest?.Excel?.RegisteredXllPath))
+        {
+            candidates.Add(loadRes.Manifest!.Excel!.RegisteredXllPath);
+        }
+        else if (!string.IsNullOrWhiteSpace(fallbackInstallDir))
+        {
+            // Manifest missing (not corrupted): fall back strictly to exact normalized InkCraft XLL paths in install dir
+            candidates.Add(Path.Combine(fallbackInstallDir!, "InkCraft-AddIn64.xll"));
+            candidates.Add(Path.Combine(fallbackInstallDir!, "InkCraft-AddIn.xll"));
+        }
+
+        if (candidates.Count == 0)
         {
             return InstallerOpResult.Ok("未发现已记录的 Excel 注册项，跳过卸载。");
         }
 
-        var targetXll = loadRes.Manifest.Excel.RegisteredXllPath;
         var existing = ReadStringValues(optionsSubKey);
-        var plan = ExcelOpenRegistryPlanner.PlanUnregister(existing, targetXll);
+        var currentState = new Dictionary<string, string>(existing, StringComparer.OrdinalIgnoreCase);
+        var matchedAny = false;
 
-        if (plan.MatchedAny)
+        foreach (var candidate in candidates)
         {
+            var step = ExcelOpenRegistryPlanner.PlanUnregister(currentState, candidate);
+            if (!step.MatchedAny) continue;
+            matchedAny = true;
+            foreach (var kvp in step.ValuesToSet) currentState[kvp.Key] = kvp.Value;
+            foreach (var del in step.KeysToDelete) currentState.Remove(del);
+        }
+
+        if (matchedAny)
+        {
+            var diffPlan = BuildDiffPlan(existing, currentState);
             try
             {
-                ApplyRegistryPlan(optionsSubKey, plan);
+                ApplyRegistryPlan(optionsSubKey, diffPlan);
             }
             catch (Exception ex)
             {
-                TryRollbackRegistryPlan(optionsSubKey, plan);
+                TryRollbackRegistryPlan(optionsSubKey, diffPlan);
                 return InstallerOpResult.Fail($"卸载 Excel OPENx 失败并已差异回滚：{ex.Message}");
             }
         }
 
-        loadRes.Manifest.Excel = null;
-        SaveOrRemoveEmptyManifest(manifestPath, loadRes.Manifest);
+        if (loadRes.Manifest != null)
+        {
+            loadRes.Manifest.Excel = null;
+            SaveOrRemoveEmptyManifest(manifestPath, loadRes.Manifest);
+        }
         return InstallerOpResult.Ok("Excel 加载项已安全卸载并完成 OPENx 紧缩重排。");
     }
 
@@ -321,6 +348,20 @@ public sealed class InstallerTransactionService
         if (!string.IsNullOrWhiteSpace(deployedDir) && Directory.Exists(deployedDir))
         {
             try { Directory.Delete(deployedDir, recursive: true); } catch { /* best-effort cleanup */ }
+        }
+
+        // Also clean any orphaned InkCraft_<SemVer> folders inside jsaddons (handles missing manifest or stale previous versions)
+        var jsaddonsDir = Path.GetDirectoryName(publishXmlPath);
+        if (!string.IsNullOrWhiteSpace(jsaddonsDir) && Directory.Exists(jsaddonsDir))
+        {
+            foreach (var dir in Directory.GetDirectories(jsaddonsDir))
+            {
+                var name = Path.GetFileName(dir);
+                if (InkCraftWpsDirRegex.IsMatch(name))
+                {
+                    try { Directory.Delete(dir, recursive: true); } catch { /* best-effort cleanup */ }
+                }
+            }
         }
 
         if (loadRes.Manifest != null)

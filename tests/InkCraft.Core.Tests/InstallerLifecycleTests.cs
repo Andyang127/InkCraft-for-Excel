@@ -109,5 +109,122 @@ public class InstallerLifecycleTests
         Assert.IsFalse(text.Contains("tasklist"), "Must not spawn cmd/tasklist for process detection.");
         Assert.IsTrue(text.Contains("SuppressibleTaskDialogMsgBox"), "Must provide Windows 11 native maintenance dialog on same-version re-run.");
         Assert.IsTrue(text.Contains("CompareSemVer"), "Must detect same-version / upgrade / downgrade.");
+        Assert.IsTrue(text.Contains("[UninstallDelete]"), "Must declare [UninstallDelete] for robust directory cleanup.");
+        Assert.IsTrue(text.Contains("RegDeleteKeyIncludingSubkeys(HKCU32, UNINSTALL_SUBKEY)"), "Must clean stale WOW6432Node Uninstall key on 64-bit Windows.");
+    }
+
+    [TestMethod]
+    public void UninstallExcel_WhenManifestMissing_FallsBackToExactInstalledXllPathsAndPreservesOtherPlugins()
+    {
+        var token = Guid.NewGuid().ToString("N");
+        var tempRoot = Path.Combine(Path.GetTempPath(), "InkCraft_Miss_" + token);
+        var installDir = Path.Combine(tempRoot, "InkCraft");
+        var regSubKey = $@"Software\InkCraftTest_{token}\Excel\Options";
+        Directory.CreateDirectory(installDir);
+        var xll64 = Path.Combine(installDir, "InkCraft-AddIn64.xll");
+
+        try
+        {
+            using (var k = Registry.CurrentUser.CreateSubKey(regSubKey))
+            {
+                k!.SetValue("OPEN", "/A \"FormulaUDF.UDF\"", RegistryValueKind.String);
+                k.SetValue("OPEN1", $"\"{xll64}\"", RegistryValueKind.String);
+                k.SetValue("OPEN2", "/R \"D:\\Other\\OtherInkCraftLike.xll\"", RegistryValueKind.String);
+            }
+
+            var missingManifest = Path.Combine(installDir, "install-manifest.json");
+            var svc = new InstallerTransactionService(runningHostsProvider: () => Array.Empty<string>());
+            var res = svc.UninstallExcel(regSubKey, missingManifest, fallbackInstallDir: installDir);
+
+            Assert.IsTrue(res.Success, res.Message);
+            using (var k = Registry.CurrentUser.OpenSubKey(regSubKey))
+            {
+                Assert.AreEqual("/A \"FormulaUDF.UDF\"", k!.GetValue("OPEN"));
+                Assert.AreEqual("/R \"D:\\Other\\OtherInkCraftLike.xll\"", k.GetValue("OPEN1"));
+                Assert.IsNull(k.GetValue("OPEN2"));
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            try { Registry.CurrentUser.DeleteSubKeyTree($@"Software\InkCraftTest_{token}", false); } catch { /* ignore */ }
+        }
+    }
+
+    [TestMethod]
+    public void UninstallExcel_WhenManifestCorrupted_StillRefusesEvenWithFallbackInstallDir()
+    {
+        var token = Guid.NewGuid().ToString("N");
+        var tempRoot = Path.Combine(Path.GetTempPath(), "InkCraft_Corr_" + token);
+        var installDir = Path.Combine(tempRoot, "InkCraft");
+        var regSubKey = $@"Software\InkCraftTest_{token}\Excel\Options";
+        Directory.CreateDirectory(installDir);
+        var xll64 = Path.Combine(installDir, "InkCraft-AddIn64.xll");
+        var manifestPath = Path.Combine(installDir, "install-manifest.json");
+        File.WriteAllText(manifestPath, "{ corrupted");
+
+        try
+        {
+            using (var k = Registry.CurrentUser.CreateSubKey(regSubKey))
+            {
+                k!.SetValue("OPEN1", $"\"{xll64}\"", RegistryValueKind.String);
+            }
+
+            var svc = new InstallerTransactionService(runningHostsProvider: () => Array.Empty<string>());
+            var res = svc.UninstallExcel(regSubKey, manifestPath, fallbackInstallDir: installDir);
+
+            Assert.IsFalse(res.Success);
+            Assert.IsTrue(res.RequiresManualRepair);
+            using (var k = Registry.CurrentUser.OpenSubKey(regSubKey))
+            {
+                Assert.AreEqual($"\"{xll64}\"", k!.GetValue("OPEN1"));
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+            try { Registry.CurrentUser.DeleteSubKeyTree($@"Software\InkCraftTest_{token}", false); } catch { /* ignore */ }
+        }
+    }
+
+    [TestMethod]
+    public void UninstallWps_WhenManifestMissing_RemovesNodeAndMatchingInkCraftSemVerDirsOnly()
+    {
+        var token = Guid.NewGuid().ToString("N");
+        var tempRoot = Path.Combine(Path.GetTempPath(), "InkCraft_WpsMiss_" + token);
+        var jsaddons = Path.Combine(tempRoot, "jsaddons");
+        var publishXml = Path.Combine(jsaddons, "publish.xml");
+        var currentVerDir = Path.Combine(jsaddons, "InkCraft_0.1.0");
+        var staleVerDir = Path.Combine(jsaddons, "InkCraft_0.0.9");
+        var unrelatedDir = Path.Combine(jsaddons, "InkCraftOther_1.0.0");
+
+        Directory.CreateDirectory(currentVerDir);
+        Directory.CreateDirectory(staleVerDir);
+        Directory.CreateDirectory(unrelatedDir);
+        File.WriteAllText(Path.Combine(currentVerDir, "ribbon.xml"), "<customUI/>");
+        File.WriteAllText(Path.Combine(staleVerDir, "ribbon.xml"), "<customUI/>");
+        File.WriteAllText(Path.Combine(unrelatedDir, "ribbon.xml"), "<customUI/>");
+        File.WriteAllText(
+            publishXml,
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<jsplugins>\n  <jsplugin name=\"OtherAddin\" type=\"et\" url=\"http://127.0.0.1:9000/\" version=\"1.0.0\" enable=\"true\"/>\n  <jsplugin name=\"InkCraft\" type=\"et\" url=\"file:///C:/x/\" version=\"0.1.0\" enable=\"true\"/>\n</jsplugins>\n",
+            new UTF8Encoding(false));
+
+        try
+        {
+            var svc = new InstallerTransactionService(runningHostsProvider: () => Array.Empty<string>());
+            var res = svc.UninstallWps(publishXml, Path.Combine(tempRoot, "missing-manifest.json"));
+
+            Assert.IsTrue(res.Success, res.Message);
+            var xmlAfter = File.ReadAllText(publishXml, Encoding.UTF8);
+            Assert.IsTrue(xmlAfter.Contains("OtherAddin"));
+            Assert.IsFalse(xmlAfter.Contains("InkCraft"));
+            Assert.IsFalse(Directory.Exists(currentVerDir), "Current InkCraft_0.1.0 dir must be cleaned.");
+            Assert.IsFalse(Directory.Exists(staleVerDir), "Stale InkCraft_0.0.9 dir must be cleaned.");
+            Assert.IsTrue(Directory.Exists(unrelatedDir), "Unrelated InkCraftOther_1.0.0 dir must NOT be touched.");
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
     }
 }

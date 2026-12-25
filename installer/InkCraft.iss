@@ -56,6 +56,12 @@ Source: "tools\InkCraft.InstallerCli\bin\Release\net48\InkCraft.InstallerCli.exe
 Source: "tools\InkCraft.InstallerCli\bin\Release\net48\InkCraft.Core.dll"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "tools\InkCraft.InstallerCli\bin\Release\net48\Newtonsoft.Json.dll"; DestDir: "{app}\tools"; Flags: ignoreversion
 
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\tools"
+Type: filesandordirs; Name: "{app}\wps"
+Type: filesandordirs; Name: "{app}\uninstall"
+Type: files; Name: "{app}\*.tmp"
+
 [Code]
 const
   TH32CS_SNAPPROCESS = $00000002;
@@ -389,6 +395,12 @@ begin
     Result := '';
 end;
 
+procedure CleanupStaleWow64UninstallKey();
+begin
+  if IsWin64 and RegKeyExists(HKCU32, UNINSTALL_SUBKEY) then
+    RegDeleteKeyIncludingSubkeys(HKCU32, UNINSTALL_SUBKEY);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   AppDir: string;
@@ -398,6 +410,7 @@ begin
     AppDir := ExpandConstant('{app}');
     RunCliAndHandleResult('注册 Excel 加载项', 'install-excel --install-dir "' + AppDir + '" --version "{#MyAppVersion}"');
     RunCliAndHandleResult('注册 WPS 加载项', 'install-wps --install-dir "' + AppDir + '" --wps-dir "' + AppDir + '\wps" --version "{#MyAppVersion}"');
+    CleanupStaleWow64UninstallKey();
   end;
 end;
 
@@ -459,6 +472,7 @@ begin
       end;
     end;
 
+    CleanupStaleWow64UninstallKey();
     RemoveDir(AddBackslash(AppDir) + 'tools');
     RemoveDir(AddBackslash(AppDir) + 'wps');
     RemoveDir(AddBackslash(AppDir) + 'uninstall');
