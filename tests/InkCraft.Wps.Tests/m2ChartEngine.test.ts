@@ -468,4 +468,47 @@ describe('M2 Dual-Host Chart Binders (Slope, Step, Bullet, Gauge, Waffle, Panel)
       expect(ch._series[1].Points(2).Format.Fill.ForeColor.RGB).toBe(designTokens.semanticBgr.gaugeNeedle);
     }
   });
+
+  it('hardening: clamps whole-column selections, filters hidden rows when includeHiddenRows=false, honors custom font/dataLabel prefs, and localizes feedback names', async () => {
+    const { StyleSnapshotStore } = await import('../../src/InkCraft.Wps/src/styling/styleSnapshotStore');
+    const store = new StyleSnapshotStore(20);
+    for (let i = 1; i <= 8; i++) store.put(`wb|s|c${i}|Chart`, { seriesColors: [] });
+    store.setCapacity(5);
+    expect(store.size).toBe(5);
+    expect(store.get('wb|s|c1|Chart')).toBeUndefined();
+    expect(store.get('wb|s|c8|Chart')).toBeDefined();
+
+    const { clampSelectionToUsedRange } = await import('../../src/InkCraft.Wps/src/data/dynamicRangeExpander');
+    const clamped = clampSelectionToUsedRange(
+      { startRow: 1, startCol: 1, rows: 1048576, cols: 2 },
+      { startRow: 1, startCol: 1, rows: 18, cols: 5 }
+    );
+    expect(clamped).toEqual({ startRow: 1, startCol: 1, rows: 18, cols: 2 });
+
+    const { applyWpsRenderPreferences, getPrimaryZhFont } = await import('../../src/InkCraft.Wps/src/styling/wpsChartThemeStyler');
+    applyWpsRenderPreferences({ fontFamily: '等线', autoPolish: true, showDataLabels: false });
+    expect(getPrimaryZhFont()).toBe('等线');
+
+    const { wb, ws } = createMockWb([
+      ['区域', '2025', '2026'],
+      ['华东', 100, 140],
+      ['隐藏大区', 999, 10],
+      ['华南', 110, 125]
+    ]);
+    ws.Rows = { Item: (r: number) => ({ Hidden: r === 3 }) };
+    const res = createWpsChartFromSelection(wb, ws, ws.Range('A1:C4'), {
+      chartType: 'slope',
+      includeHiddenRows: false
+    });
+    expect(res.success, res.message).toBe(true);
+    expect(res.message).toContain('坡度图');
+    expect(res.message).not.toContain('「slope」');
+    // Hidden row 3 excluded -> only 2 series (华东, 华南), NOT 3!
+    expect(ws._charts[0].Chart._series.length).toBe(2);
+    // Data labels preference=false respected
+    expect(ws._charts[0].Chart._series[0].HasDataLabels).toBe(false);
+
+    // Restore defaults for other tests
+    applyWpsRenderPreferences({ fontFamily: 'Microsoft YaHei UI', autoPolish: true, showDataLabels: true });
+  });
 });

@@ -109,11 +109,27 @@ function initChoiceDialog(): void {
     }
   }
 
-  if (btnSecondary) btnSecondary.onclick = () => finish(req.id, false);
-  if (btnClose) btnClose.onclick = () => finish(req.id, false);
+  let autoTimer: number | null = null;
+  const finishWithCleanup = (confirmed: boolean, selectedKey?: string) => {
+    if (autoTimer !== null) {
+      window.clearTimeout(autoTimer);
+      autoTimer = null;
+    }
+    finish(req.id, confirmed, selectedKey);
+  };
+
+  if (btnSecondary) btnSecondary.onclick = () => finishWithCleanup(false);
+  if (btnClose) btnClose.onclick = () => finishWithCleanup(false);
+  if (req.mode !== 'choice' && btnPrimary) {
+    btnPrimary.onclick = () => finishWithCleanup(true);
+  }
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') finish(req.id, false);
+    if (e.key === 'Escape') finishWithCleanup(false);
   });
+
+  if (req.mode === 'message' && typeof req.autoCloseMs === 'number' && req.autoCloseMs > 0) {
+    autoTimer = window.setTimeout(() => finishWithCleanup(true), req.autoCloseMs);
+  }
 }
 
 if (typeof document !== 'undefined') {

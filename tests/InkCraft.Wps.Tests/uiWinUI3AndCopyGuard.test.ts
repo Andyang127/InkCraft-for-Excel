@@ -131,4 +131,19 @@ describe('Task 2: WinUI 3 Fluent 2 Theme & Copy Cleanliness Guard (Excel WPF + W
       }
     }
   });
+
+  it('verifies audit hardening: Excel live EMF preview, PocTaskPaneHost.EnsureVisible, and WPS single-header + reset confirm', () => {
+    const settingsXaml = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Excel/Dialogs/SettingsDialog.xaml'), 'utf8');
+    expect(settingsXaml).toContain('CmbExportFormat_SelectionChanged');
+
+    const paneHostCs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Excel/TaskPane/PocTaskPaneHost.cs'), 'utf8');
+    expect(paneHostCs).toContain('EnsureVisible');
+    expect(paneHostCs).toContain('"墨语工作台"');
+    expect(paneHostCs).not.toContain('专业图表助手');
+
+    const wpsSettingsHtml = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Wps/settings.html'), 'utf8');
+    expect(wpsSettingsHtml).toContain('winui-dialog-header');
+    expect(wpsSettingsHtml).not.toContain('winui-titlebar-close');
+    expect(wpsSettingsHtml).toContain('resetConfirmBar');
+  });
 });

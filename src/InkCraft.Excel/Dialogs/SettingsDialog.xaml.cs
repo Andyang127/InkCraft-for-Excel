@@ -115,6 +115,8 @@ public partial class SettingsDialog : Window
 
     private void TxtFileNameTemplate_TextChanged(object sender, TextChangedEventArgs e) => UpdateFileNamePreview();
 
+    private void CmbExportFormat_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateFileNamePreview();
+
     private void UpdateFileNamePreview()
     {
         if (FileNamePreviewText == null || TxtFileNameTemplate == null) return;

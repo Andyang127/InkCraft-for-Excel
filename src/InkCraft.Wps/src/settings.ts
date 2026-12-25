@@ -124,9 +124,17 @@ function initSettingsPage(): void {
   document.getElementById('btnCopyEmail')?.addEventListener('click', () => copyText('ypj127@163.com', '✓ 已复制邮箱 ypj127@163.com'));
   document.getElementById('btnCopyRepo')?.addEventListener('click', () => copyText('https://github.com/Andyang127/', '✓ 已复制 GitHub 仓库地址'));
 
+  const resetConfirmBar = document.getElementById('resetConfirmBar');
   document.getElementById('btnReset')?.addEventListener('click', () => {
+    resetConfirmBar?.classList.remove('hidden');
+  });
+  document.getElementById('btnCancelReset')?.addEventListener('click', () => {
+    resetConfirmBar?.classList.add('hidden');
+  });
+  document.getElementById('btnConfirmReset')?.addEventListener('click', () => {
     saveWpsSettings({ ...DEFAULT_WPS_SETTINGS }, settingsCtx);
     bind({ ...DEFAULT_WPS_SETTINGS });
+    resetConfirmBar?.classList.add('hidden');
     if (statusEl) statusEl.textContent = '✓ 已恢复全部默认设置';
   });
 

@@ -1,5 +1,6 @@
 import { loadWpsSettings } from './config/wpsSettingsStore';
 import { createWpsChartFromSelection, type SupportedChartType } from './engine/wpsChartRefreshEngine';
+import { applyWpsRenderPreferences } from './styling/wpsChartThemeStyler';
 import { renderChartSchematicSvg } from './ui/chartSchematicSvg';
 import {
   evaluateWizardSelectionMatch,
@@ -323,11 +324,17 @@ function initWizard(): void {
       renderDetail(selectedChart);
       if (alsoCreate && selectedChart.canCreateDirectly) {
         const { settings } = loadWpsSettings();
+        applyWpsRenderPreferences({
+          fontFamily: settings.defaultFontFamily,
+          autoPolish: settings.autoApplyPolishOnCreate,
+          showDataLabels: settings.showDataLabelsByDefault
+        });
         const res = createWpsChartFromSelection(wb, ws, rng, {
           chartType: selectedChart.key as SupportedChartType,
           themeId: settings.defaultThemeId,
           canvasPreset: settings.defaultCanvasPreset,
-          auxMode: settings.defaultAuxMode === 'sameSheetRight' ? 'sameSheetRight' : 'dedicatedSheet'
+          auxMode: settings.defaultAuxMode === 'sameSheetRight' ? 'sameSheetRight' : 'dedicatedSheet',
+          includeHiddenRows: settings.includeHiddenRows
         });
         if (statusEl) statusEl.textContent = res.success ? res.message : `[${res.errorCode}] ${res.message}`;
         if (res.success && (!res.warnings || res.warnings.length === 0)) window.close();
@@ -353,6 +360,11 @@ function initWizard(): void {
     const sheet = app.ActiveSheet;
     const sel = app.Selection;
     const { settings } = loadWpsSettings();
+    applyWpsRenderPreferences({
+      fontFamily: settings.defaultFontFamily,
+      autoPolish: settings.autoApplyPolishOnCreate,
+      showDataLabels: settings.showDataLabelsByDefault
+    });
     if (!wb || !sheet) {
       if (statusEl) statusEl.textContent = '请先打开工作簿并选中有效数据区域。';
       return;
@@ -361,7 +373,8 @@ function initWizard(): void {
       chartType: selectedChart.key as SupportedChartType,
       themeId: settings.defaultThemeId,
       canvasPreset: settings.defaultCanvasPreset,
-      auxMode: settings.defaultAuxMode === 'sameSheetRight' ? 'sameSheetRight' : 'dedicatedSheet'
+      auxMode: settings.defaultAuxMode === 'sameSheetRight' ? 'sameSheetRight' : 'dedicatedSheet',
+      includeHiddenRows: settings.includeHiddenRows
     });
     if (statusEl) {
       statusEl.textContent = res.success ? res.message : `[${res.errorCode}] ${res.message}`;

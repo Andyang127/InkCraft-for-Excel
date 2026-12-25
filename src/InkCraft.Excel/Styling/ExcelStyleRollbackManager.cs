@@ -20,6 +20,8 @@ public static class ExcelStyleRollbackManager
 
     public static void ClearAll() => Store.Clear();
 
+    public static void ApplyCapacity(int capacity) => Store.SetCapacity(capacity);
+
     public static void CaptureBeforeMutation(dynamic wb, dynamic sheet, dynamic chartObj)
     {
         var (key, meta) = BuildKeyForChart((object)wb, (object)sheet, (object)chartObj);

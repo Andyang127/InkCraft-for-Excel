@@ -363,12 +363,15 @@ public static class ExcelM2ChartBinder
                     }
                     catch { /* ignore */ }
                     ExcelChartThemeStyler.StyleDataLabels(s);
-                    try
+                    if (ExcelChartThemeStyler.ShowDataLabelsByDefault)
                     {
-                        s.Points(1).DataLabel.Position = -4131; // xlLabelPositionLeft
-                        s.Points(2).DataLabel.Position = -4152; // xlLabelPositionRight
+                        try
+                        {
+                            s.Points(1).DataLabel.Position = -4131; // xlLabelPositionLeft
+                            s.Points(2).DataLabel.Position = -4152; // xlLabelPositionRight
+                        }
+                        catch { /* ignore */ }
                     }
-                    catch { /* ignore */ }
                 }
                 ExcelChartThemeStyler.ApplyBaseStyle(ch, title, 13.5f, showLegend: true);
                 ExcelChartThemeStyler.StyleAxis(ch, XlCategory, XlPrimary, showMajorGridlines: false, showAxisLine: true);

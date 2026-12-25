@@ -14,11 +14,23 @@ namespace InkCraft.Excel.Styling;
 public static class ExcelChartThemeStyler
 {
     private static string? _fontOverride;
+    private static bool _autoPolishOnCreate = true;
+    private static bool _showDataLabelsByDefault = true;
 
     public static void ApplyFontPreference(string? fontFamily)
     {
         _fontOverride = string.IsNullOrWhiteSpace(fontFamily) ? null : fontFamily!.Trim();
     }
+
+    public static void ApplyRenderPreferences(string? fontFamily, bool autoPolish = true, bool showDataLabels = true)
+    {
+        ApplyFontPreference(fontFamily);
+        _autoPolishOnCreate = autoPolish;
+        _showDataLabelsByDefault = showDataLabels;
+    }
+
+    public static bool AutoPolishOnCreate => _autoPolishOnCreate;
+    public static bool ShowDataLabelsByDefault => _showDataLabelsByDefault;
 
     public static string PrimaryZhFont => _fontOverride ?? DesignTokens.Current.ChartChrome.FontZh;
     public static int DefaultWidthPt => DesignTokens.Current.ChartChrome.CanvasWidthPt;
@@ -45,22 +57,25 @@ public static class ExcelChartThemeStyler
     public static void ApplyBaseStyle(dynamic chart, string title, float titleSizePt = 13.0f, bool showLegend = false)
     {
         var chrome = DesignTokens.Current.ChartChrome;
-        // Clean card frame: subtle light border, pure white canvas
-        try
+        if (_autoPolishOnCreate)
         {
-            chart.ChartArea.Format.Fill.ForeColor.RGB = ExcelAuxAreaWriter.Rgb(0xFF, 0xFF, 0xFF);
-            chart.ChartArea.Format.Line.Visible = 1;
-            chart.ChartArea.Format.Line.ForeColor.RGB = CardBorderColor;
-            chart.ChartArea.Format.Line.Weight = chrome.CardBorderWeightPt;
-        }
-        catch { /* ignore */ }
+            // Clean card frame: subtle light border, pure white canvas
+            try
+            {
+                chart.ChartArea.Format.Fill.ForeColor.RGB = ExcelAuxAreaWriter.Rgb(0xFF, 0xFF, 0xFF);
+                chart.ChartArea.Format.Line.Visible = 1;
+                chart.ChartArea.Format.Line.ForeColor.RGB = CardBorderColor;
+                chart.ChartArea.Format.Line.Weight = chrome.CardBorderWeightPt;
+            }
+            catch { /* ignore */ }
 
-        try
-        {
-            chart.PlotArea.Format.Fill.Visible = 0;
-            chart.PlotArea.Format.Line.Visible = 0;
+            try
+            {
+                chart.PlotArea.Format.Fill.Visible = 0;
+                chart.PlotArea.Format.Line.Visible = 0;
+            }
+            catch { /* ignore */ }
         }
-        catch { /* ignore */ }
 
         // Global default font fallback on ChartArea
         try
@@ -125,8 +140,11 @@ public static class ExcelChartThemeStyler
         try
         {
             dynamic axis = chart.Axes(axisType, axisGroup);
-            axis.MajorTickMark = -4142; // xlTickMarkNone for crisp publication aesthetic
-            axis.MinorTickMark = -4142;
+            if (_autoPolishOnCreate)
+            {
+                axis.MajorTickMark = -4142; // xlTickMarkNone for crisp publication aesthetic
+                axis.MinorTickMark = -4142;
+            }
 
             try
             {
@@ -141,24 +159,27 @@ public static class ExcelChartThemeStyler
                 axis.TickLabels.NumberFormat = numberFormat;
             }
 
-            if (showAxisLine)
+            if (_autoPolishOnCreate)
             {
-                axis.Format.Line.Visible = 1;
-                axis.Format.Line.ForeColor.RGB = AxisLineColor;
-                axis.Format.Line.Weight = 0.75f;
-            }
-            else
-            {
-                axis.Format.Line.Visible = 0;
-            }
+                if (showAxisLine)
+                {
+                    axis.Format.Line.Visible = 1;
+                    axis.Format.Line.ForeColor.RGB = AxisLineColor;
+                    axis.Format.Line.Weight = 0.75f;
+                }
+                else
+                {
+                    axis.Format.Line.Visible = 0;
+                }
 
-            axis.HasMajorGridlines = showMajorGridlines;
-            if (showMajorGridlines)
-            {
-                axis.MajorGridlines.Format.Line.Visible = 1;
-                axis.MajorGridlines.Format.Line.ForeColor.RGB = GridlineColor;
-                axis.MajorGridlines.Format.Line.Weight = DesignTokens.Current.ChartChrome.GridlineWeightPt;
-                axis.MajorGridlines.Format.Line.DashStyle = MsoLineDash;
+                axis.HasMajorGridlines = showMajorGridlines;
+                if (showMajorGridlines)
+                {
+                    axis.MajorGridlines.Format.Line.Visible = 1;
+                    axis.MajorGridlines.Format.Line.ForeColor.RGB = GridlineColor;
+                    axis.MajorGridlines.Format.Line.Weight = DesignTokens.Current.ChartChrome.GridlineWeightPt;
+                    axis.MajorGridlines.Format.Line.DashStyle = MsoLineDash;
+                }
             }
 
             if (!string.IsNullOrEmpty(axisTitle))
@@ -178,6 +199,11 @@ public static class ExcelChartThemeStyler
     {
         try
         {
+            if (!_showDataLabelsByDefault)
+            {
+                series.HasDataLabels = false;
+                return;
+            }
             series.HasDataLabels = true;
             dynamic dl = series.DataLabels;
             if (position.HasValue) dl.Position = position.Value;

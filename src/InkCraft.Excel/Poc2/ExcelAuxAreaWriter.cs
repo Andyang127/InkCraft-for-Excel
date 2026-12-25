@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using InkCraft.Core.Host;
 using InkCraft.Core.Metadata;
+using InkCraft.Excel.Styling;
 
 namespace InkCraft.Excel.Poc2;
 
@@ -93,7 +94,7 @@ public static class ExcelAuxAreaWriter
         var bannerRange = sheet.Range[sheet.Cells[row, col], sheet.Cells[row, col + dataCols - 1]];
         sheet.Cells[row, col].Value2 = $"[墨语辅助区 | ID: {id} | {chartType} | {refreshMode} | 请勿手动修改结构]";
         bannerRange.Interior.Color = Rgb(0xF2, 0xF2, 0xF2);
-        bannerRange.Font.Name = "微软雅黑";
+        bannerRange.Font.Name = ExcelChartThemeStyler.PrimaryZhFont;
         bannerRange.Font.Size = 8.5;
         bannerRange.Font.Color = Rgb(0x65, 0x6D, 0x76);
 
@@ -101,7 +102,7 @@ public static class ExcelAuxAreaWriter
         dataRange.Value2 = matrix;
         try
         {
-            dataRange.Font.Name = "微软雅黑";
+            dataRange.Font.Name = ExcelChartThemeStyler.PrimaryZhFont;
             dataRange.Font.Size = 9.5;
             if (dataRows >= 2 && chartType != "waffle")
             {

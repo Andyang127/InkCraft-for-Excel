@@ -94,4 +94,29 @@ public class DesignSystemAndTerminologyTests
         var def = InkCraftSettings.CreateDefault();
         Assert.AreEqual("fluent_modern", def.DefaultThemeId);
     }
+
+    [TestMethod]
+    public void Hardening_StyleSnapshotStoreSetCapacityAndWholeColumnSelectionClamp()
+    {
+        // 1. Dynamic capacity resizing evicts oldest snapshots immediately
+        var store = new StyleSnapshotStore(20);
+        for (var i = 1; i <= 10; i++)
+        {
+            store.Put(StyleSnapshotStore.BuildKey("wb", "s1", $"c{i}", "Chart"), new ChartStyleSnapshot());
+        }
+        Assert.AreEqual(10, store.Count);
+        store.SetCapacity(5);
+        Assert.AreEqual(5, store.Count);
+        Assert.IsFalse(store.TryGet(StyleSnapshotStore.BuildKey("wb", "s1", "c1", "Chart"), out _));
+        Assert.IsTrue(store.TryGet(StyleSnapshotStore.BuildKey("wb", "s1", "c10", "Chart"), out _));
+
+        // 2. Whole-column selection A:B (1,048,576 rows) clamps cleanly to UsedRange
+        var wholeCols = new InkCraft.Core.Data.GridRect(1, 1, 1048576, 2);
+        var used = new InkCraft.Core.Data.GridRect(1, 1, 25, 6);
+        var clamped = InkCraft.Core.Data.DynamicRangeExpander.ClampSelectionToUsedRange(wholeCols, used);
+        Assert.AreEqual(1, clamped.StartRow);
+        Assert.AreEqual(1, clamped.StartCol);
+        Assert.AreEqual(25, clamped.Rows);
+        Assert.AreEqual(2, clamped.Cols);
+    }
 }

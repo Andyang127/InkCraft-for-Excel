@@ -40,15 +40,28 @@ export function buildSnapshotKey(
 }
 
 export class StyleSnapshotStore {
-  private readonly capacity: number;
+  private capacity: number;
   private readonly map = new Map<string, { workbookId: string; snapshot: ChartStyleSnapshot }>();
 
   constructor(capacity = 20) {
     this.capacity = Math.max(1, capacity);
   }
 
+  get maxCapacity(): number {
+    return this.capacity;
+  }
+
   get size(): number {
     return this.map.size;
+  }
+
+  setCapacity(capacity: number): void {
+    this.capacity = Math.max(1, Math.floor(capacity));
+    while (this.map.size > this.capacity) {
+      const oldestKey = this.map.keys().next().value;
+      if (oldestKey === undefined) break;
+      this.map.delete(oldestKey);
+    }
   }
 
   put(key: string, snapshot: ChartStyleSnapshot): void {

@@ -10,14 +10,15 @@ import {
 import { attachWpsChartMetadata, extractWpsMetadata, type WpsWorkbookLike } from './poc2/wpsAuxWriter';
 import { resolveWpsControlImage } from './ribbonIcons';
 import { isRibbonControlVisible } from './ribbonVisibility';
-import { restyleWpsChart } from './styling/wpsChartThemeStyler';
+import { applyWpsRenderPreferences, restyleWpsChart } from './styling/wpsChartThemeStyler';
 import { captureAndRestoreWpsStyle, globalWpsStyleSnapshotStore } from './styling/wpsStyleRollbackManager';
 import { applyWpsUnitScale } from './styling/wpsUnitScaleService';
 import {
   openWpsExportDialog,
   showWpsChoiceCardsDialog,
   showWpsConfirmDialog,
-  showWpsMessageDialog
+  showWpsMessageDialog,
+  showWpsToastDialog
 } from './ui/wpsDialogBridge';
 import type { WpsAppLike } from './wpsBatchAdapter';
 
@@ -144,6 +145,25 @@ function tryHideWpsAuxSheet(wb: any): void {
   } catch { /* ignore */ }
 }
 
+function applyWpsSettingsToRuntime() {
+  const { settings } = loadWpsSettings(getWpsSettingsContext());
+  applyWpsRenderPreferences({
+    fontFamily: settings.defaultFontFamily,
+    autoPolish: settings.autoApplyPolishOnCreate,
+    showDataLabels: settings.showDataLabelsByDefault
+  });
+  globalWpsStyleSnapshotStore.setCapacity(settings.styleRollbackCapacity);
+  return settings;
+}
+
+function showWpsSuccessFeedback(title: string, message: string, feedbackMode: 'toast' | 'dialog', warnings?: string[]): void {
+  if (feedbackMode === 'dialog' || (warnings && warnings.length > 0)) {
+    showWpsMessageDialog(title, message, 'success', warnings);
+  } else {
+    showWpsToastDialog(title, message, 2200);
+  }
+}
+
 function createM1Chart(chartType: SupportedChartType, label: string): void {
   runGuarded(label, (app) => {
     const wb = app.ActiveWorkbook;
@@ -153,7 +173,7 @@ function createM1Chart(chartType: SupportedChartType, label: string): void {
       showWpsMessageDialog(`墨语 · ${label}`, '[IC-E001] 请先打开工作簿并选中有效数据区域。', 'warning');
       return;
     }
-    const { settings } = loadWpsSettings(getWpsSettingsContext());
+    const settings = applyWpsSettingsToRuntime();
     let includeMrChart = false;
     if (chartType === 'spc') {
       const picked = showWpsChoiceCardsDialog(
@@ -188,15 +208,16 @@ function createM1Chart(chartType: SupportedChartType, label: string): void {
       canvasPreset: settings.defaultCanvasPreset,
       auxMode: settings.defaultAuxMode,
       includeMrChart,
-      stepMode
+      stepMode,
+      includeHiddenRows: settings.includeHiddenRows
     });
     if (res.success && settings.hideDedicatedAuxSheet && settings.defaultAuxMode === 'dedicatedSheet') {
       tryHideWpsAuxSheet(wb);
     }
     if (!res.success) {
       showWpsMessageDialog(`墨语 · ${label}`, `[${res.errorCode}] ${res.message}`, 'warning', res.warnings);
-    } else if (settings.successFeedbackMode === 'dialog' || (res.warnings && res.warnings.length > 0)) {
-      showWpsMessageDialog(`墨语 · ${label}`, res.message, 'success', res.warnings);
+    } else {
+      showWpsSuccessFeedback(`墨语 · ${label}`, res.message, settings.successFeedbackMode, res.warnings);
     }
     if (res.success && settings.autoOpenTaskPaneOnCreate && typeof window.OnToggleTaskPane === 'function' && !taskPaneInstance?.Visible) {
       window.OnToggleTaskPane();
@@ -347,16 +368,14 @@ window.OnDenoise = () =>
       showWpsMessageDialog('墨语 · 样式提纯', '[IC-E006] 区域微图（华夫饼图）不支持样式提纯。', 'warning');
       return;
     }
+    const settings = applyWpsSettingsToRuntime();
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
     captureAndRestoreWpsStyle.capture(globalWpsStyleSnapshotStore, key, co, app.ActiveSheet);
-    const { settings } = loadWpsSettings(getWpsSettingsContext());
     for (const target of resolveWpsChartOrGroup(app.ActiveSheet, co)) {
       const targetMeta = extractWpsMetadata(String(target.ShapeRange?.AlternativeText ?? '')) ?? undefined;
       applyWpsOneClickPolish(target, settings.defaultThemeId, targetMeta);
     }
-    if (settings.successFeedbackMode === 'dialog') {
-      showWpsMessageDialog('墨语 · 样式提纯', '已完成出版级样式提纯（已保护辅助系列并保存恢复快照）。', 'success');
-    }
+    showWpsSuccessFeedback('墨语 · 样式提纯', '已完成出版级样式提纯（已保护辅助系列并保存恢复快照）。', settings.successFeedbackMode);
   });
 
 window.OnCycleTheme = () =>
@@ -371,6 +390,7 @@ window.OnCycleTheme = () =>
       showWpsMessageDialog('墨语 · 主题配色', '[IC-E006] 区域微图（华夫饼图）不支持主题配色。', 'warning');
       return;
     }
+    const settings = applyWpsSettingsToRuntime();
     themeCycleIdx = (themeCycleIdx + 1) % THEME_CYCLE.length;
     const nextTheme = THEME_CYCLE[themeCycleIdx];
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
@@ -384,10 +404,7 @@ window.OnCycleTheme = () =>
         applyWpsOneClickPolish(target, nextTheme);
       }
     }
-    const { settings } = loadWpsSettings(getWpsSettingsContext());
-    if (settings.successFeedbackMode === 'dialog') {
-      showWpsMessageDialog('墨语 · 主题配色', `已切换配色主题「${nextTheme}」（辅助系列已保护）。`, 'success');
-    }
+    showWpsSuccessFeedback('墨语 · 主题配色', `已切换配色主题「${nextTheme}」（辅助系列已保护）。`, settings.successFeedbackMode);
   });
 
 window.OnUnitScale = () =>

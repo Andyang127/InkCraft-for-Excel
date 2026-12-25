@@ -17,6 +17,40 @@ export interface RangeChangePlan {
   removedRows: number;
 }
 
+export function clampSelectionToUsedRange(selection: GridRect, usedRange: GridRect): GridRect {
+  if (selection.rows <= 0 || selection.cols <= 0 || usedRange.rows <= 0 || usedRange.cols <= 0) {
+    return selection;
+  }
+
+  let startRow = selection.startRow;
+  let endRow = selection.startRow + selection.rows - 1;
+  let startCol = selection.startCol;
+  let endCol = selection.startCol + selection.cols - 1;
+
+  const usedEndRow = usedRange.startRow + usedRange.rows - 1;
+  const usedEndCol = usedRange.startCol + usedRange.cols - 1;
+
+  if (endRow > usedEndRow && startRow <= usedEndRow) {
+    if (startRow < usedRange.startRow && selection.rows >= 1000) {
+      startRow = usedRange.startRow;
+    }
+    endRow = usedEndRow;
+  }
+
+  if (endCol > usedEndCol && startCol <= usedEndCol) {
+    if (startCol < usedRange.startCol && selection.cols >= 200) {
+      startCol = usedRange.startCol;
+    }
+    endCol = usedEndCol;
+  }
+
+  const clampedRows = Math.max(0, endRow - startRow + 1);
+  const clampedCols = Math.max(0, endCol - startCol + 1);
+  return clampedRows > 0 && clampedCols > 0
+    ? { startRow, startCol, rows: clampedRows, cols: clampedCols }
+    : selection;
+}
+
 function rowHasData(grid: unknown[][], r: number, startCol: number, cols: number): boolean {
   const row = grid[r];
   if (!row) return false;

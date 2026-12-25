@@ -77,6 +77,33 @@ h1, h2, h3 {
 }
 .winui-titlebar-close:hover { background: #C42B1C; color: #FFFFFF; }
 
+/* Single-Header Brand Strip for WPS ShowDialog (avoids duplicating native window close button) */
+.winui-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  padding: 0 16px;
+  background: var(--winui-canvas);
+  border-bottom: 1px solid var(--winui-border);
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.winui-inline-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--winui-error-bg);
+  border: 1px solid #F2C4C9;
+  font-size: 12px;
+  color: var(--winui-error-text);
+}
+
 .winui-page { padding: 16px; }
 .winui-title { font-size: 17px; font-weight: 600; }
 .winui-subtitle { font-size: 12px; color: var(--winui-text-secondary); margin-top: 3px; }

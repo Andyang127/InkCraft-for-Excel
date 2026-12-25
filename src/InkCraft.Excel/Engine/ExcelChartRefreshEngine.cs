@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using InkCraft.Core.Charts;
+using InkCraft.Core.Copy;
 using InkCraft.Core.Data;
 using InkCraft.Core.Formula;
 using InkCraft.Core.Host;
@@ -25,6 +26,7 @@ public sealed class CreateChartRequest
     public bool IncludeMrChart { get; set; }
     public string QuadrantCrosshairMode { get; set; } = "mean";
     public string StepMode { get; set; } = "step-after";
+    public bool IncludeHiddenRows { get; set; }
 }
 
 public sealed class DirtyCheckResult
@@ -102,10 +104,28 @@ public static class ExcelChartRefreshEngine
                 sheet.Cells[srcRect.StartRow, srcRect.StartCol],
                 sheet.Cells[srcRect.EndRow, srcRect.EndCol]];
         }
+        else
+        {
+            // Whole-column / oversized selection guard (e.g. A:B = 1,048,576 rows -> clamp to UsedRange BEFORE reading .Value2)
+            var usedRect = TryGetUsedRangeRect((object)sheet);
+            if (usedRect.HasValue)
+            {
+                var clamped = DynamicRangeExpander.ClampSelectionToUsedRange(srcRect, usedRect.Value);
+                if (clamped.StartRow != srcRect.StartRow || clamped.StartCol != srcRect.StartCol ||
+                    clamped.Rows != srcRect.Rows || clamped.Cols != srcRect.Cols)
+                {
+                    srcRect = clamped;
+                    effectiveSelection = sheet.Range[
+                        sheet.Cells[srcRect.StartRow, srcRect.StartCol],
+                        sheet.Cells[srcRect.EndRow, srcRect.EndCol]];
+                }
+            }
+        }
 
-        var rawGrid = Normalize2D(effectiveSelection.Value2);
+        object?[,] rawGrid = Normalize2D((object?)effectiveSelection.Value2);
         var totalRows = rawGrid.GetLength(0);
         var totalCols = rawGrid.GetLength(1);
+        var chartDisplayName = TerminologyRegistry.GetChartTerm(req.ChartType)?.CanonicalName ?? req.ChartType;
         var minCols = GetMinColsForChart(req.ChartType);
         if (totalCols < minCols)
         {
@@ -113,11 +133,18 @@ public static class ExcelChartRefreshEngine
             {
                 Success = false,
                 ErrorCode = ErrorCodes.EmptyOrInvalidSelection,
-                Message = $"图表类型「{req.ChartType}」至少需要 {minCols} 列数据，当前仅选中 {totalCols} 列。"
+                Message = $"图表类型「{chartDisplayName}」至少需要 {minCols} 列数据，当前仅选中 {totalCols} 列。"
             };
         }
         var hasHeader = !((string.Equals(req.ChartType, "gauge", StringComparison.OrdinalIgnoreCase)
             || string.Equals(req.ChartType, "waffle", StringComparison.OrdinalIgnoreCase)) && totalRows <= 1);
+
+        var hiddenSkipped = 0;
+        if (!req.IncludeHiddenRows && totalRows > 0)
+        {
+            (rawGrid, hiddenSkipped) = FilterHiddenRows((object)sheet, rawGrid, srcRect.StartRow, hasHeader);
+        }
+
         var sanitized = DataSanitizer.Sanitize(rawGrid, new SanitizeOptions
         {
             HasHeader = hasHeader,
@@ -299,8 +326,9 @@ public static class ExcelChartRefreshEngine
         var res = new EngineActionResult
         {
             Success = true,
-            Message = $"已基于当前选区生成「{req.ChartType}」（{sanitized.CleanRows.Count} 行有效数据，零遮挡落位）。"
+            Message = $"已基于当前选区生成「{chartDisplayName}」（{sanitized.CleanRows.Count} 行有效数据，零遮挡落位）。"
         };
+        if (hiddenSkipped > 0) res.Warnings.Add($"已按设置排除 {hiddenSkipped} 行筛选/隐藏数据。");
         foreach (var w in sanitized.Warnings) res.Warnings.Add(w.Message);
         foreach (var w in payload.CalcWarnings) res.Warnings.Add(w);
         return res;
@@ -374,11 +402,30 @@ public static class ExcelChartRefreshEngine
         // Critical #1: Allowlist supported chart types & reject self-referential demo aux blocks before any mutation
         if (!SupportedRefreshTypes.Contains(meta.ChartType))
         {
+            if (string.Equals(meta.ChartType, "spc_mr", StringComparison.OrdinalIgnoreCase))
+            {
+                return new EngineActionResult
+                {
+                    Success = false,
+                    ErrorCode = ErrorCodes.UnsupportedObjectType,
+                    Message = "当前选中为 I-MR 移动极差副图，请选中对应的 I 控制图主图执行联动刷新。"
+                };
+            }
+            if (string.Equals(meta.ChartType, "panel", StringComparison.OrdinalIgnoreCase))
+            {
+                return new EngineActionResult
+                {
+                    Success = false,
+                    ErrorCode = ErrorCodes.UnsupportedObjectType,
+                    Message = "面板图组暂不支持原地增删子图刷新，请选中最新数据区重新生成面板图组。"
+                };
+            }
+            var termLabel = TerminologyRegistry.GetChartTerm(meta.ChartType)?.CanonicalName ?? meta.ChartType;
             return new EngineActionResult
             {
                 Success = false,
                 ErrorCode = ErrorCodes.UnsupportedObjectType,
-                Message = $"图表类型「{meta.ChartType}」当前为门禁样板/非单源表联动图，不支持自动刷新，已保持原图不变。"
+                Message = $"图表类型「{termLabel}」当前不支持自动增量刷新，已保持原图不变。"
             };
         }
         if (meta.AuxSheet != null &&
@@ -898,6 +945,67 @@ public static class ExcelChartRefreshEngine
         if (chartType == "mekko") return totalCols >= 3 ? new[] { 1, 2 } : new[] { 1 };
         if (chartType == "boxplot") return Enumerable.Range(0, totalCols).ToArray();
         return totalCols >= 2 ? new[] { 1 } : new[] { 0 };
+    }
+
+    private static GridRect? TryGetUsedRangeRect(object sheetObj)
+    {
+        try
+        {
+            dynamic sheet = sheetObj;
+            dynamic used = sheet.UsedRange;
+            if (used is null) return null;
+            var r = Convert.ToInt32(used.Row);
+            var c = Convert.ToInt32(used.Column);
+            var rows = Convert.ToInt32(used.Rows.Count);
+            var cols = Convert.ToInt32(used.Columns.Count);
+            return rows > 0 && cols > 0 ? new GridRect(r, c, rows, cols) : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static (object?[,] Filtered, int Skipped) FilterHiddenRows(object sheetObj, object?[,] rawGrid, int startRow, bool hasHeader)
+    {
+        var totalRows = rawGrid.GetLength(0);
+        var totalCols = rawGrid.GetLength(1);
+        var rLo = rawGrid.GetLowerBound(0);
+        var cLo = rawGrid.GetLowerBound(1);
+        var keepIndices = new List<int>(totalRows);
+        var skipped = 0;
+        dynamic sheet = sheetObj;
+
+        for (var r = 0; r < totalRows; r++)
+        {
+            if (hasHeader && r == 0)
+            {
+                keepIndices.Add(r);
+                continue;
+            }
+            var isHidden = false;
+            try
+            {
+                isHidden = Convert.ToBoolean(sheet.Rows[startRow + r].Hidden);
+            }
+            catch { /* ignore on mocks or hosts without Rows.Hidden */ }
+
+            if (isHidden) skipped++;
+            else keepIndices.Add(r);
+        }
+
+        if (skipped == 0) return (rawGrid, 0);
+
+        var filtered = new object?[keepIndices.Count, totalCols];
+        for (var i = 0; i < keepIndices.Count; i++)
+        {
+            var srcR = keepIndices[i];
+            for (var c = 0; c < totalCols; c++)
+            {
+                filtered[i, c] = rawGrid[rLo + srcR, cLo + c];
+            }
+        }
+        return (filtered, skipped);
     }
 
     private static object?[,] Normalize2D(object? raw)

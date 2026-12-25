@@ -40,7 +40,7 @@ public sealed class ChartStyleSnapshot
 
 public sealed class StyleSnapshotStore
 {
-    private readonly int _capacity;
+    private int _capacity;
     private readonly Dictionary<string, LinkedListNode<(string Key, string WorkbookId, ChartStyleSnapshot Snapshot)>> _map =
         new(StringComparer.OrdinalIgnoreCase);
     private readonly LinkedList<(string Key, string WorkbookId, ChartStyleSnapshot Snapshot)> _lru = new();
@@ -50,7 +50,20 @@ public sealed class StyleSnapshotStore
         _capacity = Math.Max(1, capacity);
     }
 
+    public int Capacity => _capacity;
+
     public int Count => _map.Count;
+
+    public void SetCapacity(int capacity)
+    {
+        _capacity = Math.Max(1, capacity);
+        while (_map.Count > _capacity && _lru.Last != null)
+        {
+            var oldest = _lru.Last;
+            _lru.RemoveLast();
+            _map.Remove(oldest.Value.Key);
+        }
+    }
 
     public static string BuildKey(string workbookId, string sheetId, string objectOrGroupId, string objectKind) =>
         $"{workbookId ?? string.Empty}|{sheetId ?? string.Empty}|{objectOrGroupId ?? string.Empty}|{objectKind ?? "Chart"}";

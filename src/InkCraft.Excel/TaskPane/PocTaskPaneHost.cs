@@ -40,13 +40,7 @@ public static class PocTaskPaneHost
     {
         if (_pane == null)
         {
-            _host = new PocTaskPaneWinFormsHost();
-            _pane = CustomTaskPaneFactory.CreateCustomTaskPane(_host, "墨语 · 专业图表助手");
-            _pane.DockPosition = MsoCTPDockPosition.msoCTPDockPositionRight;
-            _pane.Width = 340;
-            _pane.Visible = true;
-            StartSyncTimer();
-            RefreshPassive(force: true);
+            EnsureVisible();
         }
         else
         {
@@ -55,6 +49,28 @@ public static class PocTaskPaneHost
             {
                 RefreshPassive(force: true);
             }
+        }
+    }
+
+    public static void EnsureVisible()
+    {
+        if (_pane == null)
+        {
+            _host = new PocTaskPaneWinFormsHost();
+            _pane = CustomTaskPaneFactory.CreateCustomTaskPane(_host, "墨语工作台");
+            _pane.DockPosition = MsoCTPDockPosition.msoCTPDockPositionRight;
+            _pane.Width = 340;
+            _pane.Visible = true;
+            StartSyncTimer();
+            RefreshPassive(force: true);
+        }
+        else
+        {
+            if (!_pane.Visible)
+            {
+                _pane.Visible = true;
+            }
+            RefreshPassive(force: true);
         }
     }
 

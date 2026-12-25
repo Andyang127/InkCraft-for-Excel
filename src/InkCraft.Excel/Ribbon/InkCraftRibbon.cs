@@ -141,10 +141,19 @@ public sealed class InkCraftRibbon : ExcelRibbon
         CreateChartByType(chartType);
     }
 
+    private static void ApplySettingsToRuntime(InkCraftSettings settings)
+    {
+        ExcelChartThemeStyler.ApplyRenderPreferences(
+            settings.DefaultFontFamily,
+            settings.AutoApplyPolishOnCreate,
+            settings.ShowDataLabelsByDefault);
+        ExcelStyleRollbackManager.ApplyCapacity(settings.StyleRollbackCapacity);
+    }
+
     private void CreateChartByType(string chartType)
     {
         var settings = _settingsStore.Load();
-        ExcelChartThemeStyler.ApplyFontPreference(settings.DefaultFontFamily);
+        ApplySettingsToRuntime(settings);
 
         var includeMr = false;
         if (string.Equals(chartType, "spc", StringComparison.OrdinalIgnoreCase))
@@ -195,7 +204,8 @@ public sealed class InkCraftRibbon : ExcelRibbon
                 CanvasPreset = settings.DefaultCanvasPreset,
                 AuxMode = settings.DefaultAuxMode,
                 IncludeMrChart = includeMr,
-                StepMode = stepMode
+                StepMode = stepMode,
+                IncludeHiddenRows = settings.IncludeHiddenRows
             });
             if (created.Success && settings.HideDedicatedAuxSheet && string.Equals(settings.DefaultAuxMode, "dedicatedSheet", StringComparison.OrdinalIgnoreCase))
             {
@@ -208,7 +218,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
         ShowActionFeedback($"生成{termName}", result, settings.SuccessFeedbackMode);
         if (result.Success && result.Value?.Success == true && settings.AutoOpenTaskPaneOnCreate)
         {
-            try { PocTaskPaneHost.RefreshPassive(force: true); } catch { /* ignore */ }
+            try { PocTaskPaneHost.EnsureVisible(); } catch { /* ignore */ }
         }
     }
 
@@ -424,13 +434,14 @@ public sealed class InkCraftRibbon : ExcelRibbon
 
             if (autoCreate)
             {
-                ExcelChartThemeStyler.ApplyFontPreference(settings.DefaultFontFamily);
+                ApplySettingsToRuntime(settings);
                 var created = ExcelChartRefreshEngine.CreateFromSelection(wb, ws, rng, new CreateChartRequest
                 {
                     ChartType = chartKey,
                     ThemeId = settings.DefaultThemeId,
                     CanvasPreset = settings.DefaultCanvasPreset,
-                    AuxMode = settings.DefaultAuxMode
+                    AuxMode = settings.DefaultAuxMode,
+                    IncludeHiddenRows = settings.IncludeHiddenRows
                 });
                 if (created.Success && settings.HideDedicatedAuxSheet && string.Equals(settings.DefaultAuxMode, "dedicatedSheet", StringComparison.OrdinalIgnoreCase))
                 {
@@ -447,12 +458,16 @@ public sealed class InkCraftRibbon : ExcelRibbon
         }, suspendHostUi: true);
 
         ShowActionFeedback(autoCreate ? $"生成{term.CanonicalName}" : "插入示例数据", result, settings.SuccessFeedbackMode);
+        if (autoCreate && result.Success && result.Value?.Success == true && settings.AutoOpenTaskPaneOnCreate)
+        {
+            try { PocTaskPaneHost.EnsureVisible(); } catch { /* ignore */ }
+        }
     }
 
     public void OnDenoise(IRibbonControl control)
     {
         var settings = _settingsStore.Load();
-        ExcelChartThemeStyler.ApplyFontPreference(settings.DefaultFontFamily);
+        ApplySettingsToRuntime(settings);
         var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
@@ -479,7 +494,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
     public void OnCycleTheme(IRibbonControl control)
     {
         var settings = _settingsStore.Load();
-        ExcelChartThemeStyler.ApplyFontPreference(settings.DefaultFontFamily);
+        ApplySettingsToRuntime(settings);
         _themeCycleIndex = (_themeCycleIndex + 1) % ThemeCycleOrder.Length;
         var nextTheme = ThemeCycleOrder[_themeCycleIndex];
 
@@ -630,7 +645,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
             if (dlg.ShowDialog() == true)
             {
                 var updated = _settingsStore.Load();
-                ExcelChartThemeStyler.ApplyFontPreference(updated.DefaultFontFamily);
+                ApplySettingsToRuntime(updated);
                 WinUiDialogService.ShowSuccess("墨语 · 插件设置", "偏好设置已保存并立即生效。", updated.SuccessFeedbackMode);
             }
         }

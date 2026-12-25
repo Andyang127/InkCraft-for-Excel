@@ -216,7 +216,8 @@
                                         <TextBlock Text="默认导出图像格式" Style="{StaticResource WinUiSectionText}" />
                                         <TextBlock Text="PNG 适合跨平台插图，EMF 为 Windows 无损矢量图元" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
                                     </StackPanel>
-                                    <ComboBox x:Name="CmbExportFormat" Width="210" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                    <ComboBox x:Name="CmbExportFormat" Width="210" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                              SelectionChanged="CmbExportFormat_SelectionChanged">
                                         <ComboBoxItem Tag="png" Content="高清 PNG 位图（默认）" />
                                         <ComboBoxItem Tag="emf" Content="无损矢量 EMF 图元" />
                                     </ComboBox>

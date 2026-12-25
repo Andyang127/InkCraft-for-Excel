@@ -21,13 +21,12 @@
   </style>
 </head>
 <body>
-  <div class="winui-titlebar">
+  <div class="winui-dialog-header">
     <div class="winui-titlebar-left">
       <img src="images/brand_logo.png" onerror="this.src='images/settings.png'" alt="" />
       <span class="winui-titlebar-title">墨语 · 插件设置中心</span>
       <span class="winui-badge">v0.1.0-m2</span>
     </div>
-    <button id="btnTitleClose" type="button" class="winui-titlebar-close" title="关闭">✕</button>
   </div>
 
   <div class="main-grid">
@@ -241,12 +240,21 @@
           </div>
         </div>
 
-        <div class="winui-settings-card" style="border-color:#F2C4C9;background:#FFFBFB;">
-          <div class="winui-settings-meta">
-            <div class="winui-settings-title" style="color:var(--winui-error-text);">恢复全部默认设置</div>
-            <div class="winui-settings-desc">将所有外观、数据与导出偏好还原为出厂推荐值</div>
+        <div class="winui-settings-card" style="flex-direction:column;align-items:stretch;border-color:#F2C4C9;background:#FFFBFB;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+            <div class="winui-settings-meta">
+              <div class="winui-settings-title" style="color:var(--winui-error-text);">恢复全部默认设置</div>
+              <div class="winui-settings-desc">将所有外观、数据与导出偏好还原为出厂推荐值</div>
+            </div>
+            <button id="btnReset" type="button" class="winui-btn danger">恢复默认</button>
           </div>
-          <button id="btnReset" type="button" class="winui-btn danger">恢复默认</button>
+          <div id="resetConfirmBar" class="winui-inline-confirm hidden">
+            <span>确认将全部设置恢复为出厂默认值？</span>
+            <div style="display:flex;gap:6px;flex-shrink:0;">
+              <button id="btnCancelReset" type="button" class="winui-btn" style="height:26px;padding:0 10px;font-size:11.5px;">取消</button>
+              <button id="btnConfirmReset" type="button" class="winui-btn danger" style="height:26px;padding:0 10px;font-size:11.5px;">确认恢复</button>
+            </div>
+          </div>
         </div>
       </section>
 

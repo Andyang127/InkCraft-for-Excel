@@ -19,6 +19,7 @@ export interface WpsChoiceDialogRequest {
   isDestructive?: boolean;
   warnings?: string[];
   choices?: WpsChoiceOption[];
+  autoCloseMs?: number;
 }
 
 export interface WpsChoiceDialogResult {
@@ -84,6 +85,26 @@ export function showWpsMessageDialog(
   };
   writeStorage(WPS_DIALOG_REQ_KEY, req);
   showHtmlDialog('choice-dialog.html', title, 440, warnings && warnings.length > 0 ? 340 : 270);
+}
+
+export function showWpsToastDialog(
+  title: string,
+  body: string,
+  autoCloseMs = 2200
+): void {
+  const id = `toast_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const req: WpsChoiceDialogRequest = {
+    id,
+    title,
+    heading: title,
+    body,
+    severity: 'success',
+    mode: 'message',
+    primaryText: '关闭（自动消隐）',
+    autoCloseMs
+  };
+  writeStorage(WPS_DIALOG_REQ_KEY, req);
+  showHtmlDialog('choice-dialog.html', title, 420, 220);
 }
 
 export function showWpsConfirmDialog(

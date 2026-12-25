@@ -18,7 +18,12 @@ import {
   type WpsWorkbookLike
 } from '../poc2/wpsAuxWriter';
 import { getTheme } from '../styling/themeRegistry';
-import { applyWpsChartBaseStyle, styleWpsAxis, styleWpsDataLabels } from '../styling/wpsChartThemeStyler';
+import {
+  applyWpsChartBaseStyle,
+  shouldShowWpsDataLabels,
+  styleWpsAxis,
+  styleWpsDataLabels
+} from '../styling/wpsChartThemeStyler';
 
 export interface M2WpsBuildOptions {
   stepMode?: StepMode;
@@ -387,10 +392,12 @@ export function bindM2WpsChart(
           s.MarkerBackgroundColor = rgb;
         } catch { /* ignore */ }
         styleWpsDataLabels(s);
-        try {
-          s.Points(1).DataLabel.Position = -4131; // xlLabelPositionLeft
-          s.Points(2).DataLabel.Position = -4152; // xlLabelPositionRight
-        } catch { /* ignore */ }
+        if (shouldShowWpsDataLabels()) {
+          try {
+            s.Points(1).DataLabel.Position = -4131; // xlLabelPositionLeft
+            s.Points(2).DataLabel.Position = -4152; // xlLabelPositionRight
+          } catch { /* ignore */ }
+        }
       }
       applyWpsChartBaseStyle(ch, title, 13.5, true);
       styleWpsAxis(ch, XL_CATEGORY, XL_PRIMARY, { showMajorGridlines: false, showAxisLine: true });
