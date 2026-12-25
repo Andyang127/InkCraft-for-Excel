@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using InkCraft.Core.Config;
 using InkCraft.Core.Copy;
 using InkCraft.Core.Design;
 using InkCraft.Core.Styling;
@@ -85,5 +86,12 @@ public class DesignSystemAndTerminologyTests
         Assert.AreEqual(0.00001, DesignTokens.ComputeBulletTargetCapWidth(0.1), 1e-9);
         Assert.AreEqual(0.01, DesignTokens.ComputeBulletTargetCapWidth(100.0), 1e-9);
         Assert.AreEqual(1e-6, DesignTokens.ComputeBulletTargetCapWidth(0.001), 1e-12);
+    }
+
+    [TestMethod]
+    public void SettingsDefaults_UseFluentModernCalibratedThemeId()
+    {
+        var def = InkCraftSettings.CreateDefault();
+        Assert.AreEqual("fluent_modern", def.DefaultThemeId);
     }
 }

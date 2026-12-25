@@ -80,8 +80,9 @@ function initWizard(): void {
   const btnClose = document.getElementById('btnClose') as HTMLButtonElement | null;
   if (!goalList || !branchList || !chartList || !btnCreate) return;
 
-  const profile = inspectWpsSelection();
-  if (infoBar) {
+  let profile = inspectWpsSelection();
+  const renderSelectionInfoBar = () => {
+    if (!infoBar) return;
     if (profile.hasSelection) {
       infoBar.className = 'winui-infobar success';
       infoBar.textContent = `当前选区 ${profile.address || ''}：${profile.totalRows} 行 × ${profile.totalCols} 列（含 ${profile.numericCols} 列数值）— 已自动标出维度兼容图表。`;
@@ -89,7 +90,8 @@ function initWizard(): void {
       infoBar.className = 'winui-infobar';
       infoBar.textContent = '当前未选中数据区域 — 可先浏览图表结构，或点击左下角「插入标准示例数据」快速体验。';
     }
-  }
+  };
+  renderSelectionInfoBar();
 
   const goals: DecisionGoal[] = getDecisionTreeGoals();
   let selectedGoalIdx = 0;
@@ -153,9 +155,36 @@ function initWizard(): void {
       const div = document.createElement('div');
       div.className = 'winui-nav-item' + (idx === 0 ? ' active' : '');
       const iconFile = c.canCreateDirectly ? `${c.key}.png` : 'wizard.png';
-      const badgeHtml = c.canCreateDirectly && match.isCompatible ? '<span class="winui-badge match">已匹配</span>' : '';
       const aliasText = c.aliases.slice(0, 2).join(' / ');
-      div.innerHTML = `<div class="chart-row"><img src="images/${iconFile}" onerror="this.src='images/wizard.png'" /><div class="chart-meta"><div>${c.name}</div>${aliasText ? `<div class="chart-alias">${aliasText}</div>` : ''}</div>${badgeHtml}</div>`;
+
+      const rowEl = document.createElement('div');
+      rowEl.className = 'chart-row';
+
+      const imgEl = document.createElement('img');
+      imgEl.src = `images/${iconFile}`;
+      imgEl.onerror = () => { imgEl.src = 'images/wizard.png'; };
+      rowEl.appendChild(imgEl);
+
+      const metaEl = document.createElement('div');
+      metaEl.className = 'chart-meta';
+      const nameEl = document.createElement('div');
+      nameEl.textContent = c.name;
+      metaEl.appendChild(nameEl);
+      if (aliasText) {
+        const aliasEl = document.createElement('div');
+        aliasEl.className = 'chart-alias';
+        aliasEl.textContent = aliasText;
+        metaEl.appendChild(aliasEl);
+      }
+      rowEl.appendChild(metaEl);
+
+      if (c.canCreateDirectly && match.isCompatible) {
+        const badgeEl = document.createElement('span');
+        badgeEl.className = 'winui-badge match';
+        badgeEl.textContent = '已匹配';
+        rowEl.appendChild(badgeEl);
+      }
+      div.appendChild(rowEl);
       div.onclick = () => {
         Array.from(chartList.children).forEach((el) => el.classList.remove('active'));
         div.classList.add('active');
@@ -235,6 +264,9 @@ function initWizard(): void {
         const rng = ws.Range(ws.Cells.Item(1, 1), ws.Cells.Item(rows, cols));
         rng.Value2 = selectedChart.sampleTable;
         rng.Select();
+        profile = inspectWpsSelection();
+        renderSelectionInfoBar();
+        renderDetail(selectedChart);
         if (statusEl) statusEl.textContent = `已在新工作表插入「${selectedChart.name}」标准示例数据并自动选中，可直接点击生成。`;
       } catch (err) {
         if (statusEl) statusEl.textContent = `插入示例数据失败：${err instanceof Error ? err.message : String(err)}`;

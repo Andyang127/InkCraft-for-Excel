@@ -79,7 +79,7 @@ public sealed class SettingsStore
         {
             s.DefaultExportDpi = 300;
         }
-        if (string.IsNullOrWhiteSpace(s.DefaultThemeId)) s.DefaultThemeId = "ink_blue_orange";
+        if (string.IsNullOrWhiteSpace(s.DefaultThemeId)) s.DefaultThemeId = "fluent_modern";
         if (string.IsNullOrWhiteSpace(s.DefaultCanvasPreset)) s.DefaultCanvasPreset = "standard_report";
         if (s.LogLevel != "Error" && s.LogLevel != "Warn" && s.LogLevel != "Info")
         {

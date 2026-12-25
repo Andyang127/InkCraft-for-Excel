@@ -6,6 +6,7 @@ import {
   type CreateChartRequest
 } from './engine/wpsChartRefreshEngine';
 import { attachWpsChartMetadata, extractWpsMetadata } from './poc2/wpsAuxWriter';
+import { normalizeThemeId } from './styling/themeRegistry';
 import { restyleWpsChart } from './styling/wpsChartThemeStyler';
 import { resolveTaskPaneViewState, type TaskPaneViewState } from './taskpaneState';
 
@@ -47,7 +48,7 @@ function renderState(state: TaskPaneViewState, elapsedMs: number): void {
     }
     const themeSel = document.getElementById('selThemeEdit') as HTMLSelectElement | null;
     const presetSel = document.getElementById('selPresetEdit') as HTMLSelectElement | null;
-    if (themeSel && state.meta.themeId) themeSel.value = state.meta.themeId;
+    if (themeSel && state.meta.themeId) themeSel.value = normalizeThemeId(state.meta.themeId);
     if (presetSel && state.meta.canvasPreset) presetSel.value = state.meta.canvasPreset;
     const banner = document.getElementById('dirtyBanner');
     if (banner) {
@@ -122,7 +123,7 @@ window.addEventListener('DOMContentLoaded', () => {
       }
       const req: CreateChartRequest = {
         chartType: ((document.getElementById('selChartType') as HTMLSelectElement)?.value as any) ?? 'bar_reverse',
-        themeId: (document.getElementById('selThemeCreate') as HTMLSelectElement)?.value ?? 'ink_blue_orange',
+        themeId: (document.getElementById('selThemeCreate') as HTMLSelectElement)?.value ?? 'fluent_modern',
         canvasPreset: (document.getElementById('selPresetCreate') as HTMLSelectElement)?.value ?? 'standard_report',
         auxMode: ((document.getElementById('selAuxMode') as HTMLSelectElement)?.value as any) ?? 'dedicatedSheet'
       };
@@ -179,7 +180,7 @@ window.addEventListener('DOMContentLoaded', () => {
         setFeedback('[IC-E005] 请先选中嵌入式墨语图表。', true);
         return;
       }
-      const themeId = (document.getElementById('selThemeEdit') as HTMLSelectElement)?.value ?? 'ink_blue_orange';
+      const themeId = (document.getElementById('selThemeEdit') as HTMLSelectElement)?.value ?? 'fluent_modern';
       const preset = (document.getElementById('selPresetEdit') as HTMLSelectElement)?.value ?? 'standard_report';
       restyleWpsChart(co, meta, themeId, preset);
       attachWpsChartMetadata(co, { ...meta, themeId, canvasPreset: preset });
@@ -196,7 +197,7 @@ window.addEventListener('DOMContentLoaded', () => {
         setFeedback('[IC-E005] 请先选中工作表中的嵌入式图表（暂不支持独立图表工作表）。', true);
         return;
       }
-      const themeId = (document.getElementById('selThemeNative') as HTMLSelectElement)?.value ?? 'ink_blue_orange';
+      const themeId = (document.getElementById('selThemeNative') as HTMLSelectElement)?.value ?? 'fluent_modern';
       applyWpsOneClickPolish(co, themeId);
       setFeedback('已完成原生图表 6 项出版级精修。');
       syncPassive(true);

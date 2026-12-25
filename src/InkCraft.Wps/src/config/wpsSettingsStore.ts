@@ -29,7 +29,7 @@ export const DEFAULT_WPS_SETTINGS: WpsInkCraftSettings = {
   schemaVersion: 1,
   defaultAuxMode: 'sameSheetRight',
   includeHiddenRows: false,
-  defaultThemeId: 'ink_blue_orange',
+  defaultThemeId: 'fluent_modern',
   defaultCanvasPreset: 'standard_report',
   defaultExportDpi: 300,
   logLevel: 'Warn'
@@ -42,7 +42,7 @@ function normalizeSettings(raw: Partial<WpsInkCraftSettings> | null | undefined)
     schemaVersion: 1,
     defaultAuxMode: raw?.defaultAuxMode === 'dedicatedSheet' ? 'dedicatedSheet' : 'sameSheetRight',
     includeHiddenRows: Boolean(raw?.includeHiddenRows),
-    defaultThemeId: raw?.defaultThemeId || 'ink_blue_orange',
+    defaultThemeId: raw?.defaultThemeId || 'fluent_modern',
     defaultCanvasPreset: raw?.defaultCanvasPreset || 'standard_report',
     defaultExportDpi: raw?.defaultExportDpi === 150 || raw?.defaultExportDpi === 600 ? raw.defaultExportDpi : 300,
     logLevel: raw?.logLevel === 'Error' || raw?.logLevel === 'Info' ? raw.logLevel : 'Warn'

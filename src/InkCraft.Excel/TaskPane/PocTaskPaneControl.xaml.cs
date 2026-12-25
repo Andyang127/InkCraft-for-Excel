@@ -87,8 +87,8 @@ public partial class PocTaskPaneControl : UserControl
     private void ShowMessage(string text, bool isError)
     {
         GuardResultText.Foreground = isError
-            ? new SolidColorBrush(Color.FromRgb(0xD6, 0x27, 0x28))
-            : new SolidColorBrush(Color.FromRgb(0x1F, 0x77, 0xB4));
+            ? (Brush)FindResource("WinUiErrorTextBrush")
+            : (Brush)FindResource("WinUiAccentPressedBrush");
         GuardResultText.Text = text;
     }
 
@@ -131,7 +131,7 @@ public partial class PocTaskPaneControl : UserControl
         var req = new CreateChartRequest
         {
             ChartType = GetSelectedTag(ChartTypeCombo, "bar_reverse"),
-            ThemeId = GetSelectedTag(CreateThemeCombo, "ink_blue_orange"),
+            ThemeId = GetSelectedTag(CreateThemeCombo, "fluent_modern"),
             CanvasPreset = GetSelectedTag(CreatePresetCombo, "standard_report"),
             AuxMode = GetSelectedTag(CreateAuxModeCombo, "dedicatedSheet")
         };
@@ -183,14 +183,14 @@ public partial class PocTaskPaneControl : UserControl
         var chk = guardRes.Value;
         DirtyBannerText.Text = chk.Summary;
         DirtyBanner.Background = chk.IsDirty
-            ? new SolidColorBrush(Color.FromRgb(0xFF, 0xF8, 0xC5))
-            : new SolidColorBrush(Color.FromRgb(0xDA, 0xFB, 0xE1));
+            ? (Brush)FindResource("WinUiWarningBgBrush")
+            : (Brush)FindResource("WinUiSuccessBgBrush");
         DirtyBanner.BorderBrush = chk.IsDirty
-            ? new SolidColorBrush(Color.FromRgb(0xD4, 0xA7, 0x2C))
-            : new SolidColorBrush(Color.FromRgb(0x4A, 0xC2, 0x6B));
+            ? new SolidColorBrush(Color.FromRgb(0xE8, 0xD2, 0xA6))
+            : new SolidColorBrush(Color.FromRgb(0xC4, 0xE8, 0xD8));
         DirtyBannerText.Foreground = chk.IsDirty
-            ? new SolidColorBrush(Color.FromRgb(0x4D, 0x2D, 0x00))
-            : new SolidColorBrush(Color.FromRgb(0x11, 0x63, 0x29));
+            ? (Brush)FindResource("WinUiWarningTextBrush")
+            : (Brush)FindResource("WinUiSuccessTextBrush");
     }
 
     private void OnRefreshInkCraftChartClick(object sender, RoutedEventArgs e)
@@ -218,14 +218,15 @@ public partial class PocTaskPaneControl : UserControl
         if (action.Success)
         {
             DirtyBannerText.Text = "源数据已同步最新";
-            DirtyBanner.Background = new SolidColorBrush(Color.FromRgb(0xDA, 0xFB, 0xE1));
+            DirtyBanner.Background = (Brush)FindResource("WinUiSuccessBgBrush");
+            DirtyBannerText.Foreground = (Brush)FindResource("WinUiSuccessTextBrush");
         }
         PocTaskPaneHost.RefreshPassive(force: true);
     }
 
     private void OnRestyleInkCraftChartClick(object sender, RoutedEventArgs e)
     {
-        var themeId = GetSelectedTag(EditThemeCombo, "ink_blue_orange");
+        var themeId = GetSelectedTag(EditThemeCombo, "fluent_modern");
         var presetId = GetSelectedTag(EditPresetCombo, "standard_report");
 
         var guardRes = AddInEntry.Guard.Execute(() =>
@@ -249,7 +250,7 @@ public partial class PocTaskPaneControl : UserControl
 
     private void OnPolishNativeChartClick(object sender, RoutedEventArgs e)
     {
-        var themeId = GetSelectedTag(NativeThemeCombo, "ink_blue_orange");
+        var themeId = GetSelectedTag(NativeThemeCombo, "fluent_modern");
         var guardRes = AddInEntry.Guard.Execute(() =>
         {
             dynamic app = ExcelDnaUtil.Application;

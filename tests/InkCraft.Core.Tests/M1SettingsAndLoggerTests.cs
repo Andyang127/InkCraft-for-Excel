@@ -21,7 +21,7 @@ public class M1SettingsAndLoggerTests
             // Missing file returns defaults
             var def = store.Load();
             Assert.AreEqual("sameSheetRight", def.DefaultAuxMode);
-            Assert.AreEqual("ink_blue_orange", def.DefaultThemeId);
+            Assert.AreEqual("fluent_modern", def.DefaultThemeId);
             Assert.AreEqual(300, def.DefaultExportDpi);
             Assert.IsFalse(def.IncludeHiddenRows);
 
@@ -45,7 +45,7 @@ public class M1SettingsAndLoggerTests
             // Corrupt JSON falls back cleanly to defaults without throwing
             File.WriteAllText(path, "{ broken_json");
             var recovered = store.Load();
-            Assert.AreEqual("ink_blue_orange", recovered.DefaultThemeId);
+            Assert.AreEqual("fluent_modern", recovered.DefaultThemeId);
 
             // ResetDefaults persists clean defaults
             var reset = store.ResetDefaults();

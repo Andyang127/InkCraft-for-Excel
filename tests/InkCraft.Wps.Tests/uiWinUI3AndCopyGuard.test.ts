@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { DEFAULT_WPS_SETTINGS } from '../../src/InkCraft.Wps/src/config/wpsSettingsStore';
 import { FORBIDDEN_USER_COPY } from '../../src/InkCraft.Wps/src/copy/terminologyRegistry';
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -41,5 +42,22 @@ describe('Task 2: WinUI 3 Fluent 2 Theme & Copy Cleanliness Guard (Excel WPF + W
         expect(content, `Forbidden word "${bad}" found in ${rel}`).not.toContain(bad);
       }
     }
+  });
+
+  it('normalizes legacy theme IDs in WPS TaskPane, refreshes WPS Wizard profile after sample insert, and eliminates legacy Matplotlib colors in Excel TaskPane', () => {
+    expect(DEFAULT_WPS_SETTINGS.defaultThemeId).toBe('fluent_modern');
+
+    const taskpaneTs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Wps/src/taskpane.ts'), 'utf8');
+    expect(taskpaneTs).toContain('normalizeThemeId(');
+    expect(taskpaneTs).not.toContain("'ink_blue_orange'");
+
+    const wizardTs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Wps/src/wizard.ts'), 'utf8');
+    expect(wizardTs).not.toContain('div.innerHTML =');
+    expect(wizardTs).toContain('profile = inspectWpsSelection()');
+
+    const excelPaneCs = fs.readFileSync(path.join(REPO_ROOT, 'src/InkCraft.Excel/TaskPane/PocTaskPaneControl.xaml.cs'), 'utf8');
+    expect(excelPaneCs).not.toContain('"ink_blue_orange"');
+    expect(excelPaneCs).not.toContain('0x1F, 0x77, 0xB4');
+    expect(excelPaneCs).not.toContain('0xD6, 0x27, 0x28');
   });
 });
