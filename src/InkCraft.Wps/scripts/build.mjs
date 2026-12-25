@@ -61,4 +61,4 @@ if (fs.existsSync(heroLogo)) {
   fs.copyFileSync(heroLogo, path.join(dstIconsDir, 'brand_logo.png'));
 }
 
-console.log('Built WPS M2 bundle (with Frameless WinUI 3 Settings, About, Dialogs, Wizard & 31+1 icons) in', distDir);
+console.log('Built WPS v0.1.0 bundle (with Frameless WinUI 3 Workbench, Dialogs, Wizard & 35+1 icons) in', distDir);

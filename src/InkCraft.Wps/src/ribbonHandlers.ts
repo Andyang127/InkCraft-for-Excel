@@ -1,6 +1,12 @@
 import ribbonConfig from '../../../shared/rules/ribbon-config.json';
 import { formatWpsExportFileName, loadWpsSettings } from './config/wpsSettingsStore';
 import { getControlCopy } from './copy/terminologyRegistry';
+import {
+  applyWpsNaBreakMirror,
+  bindWpsTable,
+  createWpsControlLinkedChart,
+  createWpsDynamicNames
+} from './dynamic/wpsDynamicInteractionService';
 import { applyWpsOneClickPolish } from './engine/wpsChartAudit';
 import { createWpsChartFromSelection, type SupportedChartType } from './engine/wpsChartRefreshEngine';
 import {
@@ -77,6 +83,10 @@ declare global {
     OnCycleTheme?: () => void;
     OnUnitScale?: () => void;
     OnRestoreStyle?: () => void;
+    OnBindTable?: () => void;
+    OnDynamicName?: () => void;
+    OnControlLink?: () => void;
+    OnNaBreak?: () => void;
     OnExportImage?: () => void;
     OnOpenWizard?: () => void;
     OnSettings?: () => void;
@@ -509,6 +519,75 @@ window.OnRestoreStyle = () =>
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
     const res = captureAndRestoreWpsStyle.restore(globalWpsStyleSnapshotStore, key, co, app.ActiveSheet);
     showWpsActionFeedback('墨语 · 撤销样式', res, settings.successFeedbackMode);
+  });
+
+window.OnBindTable = () =>
+  runGuarded('绑定超表', (app) => {
+    const wb = app.ActiveWorkbook;
+    const ws = app.ActiveSheet;
+    if (!wb || !ws) {
+      showWpsMessageDialog('墨语 · 绑定超表', '[IC-E001] 请先打开工作簿并选中连续数据区域。', 'warning');
+      return;
+    }
+    const settings = applyWpsSettingsToRuntime();
+    const res = bindWpsTable(wb, ws, app.Selection, getEmbeddedChart(app));
+    showWpsActionFeedback('墨语 · 绑定超表', res, settings.successFeedbackMode);
+  });
+
+window.OnDynamicName = () =>
+  runGuarded('动态名称', (app) => {
+    const wb = app.ActiveWorkbook;
+    const ws = app.ActiveSheet;
+    if (!wb || !ws) {
+      showWpsMessageDialog('墨语 · 动态名称', '[IC-E001] 请先打开工作簿并选中包含表头的数据区域。', 'warning');
+      return;
+    }
+    const settings = applyWpsSettingsToRuntime();
+    const res = createWpsDynamicNames(wb, ws, app.Selection);
+    showWpsActionFeedback('墨语 · 动态名称', res, settings.successFeedbackMode);
+  });
+
+window.OnControlLink = () =>
+  runGuarded('控件联动', (app) => {
+    const wb = app.ActiveWorkbook;
+    const ws = app.ActiveSheet;
+    if (!wb || !ws) {
+      showWpsMessageDialog('墨语 · 控件联动', '[IC-E001] 请先打开工作簿并选中至少 3 列数据区域（分类 + 多个指标）。', 'warning');
+      return;
+    }
+    const settings = applyWpsSettingsToRuntime();
+    const res = createWpsControlLinkedChart(
+      wb,
+      ws,
+      app.Selection,
+      settings.defaultThemeId,
+      settings.defaultCanvasPreset,
+      'sameSheetRight'
+    );
+    showWpsActionFeedback('墨语 · 控件联动', res, settings.successFeedbackMode);
+  });
+
+window.OnNaBreak = () =>
+  runGuarded('空值断点', (app) => {
+    const wb = app.ActiveWorkbook;
+    const ws = app.ActiveSheet;
+    if (!wb || !ws) {
+      showWpsMessageDialog('墨语 · 空值断点', '[IC-E001] 请先打开工作簿并选中数据列或二维折线/散点图。', 'warning');
+      return;
+    }
+    const picked = showWpsChoiceCardsDialog(
+      '墨语 · 空值断点',
+      '选择原表错误值处理策略',
+      '将在右侧留白区生成非破坏性 #N/A 镜像列（零修改原数据与公式），防止二维折线图/散点图遇空单元格骤降为零。',
+      [
+        { key: 'preserve', title: '保留原有公式错误值（推荐）', description: '仅将空白单元格与空字符串转为 NA()，原表 #DIV/0! 等错误保持可见。', badge: '推荐' },
+        { key: 'convert', title: '空值与错误值一并转为 #N/A', description: '将空白单元格及公式错误值统一屏蔽为 NA()，保证折线图平滑连续。' }
+      ]
+    );
+    if (!picked) return;
+    const settings = applyWpsSettingsToRuntime();
+    const res = applyWpsNaBreakMirror(wb, ws, app.Selection, getEmbeddedChart(app), picked === 'convert');
+    showWpsActionFeedback('墨语 · 空值断点', res, settings.successFeedbackMode);
   });
 
 window.OnExportImage = () =>

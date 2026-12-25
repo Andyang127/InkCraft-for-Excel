@@ -489,4 +489,65 @@ Render-RibbonIcon 'wizard' { param($g)
     $g.FillEllipse($bWhite, 58, 58, 12, 12)
 }
 
-Write-Output "Generated inkcraft.ico + 31 Ribbon PNG icons in $AssetsDir"
+# 31. Bind Table: table header bar + crisp grid + orange link accent
+Render-RibbonIcon 'bind_table' { param($g)
+    $g.FillPath($bBlue, (New-RoundedRectPath 18 22 92 24 6))
+    $g.DrawPath($pBlue, (New-RoundedRectPath 18 22 92 84 8))
+    $g.DrawLine($pMutedDash, 18, 66, 110, 66)
+    $g.DrawLine($pMutedDash, 18, 86, 110, 86)
+    $g.DrawLine($pMutedDash, 54, 46, 54, 106)
+    $g.FillEllipse($bOrange, 76, 72, 34, 34)
+    $g.DrawLines($pWhite, [System.Drawing.PointF[]]@(
+        [System.Drawing.PointF]::new(85, 89),
+        [System.Drawing.PointF]::new(91, 95),
+        [System.Drawing.PointF]::new(102, 83)
+    ))
+}
+
+# 32. Dynamic Name: non-volatile range tag + expanding green arrow
+Render-RibbonIcon 'dyn_name' { param($g)
+    $g.FillPath($bBlueLt, (New-RoundedRectPath 18 24 62 78 8))
+    $g.DrawPath($pBlue, (New-RoundedRectPath 18 24 62 78 8))
+    $g.DrawLine($pBlue, 30, 46, 68, 46)
+    $g.DrawLine($pBlue, 30, 64, 68, 64)
+    $g.DrawLine($pBlue, 30, 82, 58, 82)
+    $g.DrawLine($pGreen, 96, 26, 96, 100)
+    $g.DrawLines($pGreen, [System.Drawing.PointF[]]@(
+        [System.Drawing.PointF]::new(82, 86),
+        [System.Drawing.PointF]::new(96, 102),
+        [System.Drawing.PointF]::new(110, 86)
+    ))
+}
+
+# 33. Control Link: dropdown selector box + linked live bars
+Render-RibbonIcon 'ctrl_link' { param($g)
+    $g.FillPath($bWhite, (New-RoundedRectPath 18 20 92 30 6))
+    $g.DrawPath($pBlue, (New-RoundedRectPath 18 20 92 30 6))
+    $g.FillPolygon($bOrange, [System.Drawing.PointF[]]@(
+        [System.Drawing.PointF]::new(86, 30),
+        [System.Drawing.PointF]::new(102, 30),
+        [System.Drawing.PointF]::new(94, 42)
+    ))
+    $g.FillRectangle($bBlueLt, 24, 72, 20, 34)
+    $g.FillRectangle($bBlue, 54, 58, 20, 48)
+    $g.FillRectangle($bOrange, 84, 66, 20, 40)
+    $g.DrawLine($pDark, 18, 106, 110, 106)
+}
+
+# 34. NA Break: continuous trend with intentional gap (no drop to zero)
+Render-RibbonIcon 'na_break' { param($g)
+    $g.DrawLine($pDark, 18, 104, 110, 104)
+    $g.DrawLines($pBlue, [System.Drawing.PointF[]]@(
+        [System.Drawing.PointF]::new(22, 74),
+        [System.Drawing.PointF]::new(46, 44)
+    ))
+    $g.DrawLines($pBlue, [System.Drawing.PointF[]]@(
+        [System.Drawing.PointF]::new(82, 48),
+        [System.Drawing.PointF]::new(106, 28)
+    ))
+    $g.FillEllipse($bBlue, 38, 36, 16, 16)
+    $g.FillEllipse($bBlue, 74, 40, 16, 16)
+    $g.DrawEllipse($pOrange, 54, 38, 20, 20)
+}
+
+Write-Output "Generated inkcraft.ico + 35 Ribbon PNG icons in $AssetsDir"

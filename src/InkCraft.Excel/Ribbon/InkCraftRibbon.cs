@@ -15,6 +15,7 @@ using InkCraft.Core.Native;
 using InkCraft.Core.Ribbon;
 using InkCraft.Core.Wizard;
 using InkCraft.Excel.Dialogs;
+using InkCraft.Excel.Dynamic;
 using InkCraft.Excel.Engine;
 using InkCraft.Excel.Export;
 using InkCraft.Excel.Native;
@@ -60,6 +61,10 @@ public sealed class InkCraftRibbon : ExcelRibbon
         ["ic_btn_theme"] = "theme.png",
         ["ic_btn_unit_scale"] = "unit_scale.png",
         ["ic_btn_restore_style"] = "restore_style.png",
+        ["ic_btn_bind_table"] = "bind_table.png",
+        ["ic_btn_dyn_name"] = "dyn_name.png",
+        ["ic_btn_ctrl_link"] = "ctrl_link.png",
+        ["ic_btn_na_break"] = "na_break.png",
         ["ic_btn_export"] = "export.png",
         ["ic_btn_wizard"] = "wizard.png",
         ["ic_btn_settings"] = "settings.png",
@@ -707,6 +712,113 @@ public sealed class InkCraftRibbon : ExcelRibbon
         }
         WinUiDialogService.ShowSuccess($"墨语 · {title}", act.Message, feedbackMode, act.Warnings);
     }
+
+    public void OnBindTable(IRibbonControl control) =>
+        ExecuteRibbonSafe("绑定超表", () =>
+        {
+            var settings = _settingsStore.Load();
+            var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+            {
+                dynamic app = ExcelDnaUtil.Application;
+                dynamic? wb = app.ActiveWorkbook;
+                dynamic? ws = app.ActiveSheet;
+                dynamic? sel = app.Selection;
+                if (wb is null || ws is null)
+                {
+                    return new EngineActionResult { Success = false, ErrorCode = "IC-E001", Message = "请先打开工作簿并选中连续数据区域。" };
+                }
+                dynamic? co = TryGetEmbeddedChart((object)app, out dynamic _, out dynamic _, out dynamic foundCo) ? foundCo : null;
+                return (EngineActionResult)ExcelDynamicInteractionService.BindTable(wb, ws, sel, co);
+            }, suspendHostUi: true);
+            ShowActionFeedback("绑定超表", result, settings.SuccessFeedbackMode);
+        });
+
+    public void OnDynamicName(IRibbonControl control) =>
+        ExecuteRibbonSafe("动态名称", () =>
+        {
+            var settings = _settingsStore.Load();
+            var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+            {
+                dynamic app = ExcelDnaUtil.Application;
+                dynamic? wb = app.ActiveWorkbook;
+                dynamic? ws = app.ActiveSheet;
+                dynamic? sel = app.Selection;
+                if (wb is null || ws is null)
+                {
+                    return new EngineActionResult { Success = false, ErrorCode = "IC-E001", Message = "请先打开工作簿并选中包含表头的数据区域。" };
+                }
+                return ExcelDynamicInteractionService.CreateDynamicNames(wb, ws, sel);
+            }, suspendHostUi: true);
+            ShowActionFeedback("动态名称", result, settings.SuccessFeedbackMode);
+        });
+
+    public void OnControlLink(IRibbonControl control) =>
+        ExecuteRibbonSafe("控件联动", () =>
+        {
+            var settings = _settingsStore.Load();
+            ApplySettingsToRuntime(settings);
+            var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+            {
+                dynamic app = ExcelDnaUtil.Application;
+                dynamic? wb = app.ActiveWorkbook;
+                dynamic? ws = app.ActiveSheet;
+                dynamic? sel = app.Selection;
+                if (wb is null || ws is null)
+                {
+                    return new EngineActionResult { Success = false, ErrorCode = "IC-E001", Message = "请先打开工作簿并选中至少 3 列数据区域（分类 + 多个指标）。" };
+                }
+                return ExcelDynamicInteractionService.CreateControlLinkedChart(
+                    wb,
+                    ws,
+                    sel,
+                    settings.DefaultThemeId,
+                    settings.DefaultCanvasPreset,
+                    "sameSheetRight");
+            }, suspendHostUi: true);
+            ShowActionFeedback("控件联动", result, settings.SuccessFeedbackMode);
+        });
+
+    public void OnNaBreak(IRibbonControl control) =>
+        ExecuteRibbonSafe("空值断点", () =>
+        {
+            var settings = _settingsStore.Load();
+            var picked = WinUiDialogService.ShowChoiceCards(
+                "墨语 · 空值断点",
+                "选择原表错误值处理策略",
+                "将在右侧留白区生成非破坏性 #N/A 镜像列（零修改原数据与公式），防止二维折线图/散点图遇空单元格骤降为零。",
+                new[]
+                {
+                    new WinUiChoiceOption { Key = "preserve", Title = "保留原有公式错误值（推荐）", Description = "仅将空白单元格与空字符串转为 NA()，原表 #DIV/0! 等错误保持可见以便排查。", Badge = "推荐" },
+                    new WinUiChoiceOption { Key = "convert", Title = "空值与错误值一并转为 #N/A", Description = "将空白单元格及公式错误值统一屏蔽为 NA()，保证折线图无异常突刺。" }
+                });
+            if (picked == null) return;
+            var convertErrors = string.Equals(picked, "convert", StringComparison.OrdinalIgnoreCase);
+
+            var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+            {
+                dynamic app = ExcelDnaUtil.Application;
+                dynamic? wb = app.ActiveWorkbook;
+                dynamic? ws = app.ActiveSheet;
+                dynamic? sel = app.Selection;
+                if (wb is null || ws is null)
+                {
+                    return new EngineActionResult { Success = false, ErrorCode = "IC-E001", Message = "请先打开工作簿并选中数据列或二维折线/散点图。" };
+                }
+                dynamic? co = TryGetEmbeddedChart((object)app, out dynamic _, out dynamic _, out dynamic foundCo) ? foundCo : null;
+                var major = 16;
+                var build = 0;
+                try
+                {
+                    string ver = Convert.ToString(app.Version) ?? "16.0";
+                    var dot = ver.IndexOf('.');
+                    if (int.TryParse(dot > 0 ? ver.Substring(0, dot) : ver, out int parsedMajor)) major = parsedMajor;
+                    build = Convert.ToInt32(app.Build);
+                }
+                catch { /* ignore */ }
+                return (EngineActionResult)ExcelDynamicInteractionService.ApplyNaBreakMirror(wb, ws, sel, co, convertErrors, major, build);
+            }, suspendHostUi: true);
+            ShowActionFeedback("空值断点", result, settings.SuccessFeedbackMode);
+        });
 
     private static InkCraftMetadata? TryExtractMeta(object chartObj)
     {
