@@ -225,7 +225,14 @@ public sealed class InkCraftRibbon : ExcelRibbon
                 AuxMode = settings.DefaultAuxMode,
                 IncludeMrChart = includeMr,
                 StepMode = stepMode,
-                IncludeHiddenRows = settings.IncludeHiddenRows
+                IncludeHiddenRows = settings.IncludeHiddenRows,
+                ConfirmPerformanceLimit = prompt => WinUiDialogService.ShowConfirm(
+                    "墨语 · 性能安全红线提醒",
+                    "选区规模超过推荐性能红线",
+                    prompt,
+                    primaryText: "仍要继续",
+                    secondaryText: "取消生成",
+                    isDestructive: false)
             });
             if (created.Success && settings.HideDedicatedAuxSheet && string.Equals(settings.DefaultAuxMode, "dedicatedSheet", StringComparison.OrdinalIgnoreCase))
             {
@@ -564,12 +571,13 @@ public sealed class InkCraftRibbon : ExcelRibbon
         ApplySettingsToRuntime(settings);
         var unitKey = WinUiDialogService.ShowChoiceCards(
             "墨语 · 量级缩写",
-            "选择无损自定义量级格式",
-            "仅修改坐标轴与标签显示格式，绝不更改原单元格数值，支持一键撤销样式。",
+            "选择数字格式化减负方式",
+            "K / M 仅修改显示格式且支持整组图表一键撤销；中文“万”严禁使用失真纯格式，将安全复制新图并生成 /10000 缩放辅助列。",
             new[]
             {
-                new WinUiChoiceOption { Key = "K", Title = "千位缩写 K（0.0,\"K\"）", Description = "适合万元以下大额指标，如 125,000 显示为 125.0K。", Badge = "常用" },
-                new WinUiChoiceOption { Key = "M", Title = "百万位缩写 M（0.0,,\"M\"）", Description = "适合营收、GMV 等百万级以上大额数据，如 3,450,000 显示为 3.5M。" }
+                new WinUiChoiceOption { Key = "K", Title = "千位缩写 K（0.0,\"K\"）", Description = "适合万元以下大额指标，如 125,000 显示为 125.0K（支持整组生效）。", Badge = "常用" },
+                new WinUiChoiceOption { Key = "M", Title = "百万位缩写 M（0.0,,\"M\"）", Description = "适合营收、GMV 等百万级以上大额数据，如 3,450,000 显示为 3.5M。" },
+                new WinUiChoiceOption { Key = "wan", Title = "中文「万」单位（复制新图 + /10000 缩放列）", Description = "在 _InkCraft_Data 建立 /10000 辅助列并复制新图（单位：万），原数据与原图零修改。", Badge = "中文报告" }
             });
         if (string.IsNullOrEmpty(unitKey)) return;
 
@@ -580,7 +588,13 @@ public sealed class InkCraftRibbon : ExcelRibbon
             {
                 return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中工作表中的嵌入式图表。" };
             }
-            return ExcelUnitScaleService.ApplyUnitScale(wb, ws, co, unitKey!);
+            if (string.Equals(unitKey, "wan", StringComparison.OrdinalIgnoreCase))
+            {
+                return ExcelUnitScaleService.CreateWanScaledChartCopy(wb, ws, co, settings.DefaultThemeId);
+            }
+            var meta = TryExtractMeta((object)co);
+            var targets = ResolveChartOrGroup((object)ws, (object)co, meta);
+            return ExcelUnitScaleService.ApplyUnitScaleToGroup(wb, ws, targets, unitKey!);
         }, suspendHostUi: true);
 
         ShowActionFeedback("量级缩写", result, settings.SuccessFeedbackMode);
@@ -605,20 +619,53 @@ public sealed class InkCraftRibbon : ExcelRibbon
     public void OnExportImage(IRibbonControl control) => ExecuteRibbonSafe("导出图片", () =>
     {
         dynamic checkApp = ExcelDnaUtil.Application;
-        if (!TryGetEmbeddedChart((object)checkApp, out _, out _, out dynamic checkCo))
+        var hasChart = TryGetEmbeddedChart((object)checkApp, out dynamic checkWb, out dynamic checkWs, out dynamic checkCo);
+        dynamic? waffleRange = null;
+        string? waffleName = null;
+        if (!hasChart)
         {
-            WinUiDialogService.ShowWarning("墨语 · 导出图片", "[IC-E005] 请先选中工作表中的嵌入式图表。");
-            return;
+            (waffleRange, waffleName) = TryFindSelectedRangeVisual((object)checkApp);
+            if (waffleRange is null)
+            {
+                WinUiDialogService.ShowWarning("墨语 · 导出图片", "[IC-E005] 请先选中工作表中的嵌入式图表，或选中受控华夫饼微图（_InkCraft_Range_*）。");
+                return;
+            }
         }
 
         var settings = _settingsStore.Load();
-        var chartTypeTag = TryExtractMeta((object)checkCo)?.ChartType ?? "Chart";
+        var groupMode = GroupExportMode.StitchedSingleImage;
+        if (hasChart)
+        {
+            var meta = TryExtractMeta((object)checkCo);
+            if (meta != null && !string.IsNullOrWhiteSpace(meta.GroupId))
+            {
+                var members = ResolveChartOrGroup((object)checkWs, (object)checkCo, meta);
+                if (members.Count > 1)
+                {
+                    var pickedMode = WinUiDialogService.ShowChoiceCards(
+                        "墨语 · 图表组导出模式",
+                        $"检测到受控图表组（共 {members.Count} 张子图）",
+                        "请选择按原网格布局无缝拼接为单张图片，或按序号批量导出为多张独立图片。",
+                        new[]
+                        {
+                            new WinUiChoiceOption { Key = "stitched", Title = "按原网格拼接为单张高清图（推荐）", Description = "保持全部子图相对位置与统一比例，无缝合成单张高清 PNG。", Badge = "推荐" },
+                            new WinUiChoiceOption { Key = "batch", Title = "批量导出至文件夹（_01, _02...）", Description = "逐张输出独立高清 PNG 或无损矢量 EMF 文件，便于分别排版。" }
+                        });
+                    if (pickedMode == null) return;
+                    groupMode = pickedMode == "batch" ? GroupExportMode.BatchToFolder : GroupExportMode.StitchedSingleImage;
+                }
+            }
+        }
+
+        var chartTypeTag = hasChart ? (TryExtractMeta((object)checkCo)?.ChartType ?? "Chart") : "waffle";
         var defaultExt = string.Equals(settings.DefaultExportFormat, "emf", StringComparison.OrdinalIgnoreCase) ? "emf" : "png";
         var suggestedFile = SettingsStore.FormatExportFileName(settings.ExportFileNameTemplate, chartTypeTag, defaultExt);
 
         using var dlg = new System.Windows.Forms.SaveFileDialog
         {
-            Title = $"导出高清图表（当前默认 {settings.DefaultExportDpi} DPI）",
+            Title = hasChart
+                ? $"导出高清图表（当前默认 {settings.DefaultExportDpi} DPI）"
+                : $"导出华夫饼区域微图（{waffleName} · {settings.DefaultExportDpi} DPI）",
             Filter = $"高清 PNG ({settings.DefaultExportDpi} DPI)|*.png|无损矢量 EMF|*.emf",
             FilterIndex = defaultExt == "emf" ? 2 : 1,
             FileName = suggestedFile
@@ -632,11 +679,23 @@ public sealed class InkCraftRibbon : ExcelRibbon
         var result = AddInEntry.Guard.Execute<ChartExportResult>(() =>
         {
             dynamic app = ExcelDnaUtil.Application;
-            if (!TryGetEmbeddedChart((object)app, out _, out dynamic ws, out dynamic co))
+            if (hasChart)
             {
-                return new ChartExportResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中工作表中的嵌入式图表。" };
+                if (!TryGetEmbeddedChart((object)app, out _, out dynamic ws, out dynamic co))
+                {
+                    return new ChartExportResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中工作表中的嵌入式图表。" };
+                }
+                return ExcelChartExportService.ExportSelectedChart(ws, co, new ChartExportOptions
+                {
+                    OutputPath = dlg.FileName,
+                    Format = format,
+                    Dpi = settings.DefaultExportDpi,
+                    GroupMode = groupMode
+                });
             }
-            return ExcelChartExportService.ExportSelectedChart(ws, co, new ChartExportOptions
+
+            var (rng, _) = TryFindSelectedRangeVisual((object)app);
+            return ExcelChartExportService.ExportRangeVisual(rng!, new ChartExportOptions
             {
                 OutputPath = dlg.FileName,
                 Format = format,
@@ -819,6 +878,41 @@ public sealed class InkCraftRibbon : ExcelRibbon
             }, suspendHostUi: true);
             ShowActionFeedback("空值断点", result, settings.SuccessFeedbackMode);
         });
+
+    private static (dynamic? RangeObj, string? Name) TryFindSelectedRangeVisual(object appObj)
+    {
+        try
+        {
+            dynamic app = appObj;
+            dynamic? wb = app.ActiveWorkbook;
+            dynamic? ws = app.ActiveSheet;
+            dynamic? sel = app.Selection;
+            if (wb is null) return (null, null);
+            var count = Convert.ToInt32(wb.Names.Count);
+            dynamic? firstMatch = null;
+            string? firstName = null;
+            for (var i = 1; i <= count; i++)
+            {
+                dynamic nm = wb.Names.Item(i);
+                string n = Convert.ToString(nm.Name) ?? string.Empty;
+                if (!n.StartsWith("_InkCraft_Range_", StringComparison.OrdinalIgnoreCase)) continue;
+                try
+                {
+                    dynamic rng = nm.RefersToRange;
+                    if (firstMatch is null) { firstMatch = rng; firstName = n; }
+                    if (ws is not null && sel is not null &&
+                        string.Equals(Convert.ToString(rng.Worksheet.Name), Convert.ToString(ws.Name), StringComparison.OrdinalIgnoreCase))
+                    {
+                        dynamic? inter = app.Intersect(sel, rng);
+                        if (inter is not null) return (rng, n);
+                    }
+                }
+                catch { /* ignore broken name */ }
+            }
+            return (firstMatch, firstName);
+        }
+        catch { return (null, null); }
+    }
 
     private static InkCraftMetadata? TryExtractMeta(object chartObj)
     {

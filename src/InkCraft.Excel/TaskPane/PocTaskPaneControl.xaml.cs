@@ -10,6 +10,7 @@ using InkCraft.Core.Config;
 using InkCraft.Core.Metadata;
 using InkCraft.Core.Styling;
 using InkCraft.Excel.Engine;
+using InkCraft.Excel.Export;
 using InkCraft.Excel.Styling;
 using InkCraft.Excel.UI;
 
@@ -203,7 +204,13 @@ public partial class PocTaskPaneControl : UserControl
             ThemeId = GetSelectedTag(CreateThemeCombo, settings.DefaultThemeId),
             CanvasPreset = GetSelectedTag(CreatePresetCombo, settings.DefaultCanvasPreset),
             AuxMode = auxMode,
-            IncludeHiddenRows = settings.IncludeHiddenRows
+            IncludeHiddenRows = settings.IncludeHiddenRows,
+            ConfirmPerformanceLimit = prompt => WinUiDialogService.ShowConfirm(
+                "墨语 · 性能安全红线提醒",
+                "选区规模超过推荐性能红线",
+                prompt,
+                primaryText: "仍要继续",
+                secondaryText: "取消生成")
         };
 
         var guardRes = AddInEntry.Guard.Execute<EngineActionResult>(() =>
@@ -345,6 +352,72 @@ public partial class PocTaskPaneControl : UserControl
 
         ShowMessage(guardRes.Success ? (guardRes.Value ?? "完成") : $"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: !guardRes.Success);
         PocTaskPaneHost.RefreshPassive(force: true);
+    }
+
+    private void OnDirectLabelClick(object sender, RoutedEventArgs e)
+    {
+        var guardRes = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            dynamic? wb = app.ActiveWorkbook;
+            dynamic? ws = app.ActiveSheet;
+            dynamic? co = TryGetEmbeddedChartObject(app);
+            if (wb is null || ws is null || co is null)
+            {
+                return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中嵌入式图表。" };
+            }
+            return (EngineActionResult)ExcelChartAudit.ApplyDirectLabels(wb, ws, co);
+        }, suspendHostUi: true);
+
+        if (!guardRes.Success || guardRes.Value == null)
+        {
+            ShowMessage($"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: true);
+            return;
+        }
+        ShowMessage(guardRes.Value.Success ? guardRes.Value.Message : $"[{guardRes.Value.ErrorCode}] {guardRes.Value.Message}", isError: !guardRes.Value.Success);
+        PocTaskPaneHost.RefreshPassive(force: true);
+    }
+
+    private void OnQuickExportClick(object sender, RoutedEventArgs e)
+    {
+        var settings = _settingsStore.Load();
+        var defaultExt = string.Equals(settings.DefaultExportFormat, "emf", StringComparison.OrdinalIgnoreCase) ? "emf" : "png";
+        using var dlg = new System.Windows.Forms.SaveFileDialog
+        {
+            Title = $"导出高清图表（{settings.DefaultExportDpi} DPI）",
+            Filter = $"高清 PNG ({settings.DefaultExportDpi} DPI)|*.png|无损矢量 EMF|*.emf",
+            FilterIndex = defaultExt == "emf" ? 2 : 1,
+            FileName = SettingsStore.FormatExportFileName(settings.ExportFileNameTemplate, "Chart", defaultExt)
+        };
+        if (dlg.ShowDialog() != System.Windows.Forms.DialogResult.OK) return;
+
+        var format = System.IO.Path.GetExtension(dlg.FileName).Equals(".emf", StringComparison.OrdinalIgnoreCase)
+            ? ExportImageFormat.Emf
+            : ExportImageFormat.Png;
+
+        var guardRes = AddInEntry.Guard.Execute<ChartExportResult>(() =>
+        {
+            dynamic app = ExcelDnaUtil.Application;
+            dynamic? ws = app.ActiveSheet;
+            dynamic? co = TryGetEmbeddedChartObject(app);
+            if (ws is null || co is null)
+            {
+                return new ChartExportResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中嵌入式图表。" };
+            }
+            return ExcelChartExportService.ExportSelectedChart(ws, co, new ChartExportOptions
+            {
+                OutputPath = dlg.FileName,
+                Format = format,
+                Dpi = settings.DefaultExportDpi
+            });
+        }, suspendHostUi: false);
+
+        if (!guardRes.Success || guardRes.Value == null)
+        {
+            ShowMessage($"[{guardRes.ErrorCode}] {guardRes.ErrorMessage}", isError: true);
+            return;
+        }
+        ShowMessage(guardRes.Value.Success ? guardRes.Value.Message : $"[{guardRes.Value.ErrorCode}] {guardRes.Value.Message}", isError: !guardRes.Value.Success);
     }
 
     private void OnDeleteManagedChartClick(object sender, RoutedEventArgs e)

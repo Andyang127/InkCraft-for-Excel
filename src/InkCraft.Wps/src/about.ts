@@ -26,7 +26,7 @@ function initAbout(): void {
   };
 
   document.getElementById('btnCopyDiag')?.addEventListener('click', () => copy(diag, '✓ 已复制脱敏诊断信息'));
-  document.getElementById('btnCopyRepo')?.addEventListener('click', () => copy('https://github.com/Andyang127/', '✓ 已复制 GitHub 主页地址'));
+  document.getElementById('btnCopyRepo')?.addEventListener('click', () => copy('https://github.com/Andyang127/InkCraft-for-Excel', '✓ 已复制 GitHub 仓库地址'));
 
   const closeFn = () => window.close();
   document.getElementById('btnClose')?.addEventListener('click', closeFn);

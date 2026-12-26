@@ -17,6 +17,7 @@ import {
   type WpsMetadataPayload,
   type WpsWorkbookLike
 } from '../poc2/wpsAuxWriter';
+import { checkPerformanceRedline } from '../schemas/chartSchemaCatalog';
 import { getTheme } from '../styling/themeRegistry';
 import {
   applyWpsChartBaseStyle,
@@ -79,6 +80,15 @@ export interface CreateChartRequest {
   quadrantCrosshairMode?: 'mean' | 'median';
   stepMode?: 'step-after' | 'step-before';
   includeHiddenRows?: boolean;
+  quartileMode?: 'INC' | 'EXC';
+  histBinMode?: 'scott' | 'binWidth' | 'binCount';
+  histBinWidth?: number;
+  histBinCount?: number;
+  roseScaleMode?: 'area' | 'radius';
+  gaugeSegments?: 3 | 5;
+  panelSubtype?: 'line' | 'column' | 'area';
+  panelColumns?: number;
+  confirmPerformanceLimit?: (prompt: string) => boolean;
 }
 
 export interface DirtyCheckResult {
@@ -255,7 +265,10 @@ function buildAuxPayloadForChart(
 
   if (isM2WpsChartType(chartType)) {
     const m2 = buildM2WpsPayload(chartType, sanitized, sourceSheetName, sourceRect, hasHeader, {
-      stepMode: req?.stepMode
+      stepMode: req?.stepMode,
+      gaugeSegments: req?.gaugeSegments,
+      panelSubtype: req?.panelSubtype,
+      panelColumns: req?.panelColumns
     });
     return {
       matrix: m2.matrix,
@@ -273,7 +286,13 @@ function buildAuxPayloadForChart(
         : sourceRect;
     const dataRangeA1 = formatA1Rect(dataRect);
     const vals = sanitized.cleanRows.map((r) => Number(r[0]));
-    const res = calculateHistogram(vals, { sourceRangeRef: buildSheetRangeRef(sourceSheetName, dataRangeA1) });
+    const hMode = req?.histBinMode === 'binWidth' ? 'binWidth' : req?.histBinMode === 'binCount' ? 'binCount' : 'autoScott';
+    const res = calculateHistogram(vals, {
+      sourceRangeRef: buildSheetRangeRef(sourceSheetName, dataRangeA1),
+      mode: hMode,
+      binWidth: req?.histBinWidth,
+      binCount: req?.histBinCount
+    });
     if (!res.success || !res.value) throw new Error(`[${res.errorCode ?? ErrorCodes.InsufficientSampleOrStat}] ${res.errorMessage ?? 'Histogram failed'}`);
     const matrix: unknown[][] = [
       ['分箱区间', '频数(COUNTIFS)'],
@@ -308,7 +327,10 @@ function buildAuxPayloadForChart(
       name: String(r[0] ?? ''),
       value: Number(r[1])
     }));
-    const res = calculateRose(items, { scaling: 'area', totalVertices: 360 });
+    const res = calculateRose(items, {
+      scaling: req?.roseScaleMode === 'radius' ? 'radius' : 'area',
+      totalVertices: 360
+    });
     if (!res.success || !res.value) throw new Error(`[${res.errorCode ?? ErrorCodes.InvalidNumericOrDomainValue}] ${res.errorMessage ?? 'Rose failed'}`);
     const matrix: unknown[][] = [
       ['', ...res.value.sectors.map((s) => s.name)],
@@ -325,7 +347,7 @@ function buildAuxPayloadForChart(
       name: h,
       values: sanitized.cleanRows.map((r) => Number(r[c]))
     }));
-    const res = calculateBoxplot(groups);
+    const res = calculateBoxplot(groups, { quartileMode: req?.quartileMode === 'EXC' ? 'EXC' : 'INC' });
     if (!res.success || !res.value) throw new Error(`[${res.errorCode ?? ErrorCodes.InsufficientSampleOrStat}] ${res.errorMessage ?? 'Boxplot failed'}`);
     const bPlan = res.value;
     const matrix: unknown[][] = [
@@ -535,10 +557,18 @@ function filterWpsHiddenRows(
   raw: unknown[][],
   startRow: number,
   hasHeader: boolean
-): { filtered: unknown[][]; skipped: number } {
-  if (!sheet?.Rows || raw.length === 0) return { filtered: raw, skipped: 0 };
+): { filtered: unknown[][]; skipped: number; apiUnavailableWarning?: string } {
+  if (raw.length === 0) return { filtered: raw, skipped: 0 };
+  if (!sheet?.Rows) {
+    return {
+      filtered: raw,
+      skipped: 0,
+      apiUnavailableWarning: `[${ErrorCodes.BoundaryDegradationWarning}] 当前 WPS 环境未开放行隐藏状态 API，已默认包含全部行参与统计。`
+    };
+  }
   const kept: unknown[][] = [];
   let skipped = 0;
+  let probeErrors = 0;
   for (let r = 0; r < raw.length; r++) {
     if (hasHeader && r === 0) {
       kept.push(raw[r]);
@@ -547,12 +577,22 @@ function filterWpsHiddenRows(
     let isHidden = false;
     try {
       const rowObj = typeof sheet.Rows.Item === 'function' ? sheet.Rows.Item(startRow + r) : sheet.Rows(startRow + r);
+      if (rowObj == null || typeof rowObj.Hidden === 'undefined') probeErrors++;
       isHidden = rowObj?.Hidden === true;
-    } catch { /* ignore */ }
+    } catch {
+      probeErrors++;
+    }
     if (isHidden) skipped++;
     else kept.push(raw[r]);
   }
-  return skipped > 0 ? { filtered: kept, skipped } : { filtered: raw, skipped: 0 };
+  const dataRows = hasHeader ? Math.max(0, raw.length - 1) : raw.length;
+  const apiUnavailableWarning =
+    dataRows > 0 && probeErrors >= dataRows
+      ? `[${ErrorCodes.BoundaryDegradationWarning}] 当前 WPS 表格版本无法读取筛选隐藏行状态，已默认包含隐藏行计算。`
+      : undefined;
+  return skipped > 0
+    ? { filtered: kept, skipped, apiUnavailableWarning }
+    : { filtered: raw, skipped: 0, apiUnavailableWarning };
 }
 
 export function createWpsChartFromSelection(
@@ -596,6 +636,19 @@ export function createWpsChartFromSelection(
     }
   }
 
+  // §4.2 Step 4: Performance redline pre-check (IC-E007) BEFORE reading bulk .Value2
+  const perf = checkPerformanceRedline(srcRect.rows, srcRect.cols);
+  if (perf.exceeded) {
+    const proceed = typeof req.confirmPerformanceLimit === 'function' ? req.confirmPerformanceLimit(perf.message) : false;
+    if (!proceed) {
+      return {
+        success: false,
+        errorCode: ErrorCodes.PerformanceLimitCancelled,
+        message: '已取消超大规模选区绘制（超出 10,000 行或 20 系列性能红线，零副作用）。'
+      };
+    }
+  }
+
   let raw = normalize2D(effectiveSelection.Value2);
   const totalCols = raw.length > 0 ? raw[0].length : 0;
   if (srcRect.rows <= 0 || srcRect.cols <= 0) {
@@ -612,10 +665,12 @@ export function createWpsChartFromSelection(
   }
   const hasHeader = !((req.chartType === 'gauge' || req.chartType === 'waffle') && raw.length <= 1);
   let hiddenSkipped = 0;
+  let hiddenDegradedWarning: string | undefined;
   if (req.includeHiddenRows === false) {
     const filtered = filterWpsHiddenRows(sheet, raw, srcRect.startRow, hasHeader);
     raw = filtered.filtered;
     hiddenSkipped = filtered.skipped;
+    hiddenDegradedWarning = filtered.apiUnavailableWarning;
   }
 
   const sanitized = sanitizeTable(raw, {
@@ -801,6 +856,7 @@ export function createWpsChartFromSelection(
   }
 
   const warnings = [
+    ...(hiddenDegradedWarning ? [hiddenDegradedWarning] : []),
     ...(hiddenSkipped > 0 ? [`已按设置排除 ${hiddenSkipped} 行筛选/隐藏数据。`] : []),
     ...sanitized.warnings.map((w) => w.message),
     ...payload.calcWarnings

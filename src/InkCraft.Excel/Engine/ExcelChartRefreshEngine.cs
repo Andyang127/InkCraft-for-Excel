@@ -8,7 +8,9 @@ using InkCraft.Core.Formula;
 using InkCraft.Core.Host;
 using InkCraft.Core.Layout;
 using InkCraft.Core.Metadata;
+using InkCraft.Core.Schemas;
 using InkCraft.Core.Styling;
+using InkCraft.Excel.Metadata;
 using InkCraft.Excel.Poc2;
 using InkCraft.Excel.Styling;
 
@@ -27,6 +29,15 @@ public sealed class CreateChartRequest
     public string QuadrantCrosshairMode { get; set; } = "mean";
     public string StepMode { get; set; } = "step-after";
     public bool IncludeHiddenRows { get; set; }
+    public string QuartileMode { get; set; } = "INC";
+    public string HistBinMode { get; set; } = "scott";
+    public double? HistBinWidth { get; set; }
+    public int? HistBinCount { get; set; }
+    public string RoseScaleMode { get; set; } = "area";
+    public int GaugeSegments { get; set; } = 3;
+    public string PanelSubtype { get; set; } = "line";
+    public int PanelColumns { get; set; }
+    public Func<string, bool>? ConfirmPerformanceLimit { get; set; }
 }
 
 public sealed class DirtyCheckResult
@@ -119,6 +130,21 @@ public static class ExcelChartRefreshEngine
                         sheet.Cells[srcRect.StartRow, srcRect.StartCol],
                         sheet.Cells[srcRect.EndRow, srcRect.EndCol]];
                 }
+            }
+        }
+
+        // §4.2 Step 4: Performance redline pre-check (IC-E007) BEFORE reading bulk .Value2
+        if (ChartSchemaCatalog.ExceedsPerformanceRedline(srcRect.Rows, srcRect.Cols, out var perfPrompt))
+        {
+            var proceed = req.ConfirmPerformanceLimit != null && req.ConfirmPerformanceLimit(perfPrompt);
+            if (!proceed)
+            {
+                return new EngineActionResult
+                {
+                    Success = false,
+                    ErrorCode = ErrorCodes.PerformanceLimitCancelled,
+                    Message = "已取消超大规模选区绘制（超出 10,000 行或 20 系列性能红线，零副作用）。"
+                };
             }
         }
 
@@ -628,7 +654,18 @@ public static class ExcelChartRefreshEngine
                 : sourceRect;
             var dataRangeA1 = ExcelTransactionalAuxManager.FormatA1Rect(dataRect);
             var vals = sanitized.CleanRows.Select(r => Convert.ToDouble(r[0])).ToArray();
-            var res = HistogramCalculator.Calculate(vals, new HistogramOptions { SourceRangeRef = SheetNameEscaper.BuildRangeRef(sourceSheetName, dataRangeA1) });
+            var hMode = string.Equals(req.HistBinMode, "binWidth", StringComparison.OrdinalIgnoreCase)
+                ? HistogramBinMode.BinWidth
+                : (string.Equals(req.HistBinMode, "binCount", StringComparison.OrdinalIgnoreCase)
+                    ? HistogramBinMode.BinCount
+                    : HistogramBinMode.AutoScott);
+            var res = HistogramCalculator.Calculate(vals, new HistogramOptions
+            {
+                SourceRangeRef = SheetNameEscaper.BuildRangeRef(sourceSheetName, dataRangeA1),
+                Mode = hMode,
+                BinWidth = req.HistBinWidth,
+                BinCount = req.HistBinCount
+            });
             if (!res.Success) throw new InvalidOperationException($"[{res.ErrorCode}] {res.ErrorMessage}");
             var m = new object[res.Value!.Bins.Count + 1, 2];
             var f = new object[res.Value.Bins.Count, 1];
@@ -654,7 +691,10 @@ public static class ExcelChartRefreshEngine
                     Values = sanitized.CleanRows.Select(r => Convert.ToDouble(r[colIdx])).ToArray()
                 });
             }
-            var res = BoxplotCalculator.Calculate(groups);
+            var qMode = string.Equals(req.QuartileMode, "EXC", StringComparison.OrdinalIgnoreCase)
+                ? QuartileMode.Exclusive
+                : QuartileMode.Inclusive;
+            var res = BoxplotCalculator.Calculate(groups, new BoxplotOptions { QuartileMode = qMode });
             if (!res.Success) throw new InvalidOperationException($"[{res.ErrorCode}] {res.ErrorMessage}");
             var bPlan = res.Value!;
             var m = new object[bPlan.Groups.Count + 1, 7];
@@ -704,7 +744,10 @@ public static class ExcelChartRefreshEngine
                 Name = Convert.ToString(r[0]) ?? string.Empty,
                 Value = Convert.ToDouble(r[1])
             }).ToArray();
-            var res = RoseCalculator.Calculate(items, new RoseOptions { Scaling = RoseScalingMode.Area, TotalVertices = 360 });
+            var rScale = string.Equals(req.RoseScaleMode, "radius", StringComparison.OrdinalIgnoreCase)
+                ? RoseScalingMode.Radius
+                : RoseScalingMode.Area;
+            var res = RoseCalculator.Calculate(items, new RoseOptions { Scaling = rScale, TotalVertices = 360 });
             if (!res.Success) throw new InvalidOperationException($"[{res.ErrorCode}] {res.ErrorMessage}");
             var p = res.Value!;
             var m = new object[p.Vertices.Count + 1, p.Sectors.Count + 1];

@@ -27,6 +27,9 @@ import {
 
 export interface M2WpsBuildOptions {
   stepMode?: StepMode;
+  gaugeSegments?: 3 | 5;
+  panelSubtype?: 'line' | 'column' | 'area';
+  panelColumns?: number;
 }
 
 export interface M2WpsFormulaBlock {
@@ -44,6 +47,7 @@ export interface M2WpsBuiltPayload {
   gaugePlan?: GaugePlan;
   panelPlan?: PanelLayoutPlan;
   panelIsNumericX?: boolean;
+  panelSubtype?: 'line' | 'column' | 'area';
   formulaBlock?: M2WpsFormulaBlock;
   calcWarnings: string[];
 }
@@ -292,6 +296,11 @@ export function buildM2WpsPayload(
       if (cols >= 8) {
         thresholds.push(Number(row[6]), Number(row[7]));
       }
+      if (options.gaugeSegments === 5 && thresholds.length < 4 && max > min) {
+        thresholds.length = 0;
+        const span = max - min;
+        thresholds.push(min + span * 0.2, min + span * 0.4, min + span * 0.6, min + span * 0.8);
+      }
       const res = calculateGauge({ current, min, max, thresholds });
       if (!res.success || !res.value) {
         throw new Error(`[${res.errorCode ?? ErrorCodes.InvalidNumericOrDomainValue}] ${res.errorMessage}`);
@@ -326,7 +335,8 @@ export function buildM2WpsPayload(
           values: sanitized.cleanRows.map((r) => Number(r[c]))
         });
       }
-      const res = calculatePanelLayout(xValues, seriesInputs);
+      const colsOverride = options.panelColumns && options.panelColumns > 0 ? options.panelColumns : undefined;
+      const res = calculatePanelLayout(xValues, seriesInputs, colsOverride);
       if (!res.success || !res.value) {
         throw new Error(`[${res.errorCode ?? ErrorCodes.InsufficientSampleOrStat}] ${res.errorMessage}`);
       }
@@ -343,6 +353,7 @@ export function buildM2WpsPayload(
         refreshMode: 'staticSnapshot',
         panelPlan: res.value,
         panelIsNumericX: isNumericX,
+        panelSubtype: options.panelSubtype ?? 'line',
         calcWarnings: res.warnings.map((w) => w.message)
       };
     }
@@ -684,7 +695,8 @@ export function createWpsPanelChartGroup(
     );
     const ch = co.Chart;
     while (Number(ch.SeriesCollection().Count ?? 0) > 0) ch.SeriesCollection(1).Delete();
-    ch.ChartType = isNumericX ? XL_XY_SCATTER_LINES_NO_MARKERS : XL_LINE_MARKERS;
+    const subtype = payload.panelSubtype ?? 'line';
+    ch.ChartType = subtype === 'column' ? 51 : subtype === 'area' ? 76 : (isNumericX ? XL_XY_SCATTER_LINES_NO_MARKERS : XL_LINE_MARKERS);
 
     const s = ch.SeriesCollection().NewSeries();
     s.Name = sp.name;

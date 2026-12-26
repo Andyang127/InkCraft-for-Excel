@@ -19,7 +19,7 @@ import { resolveWpsControlImage } from './ribbonIcons';
 import { isRibbonControlVisible } from './ribbonVisibility';
 import { applyWpsRenderPreferences, restyleWpsChart } from './styling/wpsChartThemeStyler';
 import { captureAndRestoreWpsStyle, globalWpsStyleSnapshotStore } from './styling/wpsStyleRollbackManager';
-import { applyWpsUnitScale } from './styling/wpsUnitScaleService';
+import { applyWpsUnitScaleToGroup, createWpsWanScaledChartCopy } from './styling/wpsUnitScaleService';
 import {
   openWpsExportDialog,
   publishWpsToastNotice,
@@ -272,7 +272,9 @@ function createM1Chart(chartType: SupportedChartType, label: string): void {
       auxMode: settings.defaultAuxMode,
       includeMrChart,
       stepMode,
-      includeHiddenRows: settings.includeHiddenRows
+      includeHiddenRows: settings.includeHiddenRows,
+      confirmPerformanceLimit: (prompt) =>
+        showWpsConfirmDialog('墨语 · 性能安全红线提醒', '选区规模超过推荐性能红线', prompt, '仍要继续', '取消生成', false)
     });
     if (res.success && settings.hideDedicatedAuxSheet && settings.defaultAuxMode === 'dedicatedSheet') {
       tryHideWpsAuxSheet(wb);
@@ -493,18 +495,25 @@ window.OnUnitScale = () =>
     }
     const picked = showWpsChoiceCardsDialog(
       '墨语 · 量级缩写',
-      '选择无损自定义量级格式',
-      '仅修改显示格式，绝不更改原单元格数值，支持一键撤销样式。',
+      '选择数字格式化减负方式',
+      'K / M 仅修改显示格式且支持整组图表一键撤销；中文“万”严禁使用失真纯格式，将安全复制新图并生成 /10000 缩放辅助列。',
       [
-        { key: 'K', title: '千位缩写 K（0.0,"K"）', description: '适合万元以下大额指标，如 125,000 显示为 125.0K。', badge: '常用' },
-        { key: 'M', title: '百万位缩写 M（0.0,,"M"）', description: '适合营收、GMV 等百万级以上大额数据。' }
+        { key: 'K', title: '千位缩写 K（0.0,"K"）', description: '适合万元以下大额指标，如 125,000 显示为 125.0K（支持整组生效）。', badge: '常用' },
+        { key: 'M', title: '百万位缩写 M（0.0,,"M"）', description: '适合营收、GMV 等百万级以上大额数据。' },
+        { key: 'wan', title: '中文「万」单位（复制新图 + /10000 缩放列）', description: '在 _InkCraft_Data 建立 /10000 辅助列并复制新图（单位：万），原数据零修改。', badge: '中文报告' }
       ]
     );
-    if (picked !== 'K' && picked !== 'M') return;
+    if (picked !== 'K' && picked !== 'M' && picked !== 'wan') return;
     const settings = applyWpsSettingsToRuntime();
+    if (picked === 'wan') {
+      const res = createWpsWanScaledChartCopy(app.ActiveWorkbook, app.ActiveSheet, co, settings.defaultThemeId);
+      showWpsActionFeedback('墨语 · 量级缩写', res, settings.successFeedbackMode);
+      return;
+    }
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
     captureAndRestoreWpsStyle.capture(globalWpsStyleSnapshotStore, key, co, app.ActiveSheet);
-    const res = applyWpsUnitScale(co, picked);
+    const targets = resolveWpsChartOrGroup(app.ActiveSheet, co);
+    const res = applyWpsUnitScaleToGroup(targets, picked);
     showWpsActionFeedback('墨语 · 量级缩写', res, settings.successFeedbackMode);
   });
 
