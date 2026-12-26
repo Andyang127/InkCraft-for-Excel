@@ -33,6 +33,23 @@ export const WPS_DIALOG_RES_KEY = 'inkcraft.dialog.res.v1';
 export const WPS_EXPORT_REQ_KEY = 'inkcraft.export.req.v1';
 export const WPS_TOAST_KEY = 'inkcraft.toast.v1';
 export const WPS_TASKPANE_TAB_KEY = 'inkcraft.taskpane.tab.v1';
+export const WPS_CHART_PARAMS_REQ_KEY = 'inkcraft.chartparams.req.v1';
+export const WPS_CHART_PARAMS_RES_KEY = 'inkcraft.chartparams.res.v1';
+
+export interface WpsChartParamsRequest {
+  chartType: string;
+  defaultAuxMode: 'dedicatedSheet' | 'sameSheetRight';
+  defaultIncludeHiddenRows: boolean;
+  hasExistingManaged?: boolean;
+  existingGroupId?: string;
+}
+
+export interface WpsChartParamsResponse {
+  action: 'cancel' | 'create' | 'reedit' | 'delete';
+  auxMode: 'dedicatedSheet' | 'sameSheetRight';
+  includeHiddenRows: boolean;
+  params: Record<string, string | number | boolean>;
+}
 
 export type WpsTaskPaneTab = 'workbench' | 'settings' | 'about';
 
@@ -244,4 +261,14 @@ export function openWpsExportDialog(defaultPath: string): void {
   const payload = { defaultPath };
   writeBridgeItem(WPS_EXPORT_REQ_KEY, payload);
   showHtmlDialog('export-dialog.html', '墨语 · 导出图表', 470, 330, true);
+}
+
+export function openWpsChartParamsDialog(req: WpsChartParamsRequest, title: string): WpsChartParamsResponse | null {
+  writeBridgeItem(WPS_CHART_PARAMS_REQ_KEY, req);
+  removeBridgeItem(WPS_CHART_PARAMS_RES_KEY);
+  const opened = showHtmlDialog('chart-params.html', `墨语 · ${title}`, 520, req.hasExistingManaged ? 560 : 490, true);
+  if (!opened) return null;
+  const res = readBridgeItem<WpsChartParamsResponse>(WPS_CHART_PARAMS_RES_KEY);
+  removeBridgeItem(WPS_CHART_PARAMS_RES_KEY);
+  return res ?? null;
 }

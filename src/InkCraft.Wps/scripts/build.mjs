@@ -20,7 +20,8 @@ await esbuild.build({
     path.join(rootDir, 'src', 'settings.ts'),
     path.join(rootDir, 'src', 'about.ts'),
     path.join(rootDir, 'src', 'choiceDialog.ts'),
-    path.join(rootDir, 'src', 'exportDialog.ts')
+    path.join(rootDir, 'src', 'exportDialog.ts'),
+    path.join(rootDir, 'src', 'chartParams.ts')
   ],
   outdir: distDir,
   bundle: true,
@@ -38,7 +39,8 @@ for (const file of [
   'settings.html',
   'about.html',
   'choice-dialog.html',
-  'export-dialog.html'
+  'export-dialog.html',
+  'chart-params.html'
 ]) {
   fs.copyFileSync(path.join(rootDir, file), path.join(distDir, file));
 }

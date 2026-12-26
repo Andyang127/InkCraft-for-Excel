@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>墨语 · 图表参数配置</title>
+  <link rel="stylesheet" href="./winui3.css" />
+  <style>
+    body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    .dlg-body { flex: 1; overflow-y: auto; padding: 14px 16px; }
+    .reedit-banner { background: var(--winui-accent-tint); border: 1px solid #BFDDF6; border-radius: 6px; padding: 10px 12px; margin-bottom: 10px; }
+    .reedit-title { font-size: 12.5px; font-weight: 600; color: var(--winui-accent-pressed); }
+    .reedit-sub { font-size: 11px; color: var(--winui-text-secondary); margin: 3px 0 8px; }
+    .radio-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 12px; cursor: pointer; }
+    .dlg-footer { padding: 10px 16px; background: var(--winui-card); border-top: 1px solid var(--winui-border); display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+    .footer-right { display: flex; gap: 8px; margin-left: auto; }
+  </style>
+</head>
+<body>
+  <div class="dlg-body">
+    <div id="reeditBanner" class="reedit-banner hidden">
+      <div id="reeditTitle" class="reedit-title">检测到已选中的受控墨语图表</div>
+      <div class="reedit-sub">可基于原数据调整参数重绘/刷新，或按当前选区新建图表。</div>
+      <div style="display:flex;gap:14px;">
+        <label class="radio-row"><input type="radio" name="reeditAction" value="reedit" checked />按原数据重绘/刷新（推荐）</label>
+        <label class="radio-row"><input type="radio" name="reeditAction" value="create" />按当前选区新建</label>
+      </div>
+    </div>
+
+    <div class="winui-card" style="margin-bottom:10px;">
+      <div class="winui-card-title">1. 数据列映射契约</div>
+      <div id="mappingHint" style="font-size:12px;color:var(--winui-text-secondary);"></div>
+    </div>
+
+    <div id="paramsCard" class="winui-card" style="margin-bottom:10px;">
+      <div class="winui-card-title">2. 核心统计与图形参数</div>
+      <div id="dynamicParamsHost"></div>
+    </div>
+
+    <div class="winui-card">
+      <div class="winui-card-title">3. 辅助区与口径选项</div>
+      <div class="winui-field">
+        <label for="selAuxMode">辅助数据托管位置</label>
+        <select id="selAuxMode">
+          <option value="dedicatedSheet">独立 _InkCraft_Data 表（推荐，原表零侵入）</option>
+          <option value="sameSheetRight">当前表安全右侧留白区</option>
+        </select>
+      </div>
+      <label class="radio-row"><input id="chkHiddenRows" type="checkbox" />包含筛选隐藏行参与统计计算</label>
+    </div>
+  </div>
+
+  <div class="dlg-footer">
+    <button id="btnDeleteManaged" type="button" class="winui-btn danger hidden">安全删除整组 / 对象</button>
+    <div class="footer-right">
+      <button id="btnCancel" type="button" class="winui-btn">取消</button>
+      <button id="btnConfirm" type="button" class="winui-btn primary">确定并生成</button>
+    </div>
+  </div>
+
+  <script src="./chartParams.js"></script>
+</body>
+</html>

@@ -13,6 +13,7 @@ using InkCraft.Core.Diagnostics;
 using InkCraft.Core.Metadata;
 using InkCraft.Core.Native;
 using InkCraft.Core.Ribbon;
+using InkCraft.Core.Schemas;
 using InkCraft.Core.Wizard;
 using InkCraft.Excel.Dialogs;
 using InkCraft.Excel.Dynamic;
@@ -175,36 +176,78 @@ public sealed class InkCraftRibbon : ExcelRibbon
         var settings = _settingsStore.Load();
         ApplySettingsToRuntime(settings);
 
-        var includeMr = false;
-        if (string.Equals(chartType, "spc", StringComparison.OrdinalIgnoreCase))
+        // Check if user currently selected an existing managed chart of the same chartType (re-edit flow §4.3)
+        InkCraftMetadata? existingMeta = null;
+        try
         {
-            var spcChoice = WinUiDialogService.ShowChoiceCards(
-                "墨语 · 控制图 (SPC)",
-                "选择统计过程控制图模式",
-                "单值图（I 图）适合常规监控，附带 MR 副图可同时监控相邻波动幅度。",
-                new[]
-                {
-                    new WinUiChoiceOption { Key = "i", Title = "单值控制图（I 图）", Description = "生成标准单值控制图与 UCL / CL / LCL 警戒线及越界点标注。", Badge = "默认" },
-                    new WinUiChoiceOption { Key = "imr", Title = "单值-移动极差组合图（I-MR 图组）", Description = "同时附加 MR 移动极差副图，联合监控过程均值与离散波动。", Badge = "推荐" }
-                });
-            if (spcChoice == null) return;
-            includeMr = spcChoice == "imr";
+            dynamic probeApp = ExcelDnaUtil.Application;
+            if (TryGetEmbeddedChart((object)probeApp, out _, out _, out dynamic probeCo))
+            {
+                var m = TryExtractMeta((object)probeCo);
+                if (m != null && string.Equals(m.ChartType, chartType, StringComparison.OrdinalIgnoreCase))
+                    existingMeta = m;
+            }
+        }
+        catch { /* ignore */ }
+
+        var req = new CreateChartRequest
+        {
+            ChartType = chartType,
+            ThemeId = settings.DefaultThemeId,
+            CanvasPreset = settings.DefaultCanvasPreset,
+            AuxMode = settings.DefaultAuxMode,
+            IncludeHiddenRows = settings.IncludeHiddenRows,
+            ConfirmPerformanceLimit = prompt => WinUiDialogService.ShowConfirm(
+                "墨语 · 性能安全红线提醒",
+                "选区规模超过推荐性能红线",
+                prompt,
+                primaryText: "仍要继续",
+                secondaryText: "取消生成",
+                isDestructive: false)
+        };
+
+        var dialogAction = ChartParamDialogAction.CreateNew;
+        var schema = ChartSchemaCatalog.GetSchema(chartType);
+        if (schema != null && (existingMeta != null || ChartSchemaCatalog.HasInteractiveParams(chartType)))
+        {
+            var dlg = new ChartParamDialog(schema, settings, existingMeta);
+            if (dlg.ShowDialog() != true || dlg.Action == ChartParamDialogAction.Cancel) return;
+            dialogAction = dlg.Action;
+            dlg.ApplyToRequest(req);
         }
 
-        var stepMode = "step-after";
-        if (string.Equals(chartType, "step", StringComparison.OrdinalIgnoreCase))
+        if (dialogAction == ChartParamDialogAction.DeleteExisting)
         {
-            var chosen = WinUiDialogService.ShowChoiceCards(
-                "墨语 · 阶梯折线图",
-                "选择阶梯跳变方向",
-                "用于表示政策档位、阶梯电价、费率切换等离散阶段变化。",
-                new[]
-                {
-                    new WinUiChoiceOption { Key = "step-after", Title = "先平后跳（step-after / hv）", Description = "在下一节点到达前保持当前水平，到点垂直跳变。", Badge = "默认" },
-                    new WinUiChoiceOption { Key = "step-before", Title = "先跳后平（step-before / vh）", Description = "节点起点立即垂直跳变，并维持新水平至下一节点。" }
-                });
-            if (chosen == null) return;
-            stepMode = chosen;
+            var confirmDel = WinUiDialogService.ShowConfirm(
+                "墨语 · 安全删除",
+                "确认安全删除受控图表 / 整组？",
+                "将同步删除受控图表对象及关联辅助区，绝不影响无关用户图表。",
+                primaryText: "确认删除",
+                secondaryText: "取消",
+                isDestructive: true);
+            if (!confirmDel) return;
+            var delRes = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+            {
+                dynamic app = ExcelDnaUtil.Application;
+                if (!TryGetEmbeddedChart((object)app, out dynamic wb, out dynamic ws, out dynamic co))
+                    return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中嵌入式墨语图表。" };
+                return (EngineActionResult)ExcelChartRefreshEngine.DeleteManagedObjectOrGroup(wb, ws, co);
+            }, suspendHostUi: true);
+            ShowActionFeedback("安全删除", delRes, settings.SuccessFeedbackMode);
+            return;
+        }
+
+        if (dialogAction == ChartParamDialogAction.ReEditExisting)
+        {
+            var reRes = AddInEntry.Guard.Execute<EngineActionResult>(() =>
+            {
+                dynamic app = ExcelDnaUtil.Application;
+                if (!TryGetEmbeddedChart((object)app, out dynamic wb, out _, out dynamic co))
+                    return new EngineActionResult { Success = false, ErrorCode = "IC-E005", Message = "请先选中嵌入式墨语图表。" };
+                return (EngineActionResult)ExcelChartRefreshEngine.RefreshChart(wb, co);
+            }, suspendHostUi: true);
+            ShowActionFeedback("无损刷新重绘", reRes, settings.SuccessFeedbackMode);
+            return;
         }
 
         var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
@@ -217,24 +260,8 @@ public sealed class InkCraftRibbon : ExcelRibbon
             {
                 return new EngineActionResult { Success = false, ErrorCode = "IC-E001", Message = "请先打开工作簿并选中有效数据区域。" };
             }
-            var created = ExcelChartRefreshEngine.CreateFromSelection(wb, ws, sel, new CreateChartRequest
-            {
-                ChartType = chartType,
-                ThemeId = settings.DefaultThemeId,
-                CanvasPreset = settings.DefaultCanvasPreset,
-                AuxMode = settings.DefaultAuxMode,
-                IncludeMrChart = includeMr,
-                StepMode = stepMode,
-                IncludeHiddenRows = settings.IncludeHiddenRows,
-                ConfirmPerformanceLimit = prompt => WinUiDialogService.ShowConfirm(
-                    "墨语 · 性能安全红线提醒",
-                    "选区规模超过推荐性能红线",
-                    prompt,
-                    primaryText: "仍要继续",
-                    secondaryText: "取消生成",
-                    isDestructive: false)
-            });
-            if (created.Success && settings.HideDedicatedAuxSheet && string.Equals(settings.DefaultAuxMode, "dedicatedSheet", StringComparison.OrdinalIgnoreCase))
+            var created = ExcelChartRefreshEngine.CreateFromSelection(wb, ws, sel, req);
+            if (created.Success && settings.HideDedicatedAuxSheet && string.Equals(req.AuxMode, "dedicatedSheet", StringComparison.OrdinalIgnoreCase))
             {
                 TryHideAuxSheet(wb);
             }
@@ -826,13 +853,15 @@ public sealed class InkCraftRibbon : ExcelRibbon
                 {
                     return new EngineActionResult { Success = false, ErrorCode = "IC-E001", Message = "请先打开工作簿并选中至少 3 列数据区域（分类 + 多个指标）。" };
                 }
-                return ExcelDynamicInteractionService.CreateControlLinkedChart(
+                dynamic? co = TryGetEmbeddedChart((object)app, out dynamic _, out dynamic _, out dynamic foundCo) ? foundCo : null;
+                return (EngineActionResult)ExcelDynamicInteractionService.CreateControlLinkedChart(
                     wb,
                     ws,
                     sel,
                     settings.DefaultThemeId,
                     settings.DefaultCanvasPreset,
-                    "sameSheetRight");
+                    "sameSheetRight",
+                    co);
             }, suspendHostUi: true);
             ShowActionFeedback("控件联动", result, settings.SuccessFeedbackMode);
         });
@@ -852,6 +881,21 @@ public sealed class InkCraftRibbon : ExcelRibbon
                 });
             if (picked == null) return;
             var convertErrors = string.Equals(picked, "convert", StringComparison.OrdinalIgnoreCase);
+            var rebindChart = false;
+            try
+            {
+                dynamic probeApp = ExcelDnaUtil.Application;
+                if (TryGetEmbeddedChart((object)probeApp, out _, out _, out dynamic _))
+                {
+                    rebindChart = WinUiDialogService.ShowConfirm(
+                        "墨语 · 空值断点",
+                        "是否同步将当前图表切换至镜像数据源？",
+                        "确认后将把当前二维折线/散点图的数据源重定向至非破坏性 #N/A 镜像列（原表数据与公式仍零修改）；取消则仅生成镜像列不改动原图。",
+                        primaryText: "同步切换图表数据源",
+                        secondaryText: "仅生成镜像列");
+                }
+            }
+            catch { /* ignore */ }
 
             var result = AddInEntry.Guard.Execute<EngineActionResult>(() =>
             {
@@ -874,7 +918,7 @@ public sealed class InkCraftRibbon : ExcelRibbon
                     build = Convert.ToInt32(app.Build);
                 }
                 catch { /* ignore */ }
-                return (EngineActionResult)ExcelDynamicInteractionService.ApplyNaBreakMirror(wb, ws, sel, co, convertErrors, major, build);
+                return (EngineActionResult)ExcelDynamicInteractionService.ApplyNaBreakMirror(wb, ws, sel, co, convertErrors, major, build, rebindChart);
             }, suspendHostUi: true);
             ShowActionFeedback("空值断点", result, settings.SuccessFeedbackMode);
         });

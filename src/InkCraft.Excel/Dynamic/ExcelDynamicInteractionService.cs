@@ -65,10 +65,24 @@ public static class ExcelDynamicInteractionService
             var tableName = DynamicInteractionRules.BuildTableName(DateTime.Now.ToString("HHmmss"));
             try { lo.Name = tableName; } catch { /* keep Excel default TableN if name collides */ }
             var finalName = Convert.ToString(lo.Name) ?? tableName;
+
+            var rebound = false;
+            if (activeChartObj != null)
+            {
+                try
+                {
+                    activeChartObj.Chart.SetSourceData(lo.Range);
+                    rebound = true;
+                }
+                catch { /* preserve original chart if rebind unsupported */ }
+            }
+
             return new EngineActionResult
             {
                 Success = true,
-                Message = $"已成功将数据区转换为超级表「{finalName}」（{srcRect.Value.Rows} 行 × {srcRect.Value.Cols} 列），后续在底部追加数据将自动纳入图表范围。"
+                Message = rebound
+                    ? $"已将图表源数据转换为超级表「{finalName}」（{srcRect.Value.Rows} 行 × {srcRect.Value.Cols} 列）并自动重绑图表数据源。"
+                    : $"已成功将数据区转换为超级表「{finalName}」（{srcRect.Value.Rows} 行 × {srcRect.Value.Cols} 列），后续在底部追加数据将自动纳入图表范围。"
             };
         }
         catch (Exception ex)
@@ -140,14 +154,15 @@ public static class ExcelDynamicInteractionService
         dynamic? selectionRange,
         string themeId = "fluent_modern",
         string canvasPreset = "standard_report",
-        string auxMode = "sameSheetRight")
+        string auxMode = "sameSheetRight",
+        dynamic? activeChartObj = null)
     {
         if (IsSheetProtected((object)sheet))
         {
             return new EngineActionResult { Success = false, ErrorCode = ErrorCodes.WorksheetProtected, Message = "当前工作表处于保护状态，无法创建控件联动图表。" };
         }
 
-        dynamic? targetRange = ResolveTargetRange((object)wb, (object)sheet, selectionRange, null, out GridRect? srcRect);
+        dynamic? targetRange = ResolveTargetRange((object)wb, (object)sheet, selectionRange, activeChartObj, out GridRect? srcRect);
         if (targetRange is null || !srcRect.HasValue || srcRect.Value.Cols < 3 || srcRect.Value.Rows < 2)
         {
             return new EngineActionResult { Success = false, ErrorCode = ErrorCodes.EmptyOrInvalidSelection, Message = "控件联动至少需要 3 列（1 列分类 + 2 列及以上指标）且包含表头与数据行。" };
@@ -224,15 +239,31 @@ public static class ExcelDynamicInteractionService
             auxSheet.Cells[aux.StartRow + 2, aux.StartCol],
             auxSheet.Cells[aux.StartRow + 1 + dataRows, aux.StartCol + 1]].Formula = formulas;
 
+        dynamic dataRng = auxSheet.Range[
+            auxSheet.Cells[aux.StartRow + 1, aux.StartCol],
+            auxSheet.Cells[aux.StartRow + 1 + dataRows, aux.StartCol + 1]];
+
+        if (activeChartObj != null)
+        {
+            // Second entry (§5.5): bind dropdown proxy directly onto existing selected chart
+            try
+            {
+                activeChartObj.Chart.SetSourceData(dataRng, XlColumns);
+                return new EngineActionResult
+                {
+                    Success = true,
+                    Message = $"已为当前选中图表追加「控件联动」（支持 {plan.MetricNames.Count} 项指标切换）。点击单元格 {plan.ControlCellAddress} 右侧下拉箭头即可实时切换指标。"
+                };
+            }
+            catch { /* fall through to create a fresh linked chart safely */ }
+        }
+
         // Bind clean Fluent chart
         var occupied = CollectOccupiedRects(sheet);
         var slot = CanvasLayoutEngine.FindSlot(new CanvasRect(Math.Max(340.0, GetUsedRangeRightPt(sheet) + 18.0), 16, 480, 300), occupied, canvasPreset);
         dynamic chartObj = sheet.ChartObjects().Add(slot.LeftPt, slot.TopPt, slot.WidthPt, slot.HeightPt);
         dynamic ch = chartObj.Chart;
         var theme = ThemeRegistry.GetTheme(themeId);
-        dynamic dataRng = auxSheet.Range[
-            auxSheet.Cells[aux.StartRow + 1, aux.StartCol],
-            auxSheet.Cells[aux.StartRow + 1 + dataRows, aux.StartCol + 1]];
 
         ch.ChartType = XlColumnClustered;
         ch.SetSourceData(dataRng, XlColumns);
@@ -271,7 +302,8 @@ public static class ExcelDynamicInteractionService
         dynamic? activeChartObj,
         bool convertErrorsToNa,
         int hostMajorVersion = 16,
-        int hostBuildNumber = 0)
+        int hostBuildNumber = 0,
+        bool rebindActiveChart = false)
     {
         if (IsSheetProtected((object)sheet))
         {
@@ -347,15 +379,30 @@ public static class ExcelDynamicInteractionService
             sheet.Cells[aux.StartRow + 1, aux.StartCol],
             sheet.Cells[aux.StartRow + mirrorRows - 1, aux.StartCol + mirrorCols - 1]].Formula = formulaMatrix;
 
+        var rebound = false;
         if (activeChartObj != null)
         {
             try { activeChartObj.Chart.DisplayBlanksAs = XlNotPlotted; } catch { /* ignore */ }
+            if (rebindActiveChart)
+            {
+                try
+                {
+                    dynamic mirrorRng = sheet.Range[
+                        sheet.Cells[aux.StartRow, aux.StartCol],
+                        sheet.Cells[aux.StartRow + mirrorRows - 1, aux.StartCol + mirrorCols - 1]];
+                    activeChartObj.Chart.SetSourceData(mirrorRng, XlColumns);
+                    rebound = true;
+                }
+                catch { /* preserve original chart series on error */ }
+            }
         }
 
         var res = new EngineActionResult
         {
             Success = true,
-            Message = $"已在右侧安全留白区生成非破坏性空值断点镜像区（{aux.Address}，原数据与公式零修改）。"
+            Message = rebound
+                ? $"已在右侧安全留白区生成非破坏性空值断点镜像区（{aux.Address}）并将当前图表数据源切换至镜像列（原数据与公式零修改）。"
+                : $"已在右侧安全留白区生成非破坏性空值断点镜像区（{aux.Address}，原数据与公式零修改）。"
         };
         if (DynamicInteractionRules.NeedsExcel2016NaGapWarning(hostMajorVersion, hostBuildNumber))
         {
@@ -398,6 +445,39 @@ public static class ExcelDynamicInteractionService
                     {
                         resolvedRect = rect.Value;
                         return sheet.Range[sheet.Cells[rect.Value.StartRow, rect.Value.StartCol], sheet.Cells[rect.Value.EndRow, rect.Value.EndCol]];
+                    }
+                }
+            }
+            catch { /* ignore */ }
+
+            // Native chart fallback (§5.5): parse =SERIES(...) formula to locate contiguous source range
+            try
+            {
+                string formula = Convert.ToString(activeChartObj.Chart.SeriesCollection(1).Formula) ?? string.Empty;
+                if (DynamicInteractionRules.TryParseSeriesSourceRange(formula, out var srcSheetName, out var a1))
+                {
+                    dynamic wb = wbObj;
+                    dynamic? srcWs = null;
+                    var wsCount = Convert.ToInt32(wb.Worksheets.Count);
+                    for (var i = 1; i <= wsCount; i++)
+                    {
+                        dynamic cand = wb.Worksheets[i];
+                        if (string.Equals(Convert.ToString(cand.Name), srcSheetName, StringComparison.OrdinalIgnoreCase))
+                        {
+                            srcWs = cand;
+                            break;
+                        }
+                    }
+                    if (srcWs != null)
+                    {
+                        dynamic curRegion = srcWs.Range[a1].CurrentRegion;
+                        string? crAddr = Convert.ToString(curRegion.Address);
+                        var rect = ExcelTransactionalAuxManager.ParseA1Rect(crAddr);
+                        if (rect.HasValue)
+                        {
+                            resolvedRect = rect.Value;
+                            return curRegion;
+                        }
                     }
                 }
             }

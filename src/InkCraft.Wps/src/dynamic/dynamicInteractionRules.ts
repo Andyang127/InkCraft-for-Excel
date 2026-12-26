@@ -40,6 +40,18 @@ export function quoteSheetName(sheetName: string): string {
   return `'${escaped}'`;
 }
 
+export function tryParseSeriesSourceRange(seriesFormula?: string | null): { sheetName: string; a1Range: string } | null {
+  if (!seriesFormula) return null;
+  const re = /(?:'((?:[^']|'')+)'|([A-Za-z0-9_\u4e00-\u9fa5]+))!(\$?[A-Za-z]+\$?\d+:\$?[A-Za-z]+\$?\d+)/g;
+  let last: RegExpExecArray | null = null;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(seriesFormula)) !== null) last = m;
+  if (!last) return null;
+  const sheetName = last[1] ? last[1].replace(/''/g, "'") : last[2];
+  const a1Range = last[3];
+  return sheetName && a1Range ? { sheetName, a1Range } : null;
+}
+
 export function columnIndexToLetter(colIndex: number): string {
   let n = Math.max(1, Math.floor(colIndex));
   let result = '';
