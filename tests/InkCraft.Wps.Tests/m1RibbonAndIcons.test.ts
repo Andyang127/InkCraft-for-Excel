@@ -7,9 +7,9 @@ import { isRibbonControlVisible } from '../../src/InkCraft.Wps/src/ribbonVisibil
 
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
-describe('M2 Ribbon Activation, UX Order, Professional Copy & 31-Icon Light Fluent Pack', () => {
-  it('activates M2 milestone with UX-ordered professional labels and zero forbidden copy', () => {
-    expect(ribbonConfig.activeMilestone).toBe('M2');
+describe('M3 Ribbon Activation (v0.1.0), UX Order, Professional Copy & 35-Icon Light Fluent Pack', () => {
+  it('activates M3 milestone (all 6 groups) with UX-ordered professional labels and zero forbidden copy', () => {
+    expect(ribbonConfig.activeMilestone).toBe('M3');
     const configRaw = fs.readFileSync(path.join(REPO_ROOT, 'shared', 'rules', 'ribbon-config.json'), 'utf8');
     const excelXml = fs.readFileSync(path.join(REPO_ROOT, 'src', 'InkCraft.Excel', 'Ribbon', 'Ribbon.xml'), 'utf8');
     const wpsXml = fs.readFileSync(path.join(REPO_ROOT, 'src', 'InkCraft.Wps', 'ribbon.xml'), 'utf8');
@@ -83,29 +83,25 @@ describe('M2 Ribbon Activation, UX Order, Professional Copy & 31-Icon Light Flue
       'ic_btn_theme',
       'ic_btn_unit_scale',
       'ic_btn_restore_style',
+      'ic_grp_dynamic',
+      'ic_btn_bind_table',
+      'ic_btn_dyn_name',
+      'ic_btn_ctrl_link',
+      'ic_btn_na_break',
       'ic_grp_delivery',
       'ic_btn_export',
       'ic_btn_wizard',
       'ic_btn_settings',
       'ic_btn_about'
     ]) {
-      expect(isRibbonControlVisible(ribbonConfig, id), `${id} should be visible in M2`).toBe(true);
+      expect(isRibbonControlVisible(ribbonConfig, id), `${id} should be visible in M3`).toBe(true);
     }
 
-    // Hidden M3 controls (no gray placeholders!) & removed stale PoC controls
-    for (const id of [
-      'ic_grp_dynamic',
-      'ic_btn_bind_table',
-      'ic_btn_dyn_name',
-      'ic_btn_ctrl_link',
-      'ic_btn_na_break',
-      'ic_btn_audit_pane'
-    ]) {
-      expect(isRibbonControlVisible(ribbonConfig, id), `${id} should be hidden in M2`).toBe(false);
-    }
+    // Legacy duplicate audit pane button stays excluded so only unified 「墨语工作台」 is shown
+    expect(isRibbonControlVisible(ribbonConfig, 'ic_btn_audit_pane'), 'ic_btn_audit_pane should remain excluded').toBe(false);
   });
 
-  it('ships valid multi-size inkcraft.ico and binds all >= 31 WPS M2 ribbon controls via getImage="GetImage" -> images/*.png', async () => {
+  it('ships valid multi-size inkcraft.ico and binds all >= 35 WPS M3 ribbon controls via getImage="GetImage" -> images/*.png', async () => {
     const icoPath = path.join(REPO_ROOT, 'shared', 'assets', 'inkcraft.ico');
     expect(fs.existsSync(icoPath), 'shared/assets/inkcraft.ico missing').toBe(true);
     const icoBytes = fs.readFileSync(icoPath);
@@ -121,7 +117,7 @@ describe('M2 Ribbon Activation, UX Order, Professional Copy & 31-Icon Light Flue
     const getImageMatches = Array.from(xml.matchAll(/<(?:button|menu)\s+[^>]*id="([^"]+)"[^>]*getImage="GetImage"/g)).map(
       (m) => m[1]
     );
-    expect(getImageMatches.length).toBeGreaterThanOrEqual(31);
+    expect(getImageMatches.length).toBeGreaterThanOrEqual(35);
 
     const { resolveWpsControlImage } = await import('../../src/InkCraft.Wps/src/ribbonIcons');
     for (const ctrlId of getImageMatches) {

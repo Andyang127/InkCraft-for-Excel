@@ -8,7 +8,9 @@ import {
 import { applyWpsOneClickPolish } from './engine/wpsChartAudit';
 import {
   checkWpsChartDirty,
+  clearWpsRangeVisual,
   createWpsChartFromSelection,
+  deleteWpsManagedObjectOrGroup,
   refreshWpsChart,
   type CreateChartRequest
 } from './engine/wpsChartRefreshEngine';
@@ -106,7 +108,7 @@ function buildDiagnosticsText(): string {
   const version = getWpsApp()?.Version ?? 'unknown';
   const { settings, storageBackend } = loadWpsSettings(getSettingsContext());
   return [
-    'Plugin: InkCraft v0.1.0-m2',
+    'Plugin: InkCraft v0.1.0',
     `Host: WPS 表格 ${version}`,
     `SettingsStore: ${storageBackend}`,
     `Theme: ${settings.defaultThemeId} | Aux: ${settings.defaultAuxMode} | Font: ${settings.defaultFontFamily}`,
@@ -167,6 +169,11 @@ function renderState(state: TaskPaneViewState, elapsedMs: number): void {
     const presetSel = document.getElementById('selPresetEdit') as HTMLSelectElement | null;
     if (themeSel && state.meta.themeId) themeSel.value = normalizeThemeId(state.meta.themeId);
     if (presetSel && state.meta.canvasPreset) presetSel.value = state.meta.canvasPreset;
+    const delBtn = document.getElementById('btnDeleteManaged');
+    if (delBtn) {
+      delBtn.textContent = state.meta.groupId ? '安全删除整组图表（含辅助区）' : '安全删除当前受控图表';
+    }
+    document.getElementById('deleteManagedConfirm')?.classList.add('hidden');
     const banner = document.getElementById('dirtyBanner');
     if (banner) {
       banner.textContent = '点击「检测源数据变更」或直接一键刷新';
@@ -190,16 +197,49 @@ function renderState(state: TaskPaneViewState, elapsedMs: number): void {
   }
 }
 
+function collectRangeVisualNames(app: any): string[] {
+  const names: string[] = [];
+  try {
+    const wb = app?.ActiveWorkbook;
+    const count = Number(wb?.Names?.Count ?? 0);
+    for (let i = 1; i <= count; i++) {
+      const nm = typeof wb.Names.Item === 'function' ? wb.Names.Item(i) : wb.Names(i);
+      const n = String(nm?.Name ?? '');
+      if (n.toLowerCase().startsWith('_inkcraft_range_')) names.push(n);
+    }
+  } catch { /* ignore */ }
+  return names;
+}
+
+function renderRangeVisualPanel(names: string[]): void {
+  toggleSection('panelRangeVisual', names.length > 0);
+  const sel = document.getElementById('selRangeVisual') as HTMLSelectElement | null;
+  if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = '';
+  for (const n of names) {
+    const opt = document.createElement('option');
+    opt.value = n;
+    opt.textContent = n;
+    sel.appendChild(opt);
+  }
+  if (prev && names.includes(prev)) sel.value = prev;
+  if (names.length === 0) document.getElementById('clearRangeConfirm')?.classList.add('hidden');
+}
+
 function syncPassive(force = false): void {
   pollExternalSignals();
   const app = getWpsApp();
   if (!app) return;
   const t0 = performance.now();
   const state = resolveTaskPaneViewState(app as any);
+  const rvNames = collectRangeVisualNames(app);
+  const combinedSig = `${state.signature}|rv:${rvNames.join(',')}`;
   const elapsed = Math.round(performance.now() - t0);
-  if (force || state.signature !== lastSignature) {
-    lastSignature = state.signature;
+  if (force || combinedSig !== lastSignature) {
+    lastSignature = combinedSig;
     renderState(state, elapsed);
+    renderRangeVisualPanel(rvNames);
   }
 }
 
@@ -490,6 +530,48 @@ window.addEventListener('DOMContentLoaded', () => {
       const msg = '已完成原生图表 6 项出版级精修（已保存撤销快照）。';
       setFeedback(msg);
       showInPaneToast('墨语 · 样式提纯', msg);
+      syncPassive(true);
+    })
+  );
+
+  const deleteBar = document.getElementById('deleteManagedConfirm');
+  document.getElementById('btnDeleteManaged')?.addEventListener('click', () => deleteBar?.classList.remove('hidden'));
+  document.getElementById('btnDeleteManagedCancel')?.addEventListener('click', () => deleteBar?.classList.add('hidden'));
+  document.getElementById('btnDeleteManagedOk')?.addEventListener('click', () =>
+    withWriteLock(() => {
+      deleteBar?.classList.add('hidden');
+      const app = getWpsApp();
+      const wb = app?.ActiveWorkbook;
+      const ws = app?.ActiveSheet;
+      const co = getEmbeddedChartObject(app);
+      if (!wb || !ws || !co) {
+        setFeedback('[IC-E005] 请先选中嵌入式墨语图表。', true);
+        return;
+      }
+      const res = deleteWpsManagedObjectOrGroup(wb, ws, co);
+      setFeedback(res.success ? res.message : `[${res.errorCode}] ${res.message}`, !res.success);
+      if (res.success) showInPaneToast('墨语 · 安全删除', res.message);
+      syncPassive(true);
+    })
+  );
+
+  const clearRangeBar = document.getElementById('clearRangeConfirm');
+  document.getElementById('btnClearRangeVisual')?.addEventListener('click', () => clearRangeBar?.classList.remove('hidden'));
+  document.getElementById('btnClearRangeCancel')?.addEventListener('click', () => clearRangeBar?.classList.add('hidden'));
+  document.getElementById('btnClearRangeOk')?.addEventListener('click', () =>
+    withWriteLock(() => {
+      clearRangeBar?.classList.add('hidden');
+      const app = getWpsApp();
+      const wb = app?.ActiveWorkbook;
+      const sel = document.getElementById('selRangeVisual') as HTMLSelectElement | null;
+      const rangeName = sel?.value ?? '';
+      if (!wb || !rangeName) {
+        setFeedback('[IC-E005] 未选择可清除的受控区域微图。', true);
+        return;
+      }
+      const res = clearWpsRangeVisual(wb, rangeName);
+      setFeedback(res.success ? res.message : `[${res.errorCode}] ${res.message}`, !res.success);
+      if (res.success) showInPaneToast('墨语 · 整区清除', res.message);
       syncPassive(true);
     })
   );

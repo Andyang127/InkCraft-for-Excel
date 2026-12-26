@@ -26,7 +26,7 @@
             </Grid.RowDefinitions>
 
             <!-- Frameless Integrated TitleBar -->
-            <ui:WinUiTitleBar Grid.Row="0" TitleText="墨语 · 插件设置中心" SubtitleText="v0.1.0-m2" CloseRequested="OnCloseClick" />
+            <ui:WinUiTitleBar Grid.Row="0" TitleText="墨语 · 插件设置中心" SubtitleText="v0.1.0" CloseRequested="OnCloseClick" />
 
             <!-- Main NavigationView + Content Area -->
             <Grid Grid.Row="1" Margin="14,6,14,12">
@@ -328,7 +328,7 @@
                                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                             <TextBlock Text="墨语 · InkCraft" Style="{StaticResource WinUiTitleText}" FontSize="18" />
                                             <Border Background="{StaticResource WinUiAccentTintBrush}" CornerRadius="9" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center">
-                                                <TextBlock Text="v0.1.0-m2" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource WinUiAccentPressedBrush}" />
+                                                <TextBlock Text="v0.1.0" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource WinUiAccentPressedBrush}" />
                                             </Border>
                                             <Border Background="{StaticResource WinUiSuccessBgBrush}" CornerRadius="9" Padding="8,2" Margin="6,0,0,0" VerticalAlignment="Center">
                                                 <TextBlock Text="MIT 开源" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource WinUiSuccessTextBrush}" />

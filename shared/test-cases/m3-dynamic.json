@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "dynamicNameCases": [
+    {
+      "name": "numericColumnBasic",
+      "sheetName": "销售数据",
+      "startRow": 2,
+      "colIndex": 2,
+      "isNumeric": true,
+      "id": "20261226",
+      "expectedName": "_InkCraft_Dyn_20261226_B",
+      "expectedFormula": "='销售数据'!$B$2:INDEX('销售数据'!$B$2:$B$1048576,MATCH(9E+307,'销售数据'!$B$2:$B$1048576))"
+    },
+    {
+      "name": "textColumnWithSingleQuoteSheet",
+      "sheetName": "Q1 '核心' 表",
+      "startRow": 3,
+      "colIndex": 1,
+      "isNumeric": false,
+      "id": "A1",
+      "expectedName": "_InkCraft_Dyn_A1_A",
+      "expectedFormula": "='Q1 ''核心'' 表'!$A$3:INDEX('Q1 ''核心'' 表'!$A$3:$A$1048576,MATCH(REPT(\"z\",255),'Q1 ''核心'' 表'!$A$3:$A$1048576))"
+    }
+  ],
+  "naBreakEligibility": [
+    { "xlChartType": 4, "is3D": false, "expectedEligible": true, "label": "xlLine" },
+    { "xlChartType": 65, "is3D": false, "expectedEligible": true, "label": "xlLineMarkers" },
+    { "xlChartType": -4169, "is3D": false, "expectedEligible": true, "label": "xlXYScatter" },
+    { "xlChartType": 72, "is3D": false, "expectedEligible": true, "label": "xlXYScatterSmooth" },
+    { "xlChartType": 74, "is3D": false, "expectedEligible": true, "label": "xlXYScatterLines" },
+    { "xlChartType": 75, "is3D": false, "expectedEligible": true, "label": "xlXYScatterLinesNoMarkers" },
+    { "xlChartType": 51, "is3D": false, "expectedEligible": false, "label": "xlColumnClustered" },
+    { "xlChartType": 52, "is3D": false, "expectedEligible": false, "label": "xlColumnStacked" },
+    { "xlChartType": 57, "is3D": false, "expectedEligible": false, "label": "xlBarClustered" },
+    { "xlChartType": 63, "is3D": false, "expectedEligible": false, "label": "xlLineStacked" },
+    { "xlChartType": 5, "is3D": false, "expectedEligible": false, "label": "xlPie" },
+    { "xlChartType": -4101, "is3D": true, "expectedEligible": false, "label": "xl3DLine" }
+  ],
+  "naMirrorFormulas": [
+    {
+      "sourceCellRef": "'销售数据'!B2",
+      "convertErrorsToNa": false,
+      "expected": "=IF(ISERROR('销售数据'!B2),'销售数据'!B2,IF(OR(ISBLANK('销售数据'!B2),'销售数据'!B2=\"\"),NA(),'销售数据'!B2))"
+    },
+    {
+      "sourceCellRef": "'销售数据'!B2",
+      "convertErrorsToNa": true,
+      "expected": "=IF(ISERROR('销售数据'!B2),NA(),IF(OR(ISBLANK('销售数据'!B2),'销售数据'!B2=\"\"),NA(),'销售数据'!B2))"
+    }
+  ]
+}

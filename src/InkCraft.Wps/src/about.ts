@@ -7,7 +7,7 @@ function initAbout(): void {
   const { settings, storageBackend } = loadWpsSettings();
 
   const diag = [
-    'Plugin: InkCraft v0.1.0-m2',
+    'Plugin: InkCraft v0.1.0',
     `Host: WPS 表格 ${version}`,
     `SettingsStore: ${storageBackend}`,
     `Theme: ${settings.defaultThemeId} | Aux: ${settings.defaultAuxMode} | DPI: ${settings.defaultExportDpi}`,

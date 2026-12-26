@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -80,6 +81,9 @@ public static class PocTaskPaneHost
         // Important #10: Probe app.Ready first so COM busy (edit mode) bubbles cleanly to HostCallGuard instead of resetting pane to 'empty'
         _ = app.Ready;
 
+        var rangeNames = CollectRangeVisualNames(app);
+        var rvSig = string.Join(",", rangeNames);
+
         dynamic? activeChart = null;
         try { activeChart = app.ActiveChart; } catch (Exception ex) when (!HostCallGuard.IsBusyException(ex)) { /* no active chart */ }
 
@@ -106,7 +110,8 @@ public static class PocTaskPaneHost
                     Title = $"墨语图表 · {meta.ChartType}",
                     Summary = $"源区：{meta.SourceSheet?.Name}!{meta.SourceRange}\n模式：{meta.RefreshMode}",
                     Metadata = meta,
-                    Signature = $"ic|{meta.Id}|{meta.ThemeId}|{meta.CanvasPreset}|{meta.SourceFingerprint}"
+                    RangeVisualNames = rangeNames,
+                    Signature = $"ic|{meta.Id}|{meta.ThemeId}|{meta.CanvasPreset}|{meta.SourceFingerprint}|{rvSig}"
                 };
             }
 
@@ -118,7 +123,8 @@ public static class PocTaskPaneHost
                 Title = $"原生图表 · 通过 {report.PassCount} / 6 项规范",
                 Summary = $"名称：{chartName}",
                 AuditText = lines,
-                Signature = $"nat|{chartName}|{report.PassCount}"
+                RangeVisualNames = rangeNames,
+                Signature = $"nat|{chartName}|{report.PassCount}|{rvSig}"
             };
         }
 
@@ -137,7 +143,8 @@ public static class PocTaskPaneHost
                     Mode = "range",
                     Title = $"数据选区 · {sheet}",
                     Summary = $"区域：{addr}（{rows} 行 × {cols} 列）",
-                    Signature = $"rng|{sheet}|{addr}|{rows}x{cols}"
+                    RangeVisualNames = rangeNames,
+                    Signature = $"rng|{sheet}|{addr}|{rows}x{cols}|{rvSig}"
                 };
             }
             catch (Exception ex) when (!HostCallGuard.IsBusyException(ex)) { /* non-range selection */ }
@@ -148,8 +155,31 @@ public static class PocTaskPaneHost
             Mode = "empty",
             Title = "等待选区或图表切换...",
             Summary = "请选中数据区域或任意图表对象",
-            Signature = "empty"
+            RangeVisualNames = rangeNames,
+            Signature = $"empty|{rvSig}"
         };
+    }
+
+    private static List<string> CollectRangeVisualNames(dynamic app)
+    {
+        var list = new List<string>();
+        try
+        {
+            dynamic? wb = app.ActiveWorkbook;
+            if (wb is null) return list;
+            var count = Convert.ToInt32(wb.Names.Count);
+            for (var i = 1; i <= count; i++)
+            {
+                dynamic nm = wb.Names.Item(i);
+                var name = Convert.ToString(nm.Name) ?? string.Empty;
+                if (name.StartsWith("_InkCraft_Range_", StringComparison.OrdinalIgnoreCase))
+                {
+                    list.Add(name);
+                }
+            }
+        }
+        catch { /* ignore */ }
+        return list;
     }
 
     public static void RefreshPassive(bool force = false)

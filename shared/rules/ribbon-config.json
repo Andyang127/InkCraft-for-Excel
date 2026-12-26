@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "tabId": "ic_tab_main",
   "tabLabel": "墨语",
-  "activeMilestone": "M2",
-  "excludedControlIds": [],
+  "activeMilestone": "M3",
+  "excludedControlIds": ["ic_btn_audit_pane"],
   "groups": [
     {
       "id": "ic_grp_native",

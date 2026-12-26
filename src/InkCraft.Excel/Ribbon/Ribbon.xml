@@ -43,6 +43,13 @@
           <button id="ic_btn_restore_style" label="撤销样式" size="large" getImage="GetButtonImage" onAction="OnRestoreStyle" getVisible="GetVisible" screentip="撤销最近一次样式或增强修改" supertip="【定位】从跨表隔离 20 槽位回滚快照恢复图表或整组图表至修改前状态（涵盖提纯、换肤、量级缩写与全部原生增强）。" />
         </group>
 
+        <group id="ic_grp_dynamic" label="动态交互" getVisible="GetVisible">
+          <button id="ic_btn_bind_table" label="绑定超表" size="large" getImage="GetButtonImage" onAction="OnBindTable" getVisible="GetVisible" screentip="转换为超级表（智能表）自动扩展" supertip="【定位】将选中的连续数据区转换为原生超级表 (ListObject) 或复用已有超表，新增数据行时墨语图表自动扩展联动。&#xA;【规范保障】前置拦截工作表保护与合并单元格。" />
+          <button id="ic_btn_dyn_name" label="动态名称" size="large" getImage="GetButtonImage" onAction="OnDynamicName" getVisible="GetVisible" screentip="非易失 INDEX+MATCH 动态名称" supertip="【定位】按列数据类型自动生成基于 INDEX+MATCH 的非易失工作表级动态名称，绝不使用易失 OFFSET，新增行自动扩展。" />
+          <button id="ic_btn_ctrl_link" label="控件联动" size="large" getImage="GetButtonImage" onAction="OnControlLink" getVisible="GetVisible" screentip="下拉列表驱动多指标图表联动" supertip="【定位】使用全宿主原生数据验证下拉列表与 INDEX+MATCH 实时公式，点击下拉箭头即可在同一图表内实时切换多个业务指标。" />
+          <button id="ic_btn_na_break" label="空值断点" size="large" getImage="GetButtonImage" onAction="OnNaBreak" getVisible="GetVisible" screentip="非破坏性 #N/A 镜像防折线跌零" supertip="【定位】在安全留白区生成 IF(ISERROR/ISBLANK) 镜像列将空值转为 NA()，防止二维折线图/散点图遇空单元格骤降为零。&#xA;【规范保障】零修改用户原始数据与公式，可选保留原有公式错误值。" />
+        </group>
+
         <group id="ic_grp_delivery" label="交付与关于" getVisible="GetVisible">
           <button id="ic_btn_export" label="导出图片" size="large" getImage="GetButtonImage" onAction="OnExportImage" getVisible="GetVisible" screentip="出版级高清 PNG / 无损矢量 EMF 导出" supertip="【定位】通过无损矢量管线导出 150 / 300 / 600 DPI 高清 PNG 或 EMF，支持图表组按原布局无缝拼接，不改变原图尺寸。" />
           <button id="ic_btn_wizard" label="选型向导" size="large" getImage="GetButtonImage" onAction="OnOpenWizard" getVisible="GetVisible" screentip="智能图表选型向导" supertip="【定位】按 7 大分析目的快速检索与匹配最佳图表，自动感知当前选区列结构，提供数据结构预览与示例数据一键插入。" />

@@ -15,7 +15,7 @@
             <DockPanel Margin="0,0,0,2">
                 <TextBlock Text="墨语工作台" Style="{StaticResource WinUiTitleText}" />
                 <Border Background="{StaticResource WinUiAccentTintBrush}" CornerRadius="9" Padding="7,1.5" HorizontalAlignment="Right" VerticalAlignment="Center">
-                    <TextBlock Text="v0.1.0-m2" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource WinUiAccentPressedBrush}" />
+                    <TextBlock Text="v0.1.0" FontSize="10.5" FontWeight="SemiBold" Foreground="{StaticResource WinUiAccentPressedBrush}" />
                 </Border>
             </DockPanel>
             <TextBlock Text="出版级图表生成 · 智能联动刷新 · 规范自检" Style="{StaticResource WinUiCaptionText}" Margin="0,0,0,12" />
@@ -115,7 +115,9 @@
 
                     <Button Content="一键无损刷新（自动适配增删行）" Style="{StaticResource WinUiPrimaryButton}" Margin="0,0,0,8" Click="OnRefreshInkCraftChartClick" />
                     <Button Content="应用主题与画布尺寸" Style="{StaticResource WinUiSecondaryButton}" Margin="0,0,0,8" Click="OnRestyleInkCraftChartClick" />
-                    <Button Content="检测源数据变更" Style="{StaticResource WinUiSecondaryButton}" Click="OnCheckDirtyClick" />
+                    <Button Content="检测源数据变更" Style="{StaticResource WinUiSecondaryButton}" Margin="0,0,0,10" Click="OnCheckDirtyClick" />
+                    <Border Height="1" Background="{StaticResource WinUiBorderBrush}" Margin="0,0,0,10" />
+                    <Button x:Name="DeleteManagedButton" Content="安全删除当前受控图表" Style="{StaticResource WinUiDangerButton}" Click="OnDeleteManagedChartClick" />
                 </StackPanel>
             </Border>
 
@@ -133,6 +135,16 @@
                     </ComboBox>
 
                     <Button Content="一键样式提纯" Style="{StaticResource WinUiPrimaryButton}" Click="OnPolishNativeChartClick" />
+                </StackPanel>
+            </Border>
+
+            <!-- Mode 4: Managed RangeVisual (Waffle) Safe Cleanup -->
+            <Border x:Name="RangeVisualPanel" Visibility="Collapsed" Style="{StaticResource WinUiCardBorder}" Margin="0,0,0,10">
+                <StackPanel>
+                    <TextBlock Text="受控区域微图管理（华夫饼）" Style="{StaticResource WinUiSectionText}" Margin="0,0,0,6" />
+                    <TextBlock Text="检测到当前工作簿中的受控区域微图，可整区安全清除（含条件格式与命名区域）。" TextWrapping="Wrap" Style="{StaticResource WinUiCaptionText}" Margin="0,0,0,8" />
+                    <ComboBox x:Name="RangeVisualCombo" Margin="0,0,0,10" />
+                    <Button Content="整区安全清除微图" Style="{StaticResource WinUiDangerButton}" Click="OnClearRangeVisualClick" />
                 </StackPanel>
             </Border>
 
