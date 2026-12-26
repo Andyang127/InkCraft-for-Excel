@@ -9,7 +9,7 @@
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         ResizeMode="NoResize"
-        Background="{StaticResource WinUiCanvasBrush}">
+        Background="{DynamicResource WinUiCanvasBrush}">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -21,7 +21,7 @@
     <Border x:Name="RootChromeBorder"
             BorderBrush="{StaticResource WinUiBorderHoverBrush}"
             BorderThickness="1"
-            Background="{StaticResource WinUiCanvasBrush}">
+            Background="{DynamicResource WinUiCanvasBrush}">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />

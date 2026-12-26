@@ -1,7 +1,7 @@
 ---
 title: Excel (2016–365) 与 WPS 表格全量图表及数据可视化知识库
-version: 1.1 (与 InkCraft v0.1.0-draft-r7 规格对齐版)
-status: 规划基线（与 InkCraft 规格书同步，待 PoC-1~9 完成并锁定降级/门禁清单后冻结）
+version: 1.1 (与 InkCraft v0.1.0 冻结基线对齐版)
+status: 冻结基线 v0.1.0（已随 InkCraft v0.1.0 全量落地验证）
 tags: [Excel, WPS, 数据可视化, 图表选型, 知识库, InkCraft]
 ---
 
