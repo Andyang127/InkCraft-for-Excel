@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "chartType": "panel",
+  "title": "小倍数面板图",
+  "mappingHint": "宽表：首列公共 X + 2–20 列同量纲 Y 序列",
+  "fields": [
+    {
+      "key": "panelSubtype",
+      "title": "子图基础类型",
+      "type": "string",
+      "default": "line",
+      "enum": [
+        "line",
+        "column",
+        "area"
+      ],
+      "enumLabels": [
+        "折线图（默认）",
+        "簇状柱形图",
+        "堆积面积图"
+      ],
+      "x-ui-section": "params",
+      "x-ui-control": "radioGroup"
+    },
+    {
+      "key": "panelColumns",
+      "title": "每行子图列数（0 为自动 min(3, ⌈√k⌉)）",
+      "type": "number",
+      "default": 0,
+      "x-ui-section": "params",
+      "x-ui-control": "number"
+    },
+    {
+      "key": "auxMode",
+      "title": "辅助数据托管位置",
+      "type": "string",
+      "default": "dedicatedSheet",
+      "enum": [
+        "dedicatedSheet",
+        "sameSheetRight"
+      ],
+      "enumLabels": [
+        "独立 _InkCraft_Data 表（推荐，原表零侵入）",
+        "当前表右侧安全留白区"
+      ],
+      "x-ui-section": "options",
+      "x-ui-control": "select"
+    },
+    {
+      "key": "includeHiddenRows",
+      "title": "包含筛选隐藏行",
+      "type": "boolean",
+      "default": false,
+      "x-ui-section": "options",
+      "x-ui-control": "checkbox"
+    }
+  ]
+}

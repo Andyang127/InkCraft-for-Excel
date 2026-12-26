@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "chartType": "step",
+  "title": "阶梯折线图",
+  "mappingHint": "2 列：有序 X（时间/档位）+ 数值 Y",
+  "fields": [
+    {
+      "key": "stepMode",
+      "title": "阶梯跳变方向",
+      "type": "string",
+      "default": "step-after",
+      "enum": [
+        "step-after",
+        "step-before"
+      ],
+      "enumLabels": [
+        "先平后跳（step-after / hv，默认）",
+        "先跳后平（step-before / vh）"
+      ],
+      "x-ui-section": "params",
+      "x-ui-control": "radioGroup"
+    },
+    {
+      "key": "auxMode",
+      "title": "辅助数据托管位置",
+      "type": "string",
+      "default": "dedicatedSheet",
+      "enum": [
+        "dedicatedSheet",
+        "sameSheetRight"
+      ],
+      "enumLabels": [
+        "独立 _InkCraft_Data 表（推荐，原表零侵入）",
+        "当前表右侧安全留白区"
+      ],
+      "x-ui-section": "options",
+      "x-ui-control": "select"
+    },
+    {
+      "key": "includeHiddenRows",
+      "title": "包含筛选隐藏行",
+      "type": "boolean",
+      "default": false,
+      "x-ui-section": "options",
+      "x-ui-control": "checkbox"
+    }
+  ]
+}

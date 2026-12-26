@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "rules": [
+    {
+      "id": "rule_1_title_conclusion",
+      "order": 1,
+      "name": "结论前置的标题",
+      "category": "manualAdvice",
+      "placeholderTitles": ["图表标题", "Chart Title", "标题", "Title", "ChartTitle"],
+      "suggestion": "建议使用结论式主标题（例如「2026 年华东区营收同比增长 24%，领跑全国」），绝不自动覆盖用户已有标题。"
+    },
+    {
+      "id": "rule_2_data_ink_denoise",
+      "order": 2,
+      "name": "最大化数据墨水比（去噪）",
+      "category": "autoFix",
+      "gridlineHex": "#E5E5E5",
+      "gridlineWidthPt": 0.75,
+      "removeOuterBorder": true
+    },
+    {
+      "id": "rule_3_semantic_color",
+      "order": 3,
+      "name": "色彩克制与语义化",
+      "category": "autoFix",
+      "defaultThemeId": "fluent_modern",
+      "protectAuxRoles": ["transparentSpacer", "thresholdBand", "referenceLine", "outlier", "labelHelper"]
+    },
+    {
+      "id": "rule_4_direct_label",
+      "order": 4,
+      "name": "直接标注优于图例",
+      "category": "semiAuto",
+      "maxNonAuxSeries": 3,
+      "eligibleChartFamilies": ["line", "column_clustered", "bar_clustered"],
+      "excludedChartFamilies": ["area", "area_stacked"]
+    },
+    {
+      "id": "rule_5_number_scale",
+      "order": 5,
+      "name": "数字格式化减负",
+      "category": "autoFix",
+      "largeAxisThreshold": 10000,
+      "losslessFormats": ["K", "M"],
+      "wanMode": "scaledHelperColumnCopy"
+    },
+    {
+      "id": "rule_6_export_delivery",
+      "order": 6,
+      "name": "跨端交付防变形",
+      "category": "deliveryEntry",
+      "recommendedDpi": 300,
+      "recommendedFormats": ["PNG", "EMF"]
+    }
+  ]
+}

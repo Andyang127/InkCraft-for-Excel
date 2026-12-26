@@ -1,0 +1,44 @@
+墨语 · InkCraft — THIRD-PARTY SOFTWARE NOTICES AND LICENSES
+============================================================
+
+This project (InkCraft) is licensed under the MIT License (see LICENSE).
+All third-party libraries and build tools bundled with or used to build InkCraft
+are permissive open-source licenses compatible with MIT (zero GPL/AGPL dependencies).
+
+1. Excel-DNA (ExcelDna.AddIn / ExcelDna.Integration 1.8.0)
+   - Project: https://github.com/Excel-DNA/ExcelDna
+   - License: zlib License
+   - Copyright (c) 2005-2024 Govert van Drimmelen
+
+2. Newtonsoft.Json (13.0.3)
+   - Project: https://github.com/JamesNK/Newtonsoft.Json
+   - License: MIT License
+   - Copyright (c) 2007 James Newton-King
+
+3. esbuild
+   - Project: https://github.com/evanw/esbuild
+   - License: MIT License
+   - Copyright (c) 2020 Evan Wallace
+
+4. TypeScript
+   - Project: https://github.com/microsoft/TypeScript
+   - License: Apache License 2.0
+   - Copyright (c) Microsoft Corporation
+
+5. Vitest (dev/test dependency only)
+   - Project: https://github.com/vitest-dev/vitest
+   - License: MIT License
+   - Copyright (c) 2021-Present Anthony Fu & Vitest contributors
+
+6. MSTest.TestFramework / MSTest.TestAdapter (dev/test dependency only)
+   - Project: https://github.com/microsoft/testfx
+   - License: MIT License
+   - Copyright (c) Microsoft Corporation
+
+7. Inno Setup (6.7.3 — installer packager only)
+   - Project: https://jrsoftware.org/isinfo.php
+   - License: Inno Setup License (modified BSD-like permissive license)
+   - Copyright (c) 1997-2026 Jordan Russell; Portions Copyright (c) 2000-2026 Martijn Laan
+
+8. Windows Presentation Foundation (WPF) & .NET Framework 4.8
+   - System runtime component provided by Microsoft Windows 10 / 11 (not redistributed).

@@ -1,0 +1,83 @@
+{
+  "schemaVersion": 1,
+  "chartType": "histogram",
+  "title": "频数直方图",
+  "mappingHint": "1 列：连续观测数值样本（n ≥ 2）",
+  "fields": [
+    {
+      "key": "valueCol",
+      "title": "数值样本列",
+      "type": "number",
+      "default": 1,
+      "x-ui-section": "mapping",
+      "x-ui-control": "columnSelect"
+    },
+    {
+      "key": "binMode",
+      "title": "分箱策略",
+      "type": "string",
+      "default": "scott",
+      "enum": [
+        "scott",
+        "binWidth",
+        "binCount"
+      ],
+      "enumLabels": [
+        "自动分箱（Scott 规则，默认）",
+        "手动指定箱宽",
+        "手动指定箱数"
+      ],
+      "x-ui-section": "params",
+      "x-ui-control": "radioGroup",
+      "x-ui-exclusiveGroup": "hist_binning"
+    },
+    {
+      "key": "binWidth",
+      "title": "自定义箱宽 (> 0)",
+      "type": "number",
+      "default": 10,
+      "x-ui-section": "params",
+      "x-ui-control": "number",
+      "x-ui-visibleWhen": {
+        "field": "binMode",
+        "equals": "binWidth"
+      }
+    },
+    {
+      "key": "binCount",
+      "title": "自定义箱数 (2–50)",
+      "type": "number",
+      "default": 8,
+      "x-ui-section": "params",
+      "x-ui-control": "number",
+      "x-ui-visibleWhen": {
+        "field": "binMode",
+        "equals": "binCount"
+      }
+    },
+    {
+      "key": "auxMode",
+      "title": "辅助数据托管位置",
+      "type": "string",
+      "default": "dedicatedSheet",
+      "enum": [
+        "dedicatedSheet",
+        "sameSheetRight"
+      ],
+      "enumLabels": [
+        "独立 _InkCraft_Data 表（推荐，原表零侵入）",
+        "当前表右侧安全留白区"
+      ],
+      "x-ui-section": "options",
+      "x-ui-control": "select"
+    },
+    {
+      "key": "includeHiddenRows",
+      "title": "包含筛选隐藏行",
+      "type": "boolean",
+      "default": false,
+      "x-ui-section": "options",
+      "x-ui-control": "checkbox"
+    }
+  ]
+}

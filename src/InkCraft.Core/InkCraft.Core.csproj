@@ -14,8 +14,10 @@
     <EmbeddedResource Include="..\..\shared\rules\themes.json" LogicalName="InkCraft.Core.Resources.themes.json" />
     <EmbeddedResource Include="..\..\shared\rules\layout-presets.json" LogicalName="InkCraft.Core.Resources.layout-presets.json" />
     <EmbeddedResource Include="..\..\shared\rules\number-formats.json" LogicalName="InkCraft.Core.Resources.number-formats.json" />
+    <EmbeddedResource Include="..\..\shared\rules\audit-rules.json" LogicalName="InkCraft.Core.Resources.audit-rules.json" />
     <EmbeddedResource Include="..\..\shared\decision-tree\decision-tree.json" LogicalName="InkCraft.Core.Resources.decision-tree.json" />
     <EmbeddedResource Include="..\..\shared\design\design-tokens.json" LogicalName="InkCraft.Core.Resources.design-tokens.json" />
     <EmbeddedResource Include="..\..\shared\copy\terminology-glossary.json" LogicalName="InkCraft.Core.Resources.terminology-glossary.json" />
+    <EmbeddedResource Include="..\..\shared\schemas\*.json" LogicalName="InkCraft.Core.Schemas.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

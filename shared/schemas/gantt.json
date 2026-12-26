@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "chartType": "gantt",
+  "title": "项目甘特图",
+  "mappingHint": "3 列：任务名称 + 开始日期/序数 + 持续天数",
+  "fields": [
+    {
+      "key": "taskCol",
+      "title": "任务名称列",
+      "type": "number",
+      "default": 1,
+      "x-ui-section": "mapping",
+      "x-ui-control": "columnSelect"
+    },
+    {
+      "key": "startCol",
+      "title": "开始日期列",
+      "type": "number",
+      "default": 2,
+      "x-ui-section": "mapping",
+      "x-ui-control": "columnSelect"
+    },
+    {
+      "key": "durationCol",
+      "title": "持续天数列",
+      "type": "number",
+      "default": 3,
+      "x-ui-section": "mapping",
+      "x-ui-control": "columnSelect"
+    },
+    {
+      "key": "auxMode",
+      "title": "辅助数据托管位置",
+      "type": "string",
+      "default": "dedicatedSheet",
+      "enum": [
+        "dedicatedSheet",
+        "sameSheetRight"
+      ],
+      "enumLabels": [
+        "独立 _InkCraft_Data 表（推荐，原表零侵入）",
+        "当前表右侧安全留白区"
+      ],
+      "x-ui-section": "options",
+      "x-ui-control": "select"
+    },
+    {
+      "key": "includeHiddenRows",
+      "title": "包含筛选隐藏行",
+      "type": "boolean",
+      "default": false,
+      "x-ui-section": "options",
+      "x-ui-control": "checkbox"
+    }
+  ]
+}
