@@ -1,22 +1,76 @@
-# Build artifacts
+# ==========================================
+# Conservative .gitignore for InkCraft (Public Source Repo)
+# ==========================================
+
+# Build, compilation & packaging artifacts
 bin/
 obj/
 dist/
+out/
+publish/
 installer/Output/
+TestResults/
+coverage/
+*.exe
+*.dll
+*.xll
+*.pdb
+*.zip
+*.7z
+*.nupkg
+*.snupkg
+*.trx
+*.msi
+*.msix
+
+# Node / Frontend dependencies & logs
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Office temporary lock files & runtime artifacts
+~$*
+*.tmp
+*.temp
+*.bak
+*.orig
+*.log
+settings.json
+install-manifest.json
+
+# Secrets, certificates & local environment files
+.env
+.env.*
+*.pfx
+*.snk
+*.p12
+*.key
+*.pem
+*.cer
+secrets.*
+
+# IDEs, editors & local Agent / workflow scratch
+.vs/
+.vscode/
+.idea/
 *.user
 *.suo
 *.cache
-.vs/
-TestResults/
-
-# Node
-node_modules/
-npm-debug.log*
-
-# Superpowers local plugin & ephemeral SDD scratch
-.agents/plugins/superpowers/
+*.userosscache
+*.sln.docstates
+.agents/
 .superpowers/
+.claude/
+.cursor/
+.windsurf/
 
-# OS
+# Internal development plans & PoC reports (kept local only)
+docs/superpowers/
+
+# OS junk
 Thumbs.db
+ehthumbs.db
+Desktop.ini
 .DS_Store

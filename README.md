@@ -28,13 +28,10 @@
 
 ---
 
-## 工程文档与验收报告
+## 工程文档
 
 * [工程规格说明书（冻结基线 v0.1.0）](./docs/InkCraft%20·%20墨语开发规划与%20v0.1.0工程规格说明书.md)
 * [Excel (2016–365) 与 WPS 表格图表及数据可视化知识库（v1.1 冻结基线）](./docs/Excel%20(2016–365)%20与%20WPS%20表格图表及数据可视化知识库%20v1.0.md)
-* [M1 核心闭环验收报告](./docs/superpowers/poc-reports/m1-core-loop-report.md)
-* [M2 图库与原生增强验收报告](./docs/superpowers/poc-reports/m2-library-and-native-report.md)
-* [M3 与 v0.1.0 正式发布验收报告](./docs/superpowers/poc-reports/m3-v010-release-report.md)
 
 ---
 
