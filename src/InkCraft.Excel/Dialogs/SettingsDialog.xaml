@@ -384,7 +384,7 @@
                                 <DockPanel>
                                     <StackPanel DockPanel.Dock="Left">
                                         <TextBlock Text="开源仓库与许可协议" Style="{StaticResource WinUiSectionText}" />
-                                        <TextBlock Text="https://github.com/Andyang127/  ·  MIT License" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
+                                        <TextBlock Text="https://github.com/Andyang127/InkCraft-for-Excel  ·  MIT License" Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
                                     </StackPanel>
                                     <Button Content="复制地址" Style="{StaticResource WinUiSecondaryButton}" HorizontalAlignment="Right"
                                             VerticalAlignment="Center" Click="OnCopyRepoClick" />

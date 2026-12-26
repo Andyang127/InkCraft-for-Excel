@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "chartType": "spc",
+  "title": "单值-移动极差控制图 (SPC)",
+  "mappingHint": "1–2 列：可选批次标签 + 连续实测值",
+  "fields": [
+    {
+      "key": "valueCol",
+      "title": "连续观测值列",
+      "type": "number",
+      "default": 2,
+      "x-ui-section": "mapping",
+      "x-ui-control": "columnSelect"
+    },
+    {
+      "key": "spcMode",
+      "title": "控制限统计模式",
+      "type": "string",
+      "default": "imr",
+      "enum": [
+        "imr",
+        "sigma3"
+      ],
+      "enumLabels": [
+        "模式 A：GB/T 4091 单值-移动极差 (I-MR，默认)",
+        "模式 B：通用 3σ 简化模式 (STDEV.S)"
+      ],
+      "x-ui-section": "params",
+      "x-ui-control": "radioGroup"
+    },
+    {
+      "key": "includeMrChart",
+      "title": "同时附加 MR 移动极差副图（组成 I-MR 图组）",
+      "type": "boolean",
+      "default": false,
+      "x-ui-section": "params",
+      "x-ui-control": "checkbox",
+      "x-ui-visibleWhen": {
+        "field": "spcMode",
+        "equals": "imr"
+      }
+    },
+    {
+      "key": "clampLclZero",
+      "title": "非负指标将控制下限 LCL 截断至 0",
+      "type": "boolean",
+      "default": false,
+      "x-ui-section": "params",
+      "x-ui-control": "checkbox"
+    },
+    {
+      "key": "auxMode",
+      "title": "辅助数据托管位置",
+      "type": "string",
+      "default": "dedicatedSheet",
+      "enum": [
+        "dedicatedSheet",
+        "sameSheetRight"
+      ],
+      "enumLabels": [
+        "独立 _InkCraft_Data 表（推荐，原表零侵入）",
+        "当前表右侧安全留白区"
+      ],
+      "x-ui-section": "options",
+      "x-ui-control": "select"
+    },
+    {
+      "key": "includeHiddenRows",
+      "title": "包含筛选隐藏行",
+      "type": "boolean",
+      "default": false,
+      "x-ui-section": "options",
+      "x-ui-control": "checkbox"
+    }
+  ]
+}

@@ -5,7 +5,7 @@ import {
   saveWpsSettings,
   type WpsInkCraftSettings
 } from './config/wpsSettingsStore';
-import { applyWpsOneClickPolish } from './engine/wpsChartAudit';
+import { applyWpsDirectLabels, applyWpsOneClickPolish } from './engine/wpsChartAudit';
 import {
   checkWpsChartDirty,
   clearWpsRangeVisual,
@@ -20,7 +20,9 @@ import { applyWpsRenderPreferences, restyleWpsChart } from './styling/wpsChartTh
 import { captureAndRestoreWpsStyle, globalWpsStyleSnapshotStore } from './styling/wpsStyleRollbackManager';
 import { resolveTaskPaneViewState, type TaskPaneViewState } from './taskpaneState';
 import {
+  openWpsExportDialog,
   readBridgeItem,
+  showWpsConfirmDialog,
   WPS_TASKPANE_TAB_KEY,
   WPS_TOAST_KEY,
   type WpsTaskPaneTab,
@@ -398,7 +400,7 @@ function initInlineSettingsAndAbout(): void {
     copyWithToast('ypj127@163.com', '已复制联系邮箱 ypj127@163.com')
   );
   document.getElementById('btnAboutCopyRepo')?.addEventListener('click', () =>
-    copyWithToast('https://github.com/Andyang127/', '已复制 GitHub 仓库地址')
+    copyWithToast('https://github.com/Andyang127/InkCraft-for-Excel', '已复制 GitHub 仓库地址')
   );
   document.getElementById('btnAboutCopyDiag')?.addEventListener('click', () =>
     copyWithToast(buildDiagnosticsText(), '脱敏环境诊断信息已复制。')
@@ -439,7 +441,9 @@ window.addEventListener('DOMContentLoaded', () => {
         themeId: (document.getElementById('selThemeCreate') as HTMLSelectElement)?.value ?? settings.defaultThemeId,
         canvasPreset: (document.getElementById('selPresetCreate') as HTMLSelectElement)?.value ?? settings.defaultCanvasPreset,
         auxMode,
-        includeHiddenRows: settings.includeHiddenRows
+        includeHiddenRows: settings.includeHiddenRows,
+        confirmPerformanceLimit: (prompt) =>
+          showWpsConfirmDialog('墨语 · 性能安全红线提醒', '选区规模超过推荐性能红线', prompt, '仍要继续', '取消生成', false)
       };
       const res = createWpsChartFromSelection(wb, ws, sel, req);
       if (res.success && settings.hideDedicatedAuxSheet && auxMode === 'dedicatedSheet') {
@@ -533,6 +537,40 @@ window.addEventListener('DOMContentLoaded', () => {
       syncPassive(true);
     })
   );
+
+  const handleDirectLabel = () =>
+    withWriteLock(() => {
+      const app = getWpsApp();
+      const co = getEmbeddedChartObject(app);
+      if (!co) {
+        setFeedback('[IC-E005] 请先选中工作表中的嵌入式图表。', true);
+        return;
+      }
+      const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
+      captureAndRestoreWpsStyle.capture(globalWpsStyleSnapshotStore, key, co, app.ActiveSheet);
+      const res = applyWpsDirectLabels(co);
+      setFeedback(res.success ? res.message : `[${res.errorCode}] ${res.message}`, !res.success);
+      if (res.success) showInPaneToast('墨语 · 直接标注', res.message);
+      syncPassive(true);
+    });
+  document.getElementById('btnDirectLabelIc')?.addEventListener('click', handleDirectLabel);
+  document.getElementById('btnDirectLabelNative')?.addEventListener('click', handleDirectLabel);
+
+  const handleQuickExport = () =>
+    withWriteLock(() => {
+      const app = getWpsApp();
+      const co = getEmbeddedChartObject(app);
+      if (!co) {
+        setFeedback('[IC-E005] 请先选中工作表中的嵌入式图表。', true);
+        return;
+      }
+      const { settings } = loadWpsSettings(getSettingsContext());
+      const meta = extractWpsMetadata(String(co.ShapeRange?.AlternativeText ?? ''));
+      const fileName = formatWpsExportFileName(settings.exportFileNameTemplate, meta?.chartType || 'Chart', 'png');
+      openWpsExportDialog(`C:\\Users\\Public\\${fileName}`);
+    });
+  document.getElementById('btnQuickExportIc')?.addEventListener('click', handleQuickExport);
+  document.getElementById('btnQuickExportNative')?.addEventListener('click', handleQuickExport);
 
   const deleteBar = document.getElementById('deleteManagedConfirm');
   document.getElementById('btnDeleteManaged')?.addEventListener('click', () => deleteBar?.classList.remove('hidden'));

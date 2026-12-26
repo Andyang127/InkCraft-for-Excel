@@ -120,7 +120,8 @@ describe('Task 2: WinUI 3 Fluent 2 Theme & Copy Cleanliness Guard (Excel WPF + W
       'src/InkCraft.Wps/settings.html',
       'src/InkCraft.Wps/about.html',
       'src/InkCraft.Wps/choice-dialog.html',
-      'src/InkCraft.Wps/export-dialog.html'
+      'src/InkCraft.Wps/export-dialog.html',
+      'src/InkCraft.Wps/chart-params.html'
     ];
     for (const rel of extraWpsPages) {
       const full = path.join(REPO_ROOT, rel);
@@ -149,7 +150,8 @@ describe('Task 2: WinUI 3 Fluent 2 Theme & Copy Cleanliness Guard (Excel WPF + W
       'src/InkCraft.Wps/wizard.html',
       'src/InkCraft.Wps/trend-error.html',
       'src/InkCraft.Wps/choice-dialog.html',
-      'src/InkCraft.Wps/export-dialog.html'
+      'src/InkCraft.Wps/export-dialog.html',
+      'src/InkCraft.Wps/chart-params.html'
     ];
     for (const rel of wpsDialogPages) {
       const html = fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');

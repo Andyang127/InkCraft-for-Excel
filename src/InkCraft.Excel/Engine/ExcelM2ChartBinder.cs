@@ -32,6 +32,7 @@ public sealed class M2BuiltPayload
     public GaugePlan? GaugePlan { get; set; }
     public PanelLayoutPlan? PanelPlan { get; set; }
     public bool PanelIsNumericX { get; set; }
+    public string PanelSubtype { get; set; } = "line";
     public M2FormulaBlock? FormulaBlock { get; set; }
     public List<string> Warnings { get; } = new();
 }
@@ -254,6 +255,15 @@ public static class ExcelM2ChartBinder
                     thresholds.Add(Convert.ToDouble(row[6], CultureInfo.InvariantCulture));
                     thresholds.Add(Convert.ToDouble(row[7], CultureInfo.InvariantCulture));
                 }
+                if (req.GaugeSegments == 5 && thresholds.Count < 4 && max > min)
+                {
+                    thresholds.Clear();
+                    var span = max - min;
+                    thresholds.Add(min + span * 0.2);
+                    thresholds.Add(min + span * 0.4);
+                    thresholds.Add(min + span * 0.6);
+                    thresholds.Add(min + span * 0.8);
+                }
                 var res = GaugeCalculator.Calculate(new GaugeInput { Current = current, Min = min, Max = max, Thresholds = thresholds });
                 if (!res.Success) throw new InvalidOperationException($"[{res.ErrorCode}] {res.ErrorMessage}");
                 var p = res.Value!;
@@ -301,7 +311,8 @@ public static class ExcelM2ChartBinder
                         Values = sanitized.CleanRows.Select(r => Convert.ToDouble(r[colIdx], CultureInfo.InvariantCulture)).ToArray()
                     });
                 }
-                var res = PanelLayoutCalculator.Calculate(xValues, seriesInputs);
+                int? colsOverride = req.PanelColumns > 0 ? req.PanelColumns : null;
+                var res = PanelLayoutCalculator.Calculate(xValues, seriesInputs, overrideCols: colsOverride);
                 if (!res.Success) throw new InvalidOperationException($"[{res.ErrorCode}] {res.ErrorMessage}");
                 var m = new object[sanitized.CleanRows.Count + 1, seriesInputs.Count + 1];
                 m[0, 0] = sanitized.Headers.Count > 0 && !string.IsNullOrWhiteSpace(sanitized.Headers[0]) ? sanitized.Headers[0] : "X";
@@ -317,7 +328,8 @@ public static class ExcelM2ChartBinder
                     Roles = res.SeriesRoles,
                     RefreshMode = "staticSnapshot",
                     PanelPlan = res.Value,
-                    PanelIsNumericX = isNumericX
+                    PanelIsNumericX = isNumericX,
+                    PanelSubtype = string.IsNullOrWhiteSpace(req.PanelSubtype) ? "line" : req.PanelSubtype
                 };
                 foreach (var w in res.Warnings) pp.Warnings.Add(w.Message);
                 return pp;
@@ -699,15 +711,28 @@ public static class ExcelM2ChartBinder
                 sp.HeightPt);
             dynamic ch = co.Chart;
             while (Convert.ToInt32(ch.SeriesCollection().Count) > 0) ch.SeriesCollection(1).Delete();
-            ch.ChartType = payload.PanelIsNumericX ? XlXYScatterLinesNoMarkers : XlLineMarkers;
+            var subtype = (payload.PanelSubtype ?? "line").ToLowerInvariant();
+            ch.ChartType = subtype switch
+            {
+                "column" => 51,
+                "area" => 76,
+                _ => payload.PanelIsNumericX ? XlXYScatterLinesNoMarkers : XlLineMarkers
+            };
 
             dynamic s = ch.SeriesCollection().NewSeries();
             s.Name = sp.Name;
             s.XValues = xRng;
             s.Values = ws.Range[ws.Cells[r1, aux.StartCol + 1 + i], ws.Cells[r2, aux.StartCol + 1 + i]];
             var rgb = theme.SeriesRgb[i % theme.SeriesRgb.Length];
-            s.Format.Line.ForeColor.RGB = rgb;
-            s.Format.Line.Weight = 2.0f;
+            if (subtype is "column" or "area")
+            {
+                try { s.Format.Fill.ForeColor.RGB = rgb; s.Format.Line.Visible = 0; } catch { /* ignore */ }
+            }
+            else
+            {
+                s.Format.Line.ForeColor.RGB = rgb;
+                s.Format.Line.Weight = 2.0f;
+            }
 
             ExcelChartThemeStyler.ApplyBaseStyle(ch, sp.Name, 11.5f, showLegend: false);
             ExcelChartThemeStyler.StyleAxis(ch, XlCategory, XlPrimary, showMajorGridlines: false, showAxisLine: true);
@@ -717,7 +742,7 @@ public static class ExcelM2ChartBinder
             {
                 ch.Axes(XlValue, XlPrimary).MinimumScale = plan.YMin;
                 ch.Axes(XlValue, XlPrimary).MaximumScale = plan.YMax;
-                if (payload.PanelIsNumericX)
+                if (payload.PanelIsNumericX && subtype == "line")
                 {
                     ch.Axes(XlCategory, XlPrimary).MinimumScale = plan.XMin;
                     ch.Axes(XlCategory, XlPrimary).MaximumScale = plan.XMax;

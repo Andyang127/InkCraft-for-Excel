@@ -1,8 +1,8 @@
 ﻿#define MyAppName "墨语 · InkCraft"
 #define MyAppVersion "0.1.0"
 #define MyAppNumericVersion "0.1.0.0"
-#define MyAppPublisher "andy127"
-#define MyAppURL "https://github.com/Andyang127/"
+#define MyAppPublisher "Andy127"
+#define MyAppURL "https://github.com/Andyang127/InkCraft-for-Excel"
 #define MyAppGuid "{8D6B2A1E-7E49-4F08-941D-772A8C1490E5}"
 
 [Setup]
@@ -14,7 +14,7 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-AppComments=Excel / WPS 专业图表增强插件（纯本地离线 · 零联网请求）
+AppComments=Excel / WPS 图表增强插件
 VersionInfoVersion={#MyAppNumericVersion}
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoProductName={#MyAppName}
@@ -54,6 +54,8 @@ Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.i
 Source: "..\src\InkCraft.Excel\bin\Release\net48\publish\InkCraft-AddIn.xll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\src\InkCraft.Excel\bin\Release\net48\publish\InkCraft-AddIn64.xll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\shared\assets\inkcraft.ico"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\THIRD-PARTY-NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\src\InkCraft.Wps\dist\*"; DestDir: "{app}\wps"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "tools\InkCraft.InstallerCli\bin\Release\net48\InkCraft.InstallerCli.exe"; DestDir: "{app}\tools"; Flags: ignoreversion
 Source: "tools\InkCraft.InstallerCli\bin\Release\net48\InkCraft.Core.dll"; DestDir: "{app}\tools"; Flags: ignoreversion

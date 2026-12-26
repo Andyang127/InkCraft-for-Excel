@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "chartType": "rose",
+  "title": "南丁格尔玫瑰图",
+  "mappingHint": "2 列：周期标签（如 1–12 月）+ 非负数值",
+  "fields": [
+    {
+      "key": "scaleMode",
+      "title": "半径映射口径",
+      "type": "string",
+      "default": "area",
+      "enum": [
+        "area",
+        "radius"
+      ],
+      "enumLabels": [
+        "面积与数值成比例 r ∝ √v（默认，防视觉夸大）",
+        "半径与数值成比例 r ∝ v"
+      ],
+      "x-ui-section": "params",
+      "x-ui-control": "radioGroup"
+    },
+    {
+      "key": "auxMode",
+      "title": "辅助数据托管位置",
+      "type": "string",
+      "default": "dedicatedSheet",
+      "enum": [
+        "dedicatedSheet",
+        "sameSheetRight"
+      ],
+      "enumLabels": [
+        "独立 _InkCraft_Data 表（推荐，原表零侵入）",
+        "当前表右侧安全留白区"
+      ],
+      "x-ui-section": "options",
+      "x-ui-control": "select"
+    },
+    {
+      "key": "includeHiddenRows",
+      "title": "包含筛选隐藏行",
+      "type": "boolean",
+      "default": false,
+      "x-ui-section": "options",
+      "x-ui-control": "checkbox"
+    }
+  ]
+}

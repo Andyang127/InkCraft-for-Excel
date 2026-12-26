@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "chartType": "quadrant",
+  "title": "四象限散点图",
+  "mappingHint": "3 列：对象名称 + X 指标 + Y 指标",
+  "fields": [
+    {
+      "key": "splitMethod",
+      "title": "象限十字基准线",
+      "type": "string",
+      "default": "mean",
+      "enum": [
+        "mean",
+        "median"
+      ],
+      "enumLabels": [
+        "按均值划分（默认）",
+        "按中位数划分"
+      ],
+      "x-ui-section": "params",
+      "x-ui-control": "radioGroup"
+    },
+    {
+      "key": "auxMode",
+      "title": "辅助数据托管位置",
+      "type": "string",
+      "default": "dedicatedSheet",
+      "enum": [
+        "dedicatedSheet",
+        "sameSheetRight"
+      ],
+      "enumLabels": [
+        "独立 _InkCraft_Data 表（推荐，原表零侵入）",
+        "当前表右侧安全留白区"
+      ],
+      "x-ui-section": "options",
+      "x-ui-control": "select"
+    },
+    {
+      "key": "includeHiddenRows",
+      "title": "包含筛选隐藏行",
+      "type": "boolean",
+      "default": false,
+      "x-ui-section": "options",
+      "x-ui-control": "checkbox"
+    }
+  ]
+}

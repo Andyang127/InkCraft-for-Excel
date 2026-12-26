@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "chartType": "dumbbell",
+  "title": "哑铃图",
+  "mappingHint": "3 列：对比项 + 期初值 + 期末值",
+  "fields": [
+    {
+      "key": "itemCol",
+      "title": "对比项列",
+      "type": "number",
+      "default": 1,
+      "x-ui-section": "mapping",
+      "x-ui-control": "columnSelect"
+    },
+    {
+      "key": "beforeCol",
+      "title": "期初值列",
+      "type": "number",
+      "default": 2,
+      "x-ui-section": "mapping",
+      "x-ui-control": "columnSelect"
+    },
+    {
+      "key": "afterCol",
+      "title": "期末值列",
+      "type": "number",
+      "default": 3,
+      "x-ui-section": "mapping",
+      "x-ui-control": "columnSelect"
+    },
+    {
+      "key": "auxMode",
+      "title": "辅助数据托管位置",
+      "type": "string",
+      "default": "dedicatedSheet",
+      "enum": [
+        "dedicatedSheet",
+        "sameSheetRight"
+      ],
+      "enumLabels": [
+        "独立 _InkCraft_Data 表（推荐，原表零侵入）",
+        "当前表右侧安全留白区"
+      ],
+      "x-ui-section": "options",
+      "x-ui-control": "select"
+    },
+    {
+      "key": "includeHiddenRows",
+      "title": "包含筛选隐藏行",
+      "type": "boolean",
+      "default": false,
+      "x-ui-section": "options",
+      "x-ui-control": "checkbox"
+    }
+  ]
+}

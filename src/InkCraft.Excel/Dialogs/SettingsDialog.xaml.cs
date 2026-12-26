@@ -181,7 +181,7 @@ public partial class SettingsDialog : Window
         CopyWithStatus("ypj127@163.com", "✓ 已复制联系邮箱 ypj127@163.com");
 
     private void OnCopyRepoClick(object sender, RoutedEventArgs e) =>
-        CopyWithStatus("https://github.com/Andyang127/", "✓ 已复制 GitHub 仓库地址");
+        CopyWithStatus("https://github.com/Andyang127/InkCraft-for-Excel", "✓ 已复制 GitHub 仓库地址");
 
     private void CopyWithStatus(string text, string okMsg)
     {

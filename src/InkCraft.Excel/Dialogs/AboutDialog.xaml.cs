@@ -35,7 +35,7 @@ public partial class AboutDialog : Window
     {
         try
         {
-            Clipboard.SetText("https://github.com/Andyang127/");
+            Clipboard.SetText("https://github.com/Andyang127/InkCraft-for-Excel");
             CopyStatusText.Text = "✓ 已复制 GitHub 仓库地址";
         }
         catch

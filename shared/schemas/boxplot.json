@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "chartType": "boxplot",
+  "title": "箱线图",
+  "mappingHint": "多列数值（每列一组）或 2 列（分组 + 数值）",
+  "fields": [
+    {
+      "key": "quartileMode",
+      "title": "四分位数算法口径",
+      "type": "string",
+      "default": "INC",
+      "enum": [
+        "INC",
+        "EXC"
+      ],
+      "enumLabels": [
+        "QUARTILE.INC（包含端点，n ≥ 2，默认）",
+        "QUARTILE.EXC（排除端点，n ≥ 3）"
+      ],
+      "x-ui-section": "params",
+      "x-ui-control": "radioGroup"
+    },
+    {
+      "key": "auxMode",
+      "title": "辅助数据托管位置",
+      "type": "string",
+      "default": "dedicatedSheet",
+      "enum": [
+        "dedicatedSheet",
+        "sameSheetRight"
+      ],
+      "enumLabels": [
+        "独立 _InkCraft_Data 表（推荐，原表零侵入）",
+        "当前表右侧安全留白区"
+      ],
+      "x-ui-section": "options",
+      "x-ui-control": "select"
+    },
+    {
+      "key": "includeHiddenRows",
+      "title": "包含筛选隐藏行",
+      "type": "boolean",
+      "default": false,
+      "x-ui-section": "options",
+      "x-ui-control": "checkbox"
+    }
+  ]
+}

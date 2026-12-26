@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "chartType": "gauge",
+  "title": "半圆仪表盘",
+  "mappingHint": "单值百分比，或 4–6 列（名称 + 当前值 + 最小值 + 最大值 + 切点）",
+  "fields": [
+    {
+      "key": "segmentCount",
+      "title": "表盘语义分段数",
+      "type": "number",
+      "default": 3,
+      "enum": [
+        3,
+        5
+      ],
+      "enumLabels": [
+        "3 段语义刻度（差 / 中 / 优，默认）",
+        "5 段精细刻度（极差 / 较差 / 中 / 良 / 优）"
+      ],
+      "x-ui-section": "params",
+      "x-ui-control": "radioGroup"
+    },
+    {
+      "key": "customThresholds5",
+      "title": "5 段自定义切点（逗号分隔 4 个值，留空自动均分）",
+      "type": "string",
+      "default": "",
+      "x-ui-section": "params",
+      "x-ui-control": "thresholds",
+      "x-ui-visibleWhen": {
+        "field": "segmentCount",
+        "equals": 5
+      }
+    },
+    {
+      "key": "auxMode",
+      "title": "辅助数据托管位置",
+      "type": "string",
+      "default": "dedicatedSheet",
+      "enum": [
+        "dedicatedSheet",
+        "sameSheetRight"
+      ],
+      "enumLabels": [
+        "独立 _InkCraft_Data 表（推荐，原表零侵入）",
+        "当前表右侧安全留白区"
+      ],
+      "x-ui-section": "options",
+      "x-ui-control": "select"
+    },
+    {
+      "key": "includeHiddenRows",
+      "title": "包含筛选隐藏行",
+      "type": "boolean",
+      "default": false,
+      "x-ui-section": "options",
+      "x-ui-control": "checkbox"
+    }
+  ]
+}

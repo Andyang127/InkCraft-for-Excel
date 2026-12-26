@@ -1,8 +1,8 @@
 ---
 title: 墨语 · InkCraft 开发规划与 v0.1.0（全量整合版）工程规格说明书
-version: 0.1.0-draft-r7
+version: 0.1.0
 author: andy127
-status: 规划基线（待 PoC-1~9 完成并锁定降级/门禁清单后冻结）
+status: 冻结基线 v0.1.0（PoC-1~9 与 M1~M3 全量验收闭环完成）
 ---
 
 # 墨语 · InkCraft 开发规划与 v0.1.0（全量整合版）工程规格说明书
@@ -38,7 +38,7 @@ Excel / WPS 专业图表增强插件
 隐私承诺：纯本地离线运行 · 零联网请求 · 零数据上传
 By：【浅醉·墨语】Andy_127
 Email：ypj127@163.com
-GitHub：https://github.com/Andyang127/
+GitHub：https://github.com/Andyang127/InkCraft-for-Excel
 Copyright © 2026 andy127
 ```
 

@@ -53,6 +53,27 @@ public static class DynamicInteractionRules
         75      // xlXYScatterLinesNoMarkers
     };
 
+    /// <summary>
+    /// Parses a standard Excel/WPS =SERIES(name, xRef, yRef, order) formula to extract
+    /// the sheet name and bounding A1 rectangle covering both X and Y ranges for dual-entry BindTable/ControlLink.
+    /// </summary>
+    public static bool TryParseSeriesSourceRange(string? seriesFormula, out string sheetName, out string a1Range)
+    {
+        sheetName = string.Empty;
+        a1Range = string.Empty;
+        if (string.IsNullOrWhiteSpace(seriesFormula)) return false;
+        var m = System.Text.RegularExpressions.Regex.Matches(
+            seriesFormula!,
+            @"(?:'((?:[^']|'')+)'|([A-Za-z0-9_\u4e00-\u9fa5]+))!(\$?[A-Za-z]+\$?\d+:\$?[A-Za-z]+\$?\d+)");
+        if (m.Count == 0) return false;
+        var last = m[m.Count - 1];
+        sheetName = !string.IsNullOrEmpty(last.Groups[1].Value)
+            ? last.Groups[1].Value.Replace("''", "'")
+            : last.Groups[2].Value;
+        a1Range = last.Groups[3].Value;
+        return !string.IsNullOrEmpty(sheetName) && !string.IsNullOrEmpty(a1Range);
+    }
+
     public static string ColumnIndexToLetter(int colIndex)
     {
         var n = Math.Max(1, colIndex);

@@ -8,7 +8,13 @@ import {
   createWpsDynamicNames
 } from './dynamic/wpsDynamicInteractionService';
 import { applyWpsOneClickPolish } from './engine/wpsChartAudit';
-import { createWpsChartFromSelection, type SupportedChartType } from './engine/wpsChartRefreshEngine';
+import {
+  createWpsChartFromSelection,
+  deleteWpsManagedObjectOrGroup,
+  refreshWpsChart,
+  type CreateChartRequest,
+  type SupportedChartType
+} from './engine/wpsChartRefreshEngine';
 import {
   reverseWpsBarCategories,
   syncWpsSecondaryAxisColor,
@@ -17,10 +23,12 @@ import {
 import { attachWpsChartMetadata, extractWpsMetadata, type WpsWorkbookLike } from './poc2/wpsAuxWriter';
 import { resolveWpsControlImage } from './ribbonIcons';
 import { isRibbonControlVisible } from './ribbonVisibility';
+import { hasInteractiveChartParams } from './schemas/chartSchemaCatalog';
 import { applyWpsRenderPreferences, restyleWpsChart } from './styling/wpsChartThemeStyler';
 import { captureAndRestoreWpsStyle, globalWpsStyleSnapshotStore } from './styling/wpsStyleRollbackManager';
-import { applyWpsUnitScale } from './styling/wpsUnitScaleService';
+import { applyWpsUnitScaleToGroup, createWpsWanScaledChartCopy } from './styling/wpsUnitScaleService';
 import {
+  openWpsChartParamsDialog,
   openWpsExportDialog,
   publishWpsToastNotice,
   requestWpsTaskPaneTab,
@@ -237,44 +245,62 @@ function createM1Chart(chartType: SupportedChartType, label: string): void {
       return;
     }
     const settings = applyWpsSettingsToRuntime();
-    let includeMrChart = false;
-    if (chartType === 'spc') {
-      const picked = showWpsChoiceCardsDialog(
-        '墨语 · 控制图 (SPC)',
-        '选择统计过程控制图模式',
-        '单值图（I 图）适合常规监控，附带 MR 副图可同时监控波动幅度。',
-        [
-          { key: 'i', title: '单值控制图（I 图）', description: '生成标准单值控制图与 UCL / CL / LCL 警戒线。', badge: '默认' },
-          { key: 'imr', title: '单值-移动极差组合图（I-MR 图组）', description: '同时附加 MR 移动极差副图，联合监控均值与离散度。', badge: '推荐' }
-        ]
-      );
-      if (!picked) return;
-      includeMrChart = picked === 'imr';
-    }
-    let stepMode: 'step-after' | 'step-before' = 'step-after';
-    if (chartType === 'step') {
-      const picked = showWpsChoiceCardsDialog(
-        '墨语 · 阶梯折线图',
-        '选择阶梯跳变方向',
-        '用于表示政策档位、阶梯电价、费率切换等离散阶段变化。',
-        [
-          { key: 'step-after', title: '先平后跳（step-after / hv）', description: '在下一节点到达前保持当前水平，到点垂直跳变。', badge: '默认' },
-          { key: 'step-before', title: '先跳后平（step-before / vh）', description: '节点起点立即垂直跳变，并维持新水平至下一节点。' }
-        ]
-      );
-      if (!picked) return;
-      stepMode = picked === 'step-before' ? 'step-before' : 'step-after';
-    }
-    const res = createWpsChartFromSelection(wb, ws, sel, {
+    const activeCo = getEmbeddedChart(app);
+    const activeMeta = activeCo ? extractWpsMetadata(String(activeCo?.ShapeRange?.AlternativeText ?? '')) : null;
+    const isSameManaged = Boolean(activeMeta && activeMeta.chartType.toLowerCase() === chartType.toLowerCase());
+
+    const req: CreateChartRequest = {
       chartType,
       themeId: settings.defaultThemeId,
       canvasPreset: settings.defaultCanvasPreset,
       auxMode: settings.defaultAuxMode,
-      includeMrChart,
-      stepMode,
-      includeHiddenRows: settings.includeHiddenRows
-    });
-    if (res.success && settings.hideDedicatedAuxSheet && settings.defaultAuxMode === 'dedicatedSheet') {
+      includeHiddenRows: settings.includeHiddenRows,
+      confirmPerformanceLimit: (prompt) =>
+        showWpsConfirmDialog('墨语 · 性能安全红线提醒', '选区规模超过推荐性能红线', prompt, '仍要继续', '取消生成', false)
+    };
+
+    if (isSameManaged || hasInteractiveChartParams(chartType)) {
+      const dlgRes = openWpsChartParamsDialog(
+        {
+          chartType,
+          defaultAuxMode: settings.defaultAuxMode,
+          defaultIncludeHiddenRows: settings.includeHiddenRows,
+          hasExistingManaged: isSameManaged,
+          existingGroupId: activeMeta?.groupId ?? undefined
+        },
+        label
+      );
+      if (!dlgRes || dlgRes.action === 'cancel') return;
+      if (dlgRes.action === 'delete' && activeCo) {
+        const delRes = deleteWpsManagedObjectOrGroup(wb, ws, activeCo);
+        showWpsActionFeedback('墨语 · 安全删除', delRes, settings.successFeedbackMode);
+        return;
+      }
+      if (dlgRes.action === 'reedit' && activeCo) {
+        const reRes = refreshWpsChart(wb, activeCo);
+        showWpsActionFeedback('墨语 · 无损刷新重绘', reRes, settings.successFeedbackMode);
+        return;
+      }
+      req.auxMode = dlgRes.auxMode;
+      req.includeHiddenRows = dlgRes.includeHiddenRows;
+      const p = dlgRes.params ?? {};
+      if (p.spcMode) req.spcMode = String(p.spcMode).toLowerCase() === 'sigma3' ? 'ThreeSigma' : 'IMR';
+      if (typeof p.includeMrChart === 'boolean') req.includeMrChart = p.includeMrChart;
+      if (typeof p.clampLclZero === 'boolean') req.clampLclToZero = p.clampLclZero;
+      if (p.binMode) req.histBinMode = String(p.binMode) as any;
+      if (Number(p.binWidth) > 0) req.histBinWidth = Number(p.binWidth);
+      if (Number(p.binCount) >= 2) req.histBinCount = Number(p.binCount);
+      if (p.quartileMode) req.quartileMode = String(p.quartileMode) === 'EXC' ? 'EXC' : 'INC';
+      if (p.splitMethod) req.quadrantCrosshairMode = String(p.splitMethod) === 'median' ? 'median' : 'mean';
+      if (p.stepMode) req.stepMode = String(p.stepMode) === 'step-before' ? 'step-before' : 'step-after';
+      if (p.scaleMode) req.roseScaleMode = String(p.scaleMode) === 'radius' ? 'radius' : 'area';
+      if (Number(p.segmentCount) === 5) req.gaugeSegments = 5;
+      if (p.panelSubtype) req.panelSubtype = String(p.panelSubtype) as any;
+      if (Number(p.panelColumns) > 0) req.panelColumns = Number(p.panelColumns);
+    }
+
+    const res = createWpsChartFromSelection(wb, ws, sel, req);
+    if (res.success && settings.hideDedicatedAuxSheet && req.auxMode === 'dedicatedSheet') {
       tryHideWpsAuxSheet(wb);
     }
     if (res.success && settings.autoOpenTaskPaneOnCreate) {
@@ -493,18 +519,25 @@ window.OnUnitScale = () =>
     }
     const picked = showWpsChoiceCardsDialog(
       '墨语 · 量级缩写',
-      '选择无损自定义量级格式',
-      '仅修改显示格式，绝不更改原单元格数值，支持一键撤销样式。',
+      '选择数字格式化减负方式',
+      'K / M 仅修改显示格式且支持整组图表一键撤销；中文“万”严禁使用失真纯格式，将安全复制新图并生成 /10000 缩放辅助列。',
       [
-        { key: 'K', title: '千位缩写 K（0.0,"K"）', description: '适合万元以下大额指标，如 125,000 显示为 125.0K。', badge: '常用' },
-        { key: 'M', title: '百万位缩写 M（0.0,,"M"）', description: '适合营收、GMV 等百万级以上大额数据。' }
+        { key: 'K', title: '千位缩写 K（0.0,"K"）', description: '适合万元以下大额指标，如 125,000 显示为 125.0K（支持整组生效）。', badge: '常用' },
+        { key: 'M', title: '百万位缩写 M（0.0,,"M"）', description: '适合营收、GMV 等百万级以上大额数据。' },
+        { key: 'wan', title: '中文「万」单位（复制新图 + /10000 缩放列）', description: '在 _InkCraft_Data 建立 /10000 辅助列并复制新图（单位：万），原数据零修改。', badge: '中文报告' }
       ]
     );
-    if (picked !== 'K' && picked !== 'M') return;
+    if (picked !== 'K' && picked !== 'M' && picked !== 'wan') return;
     const settings = applyWpsSettingsToRuntime();
+    if (picked === 'wan') {
+      const res = createWpsWanScaledChartCopy(app.ActiveWorkbook, app.ActiveSheet, co, settings.defaultThemeId);
+      showWpsActionFeedback('墨语 · 量级缩写', res, settings.successFeedbackMode);
+      return;
+    }
     const { key } = captureAndRestoreWpsStyle.buildKey(app.ActiveWorkbook, app.ActiveSheet, co);
     captureAndRestoreWpsStyle.capture(globalWpsStyleSnapshotStore, key, co, app.ActiveSheet);
-    const res = applyWpsUnitScale(co, picked);
+    const targets = resolveWpsChartOrGroup(app.ActiveSheet, co);
+    const res = applyWpsUnitScaleToGroup(targets, picked);
     showWpsActionFeedback('墨语 · 量级缩写', res, settings.successFeedbackMode);
   });
 
@@ -562,7 +595,8 @@ window.OnControlLink = () =>
       app.Selection,
       settings.defaultThemeId,
       settings.defaultCanvasPreset,
-      'sameSheetRight'
+      'sameSheetRight',
+      getEmbeddedChart(app)
     );
     showWpsActionFeedback('墨语 · 控件联动', res, settings.successFeedbackMode);
   });
@@ -585,8 +619,19 @@ window.OnNaBreak = () =>
       ]
     );
     if (!picked) return;
+    const activeCo = getEmbeddedChart(app);
+    const rebind = activeCo
+      ? showWpsConfirmDialog(
+          '墨语 · 空值断点',
+          '是否同步将当前图表切换至镜像数据源？',
+          '确认后将把当前二维折线/散点图的数据源切换至非破坏性 #N/A 镜像列（原表数据零修改）；取消则仅生成镜像列。',
+          '同步切换图表数据源',
+          '仅生成镜像列',
+          false
+        )
+      : false;
     const settings = applyWpsSettingsToRuntime();
-    const res = applyWpsNaBreakMirror(wb, ws, app.Selection, getEmbeddedChart(app), picked === 'convert');
+    const res = applyWpsNaBreakMirror(wb, ws, app.Selection, activeCo, picked === 'convert', 16, 0, rebind);
     showWpsActionFeedback('墨语 · 空值断点', res, settings.successFeedbackMode);
   });
 

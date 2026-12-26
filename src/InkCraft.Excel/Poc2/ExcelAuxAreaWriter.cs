@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using InkCraft.Core.Host;
 using InkCraft.Core.Metadata;
+using InkCraft.Excel.Metadata;
 using InkCraft.Excel.Styling;
 
 namespace InkCraft.Excel.Poc2;
@@ -157,9 +158,7 @@ public static class ExcelAuxAreaWriter
             DegradedFlags = degradedFlags ?? new List<string>()
         };
 
-        var existingAlt = string.Empty;
-        try { existingAlt = Convert.ToString(chartObject.ShapeRange.AlternativeText) ?? string.Empty; } catch { /* ignore */ }
-        chartObject.ShapeRange.AlternativeText = MetadataEnvelope.AppendOrReplace(existingAlt, meta);
+        ExcelMetadataPersistence.WriteMetadata(null, chartObject, meta);
     }
 
     private static bool IsBlockFree(dynamic sheet, int row, int col, int rows, int cols)

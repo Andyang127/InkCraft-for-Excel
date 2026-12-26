@@ -84,7 +84,7 @@
                         <DockPanel>
                             <StackPanel DockPanel.Dock="Left">
                                 <TextBlock Text="作者与开源仓库" Style="{StaticResource WinUiSectionText}" FontSize="12.5" />
-                                <TextBlock Text="【浅醉·墨语】Andy_127  ·  ypj127@163.com  ·  github.com/Andyang127/"
+                                <TextBlock Text="【浅醉·墨语】Andy_127  ·  ypj127@163.com  ·  github.com/Andyang127/InkCraft-for-Excel"
                                            Style="{StaticResource WinUiCaptionText}" Margin="0,2,0,0" />
                             </StackPanel>
                             <Button Content="复制主页" Style="{StaticResource WinUiSecondaryButton}" HorizontalAlignment="Right"

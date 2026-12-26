@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "chartType": "mekko",
+  "title": "不等宽柱形图 (Mekko)",
+  "mappingHint": "3 列：类别 + 宽度份额（非负）+ 高度指标（非负）",
+  "fields": [
+    {
+      "key": "categoryCol",
+      "title": "类别列",
+      "type": "number",
+      "default": 1,
+      "x-ui-section": "mapping",
+      "x-ui-control": "columnSelect"
+    },
+    {
+      "key": "widthCol",
+      "title": "宽度份额列",
+      "type": "number",
+      "default": 2,
+      "x-ui-section": "mapping",
+      "x-ui-control": "columnSelect"
+    },
+    {
+      "key": "heightCol",
+      "title": "高度指标列",
+      "type": "number",
+      "default": 3,
+      "x-ui-section": "mapping",
+      "x-ui-control": "columnSelect"
+    },
+    {
+      "key": "auxMode",
+      "title": "辅助数据托管位置",
+      "type": "string",
+      "default": "dedicatedSheet",
+      "enum": [
+        "dedicatedSheet",
+        "sameSheetRight"
+      ],
+      "enumLabels": [
+        "独立 _InkCraft_Data 表（推荐，原表零侵入）",
+        "当前表右侧安全留白区"
+      ],
+      "x-ui-section": "options",
+      "x-ui-control": "select"
+    },
+    {
+      "key": "includeHiddenRows",
+      "title": "包含筛选隐藏行",
+      "type": "boolean",
+      "default": false,
+      "x-ui-section": "options",
+      "x-ui-control": "checkbox"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "chartType": "pareto",
+  "title": "帕累托图（排列图）",
+  "mappingHint": "2 列：原因类别 + 非负频次/金额数值",
+  "fields": [
+    {
+      "key": "categoryCol",
+      "title": "原因类别列",
+      "type": "number",
+      "default": 1,
+      "x-ui-section": "mapping",
+      "x-ui-control": "columnSelect"
+    },
+    {
+      "key": "valueCol",
+      "title": "频次/金额列",
+      "type": "number",
+      "default": 2,
+      "x-ui-section": "mapping",
+      "x-ui-control": "columnSelect"
+    },
+    {
+      "key": "auxMode",
+      "title": "辅助数据托管位置",
+      "type": "string",
+      "default": "dedicatedSheet",
+      "enum": [
+        "dedicatedSheet",
+        "sameSheetRight"
+      ],
+      "enumLabels": [
+        "独立 _InkCraft_Data 表（推荐，原表零侵入）",
+        "当前表右侧安全留白区"
+      ],
+      "x-ui-section": "options",
+      "x-ui-control": "select"
+    },
+    {
+      "key": "includeHiddenRows",
+      "title": "包含筛选隐藏行",
+      "type": "boolean",
+      "default": false,
+      "x-ui-section": "options",
+      "x-ui-control": "checkbox"
+    }
+  ]
+}

@@ -22,7 +22,8 @@ import {
   checkNaBreakEligibility,
   columnIndexToLetter,
   needsExcel2016NaGapWarning,
-  quoteSheetName
+  quoteSheetName,
+  tryParseSeriesSourceRange
 } from './dynamicInteractionRules';
 
 const XL_SRC_RANGE = 1;
@@ -92,6 +93,15 @@ function resolveTargetRange(
         return { range, rect };
       }
     }
+    try {
+      const formula = String(activeChartObj?.Chart?.SeriesCollection?.(1)?.Formula ?? '');
+      const parsed = tryParseSeriesSourceRange(formula);
+      if (parsed) {
+        const curRegion = sheet.Range(parsed.a1Range)?.CurrentRegion ?? sheet.Range(parsed.a1Range);
+        const rect = parseA1Rect(String(curRegion?.Address ?? parsed.a1Range));
+        if (rect) return { range: curRegion, rect };
+      }
+    } catch { /* ignore */ }
   }
   return null;
 }
@@ -184,9 +194,18 @@ export function bindWpsTable(
     const desiredName = buildTableName(String(Date.now()).slice(-6));
     try { lo.Name = desiredName; } catch { /* keep default */ }
     const finalName = String(lo?.Name ?? desiredName);
+    let rebound = false;
+    if (activeChartObj && lo?.Range) {
+      try {
+        activeChartObj.Chart.SetSourceData(lo.Range);
+        rebound = true;
+      } catch { /* preserve original chart on error */ }
+    }
     return {
       success: true,
-      message: `已成功将数据区转换为超级表「${finalName}」（${resolved.rect.rows} 行 × ${resolved.rect.cols} 列），后续底部追加数据将自动纳入图表范围。`
+      message: rebound
+        ? `已将图表源数据转换为超级表「${finalName}」（${resolved.rect.rows} 行 × ${resolved.rect.cols} 列）并自动重绑图表数据源。`
+        : `已成功将数据区转换为超级表「${finalName}」（${resolved.rect.rows} 行 × ${resolved.rect.cols} 列），后续底部追加数据将自动纳入图表范围。`
     };
   } catch (err) {
     return {
@@ -250,12 +269,13 @@ export function createWpsControlLinkedChart(
   selectionRange: any,
   themeId = 'fluent_modern',
   canvasPreset = 'standard_report',
-  auxMode: 'dedicatedSheet' | 'sameSheetRight' = 'sameSheetRight'
+  auxMode: 'dedicatedSheet' | 'sameSheetRight' = 'sameSheetRight',
+  activeChartObj?: any
 ): EngineActionResult {
   if (sheet?.ProtectContents === true) {
     return { success: false, errorCode: ErrorCodes.WorksheetProtected, message: '当前工作表处于保护状态，无法创建控件联动图表。' };
   }
-  const resolved = resolveTargetRange(sheet, selectionRange);
+  const resolved = resolveTargetRange(sheet, selectionRange, activeChartObj);
   if (!resolved || resolved.rect.cols < 3 || resolved.rect.rows < 2) {
     return {
       success: false,
@@ -307,15 +327,25 @@ export function createWpsControlLinkedChart(
     auxSheet.Cells.Item(aux.startRow + 1 + dataRows, aux.startCol + 1)
   ).Formula = formulaRows;
 
+  const dataRng = auxSheet.Range(
+    auxSheet.Cells.Item(aux.startRow + 1, aux.startCol),
+    auxSheet.Cells.Item(aux.startRow + 1 + dataRows, aux.startCol + 1)
+  );
+  if (activeChartObj) {
+    try {
+      activeChartObj.Chart.SetSourceData(dataRng, XL_COLUMNS);
+      return {
+        success: true,
+        message: `已为当前选中图表追加「控件联动」（支持 ${plan.metricNames.length} 项指标切换）。点击单元格 ${plan.controlCellAddress} 下拉箭头即可实时切换指标。`
+      };
+    } catch { /* fall through to creating fresh linked chart */ }
+  }
+
   const occupied = collectOccupiedRects(sheet);
   const slot = findCanvasSlot({ leftPt: 340, topPt: 16, widthPt: 480, heightPt: 300 }, occupied, canvasPreset);
   const chartObj = sheet.ChartObjects().Add(slot.leftPt, slot.topPt, slot.widthPt, slot.heightPt);
   const ch = chartObj.Chart;
   const theme = getTheme(themeId);
-  const dataRng = auxSheet.Range(
-    auxSheet.Cells.Item(aux.startRow + 1, aux.startCol),
-    auxSheet.Cells.Item(aux.startRow + 1 + dataRows, aux.startCol + 1)
-  );
   ch.ChartType = XL_COLUMN_CLUSTERED;
   ch.SetSourceData(dataRng, XL_COLUMNS);
   applyWpsChartBaseStyle(ch, '指标动态联动对比（下拉切换）', 13.5, false);
@@ -356,7 +386,8 @@ export function applyWpsNaBreakMirror(
   activeChartObj: any,
   convertErrorsToNa: boolean,
   hostMajorVersion = 16,
-  hostBuildNumber = 0
+  hostBuildNumber = 0,
+  rebindActiveChart = false
 ): EngineActionResult {
   if (sheet?.ProtectContents === true) {
     return { success: false, errorCode: ErrorCodes.WorksheetProtected, message: '当前工作表处于保护状态，无法生成空值断点镜像列。' };
@@ -427,8 +458,19 @@ export function applyWpsNaBreakMirror(
     sheet.Cells.Item(aux.startRow + mirrorRows - 1, aux.startCol + mirrorCols - 1)
   ).Formula = formulaMatrix;
 
+  let rebound = false;
   if (activeChartObj) {
     try { activeChartObj.Chart.DisplayBlanksAs = XL_NOT_PLOTTED; } catch { /* ignore */ }
+    if (rebindActiveChart) {
+      try {
+        const mirrorRng = sheet.Range(
+          sheet.Cells.Item(aux.startRow, aux.startCol),
+          sheet.Cells.Item(aux.startRow + mirrorRows - 1, aux.startCol + mirrorCols - 1)
+        );
+        activeChartObj.Chart.SetSourceData(mirrorRng, XL_COLUMNS);
+        rebound = true;
+      } catch { /* preserve original chart on error */ }
+    }
   }
 
   const warnings: string[] = [];
@@ -438,7 +480,9 @@ export function applyWpsNaBreakMirror(
 
   return {
     success: true,
-    message: `已在右侧安全留白区生成非破坏性空值断点镜像区（${aux.address}，原数据与公式零修改）。`,
+    message: rebound
+      ? `已在右侧安全留白区生成非破坏性空值断点镜像区（${aux.address}）并将当前图表切换至镜像列（原数据与公式零修改）。`
+      : `已在右侧安全留白区生成非破坏性空值断点镜像区（${aux.address}，原数据与公式零修改）。`,
     warnings
   };
 }

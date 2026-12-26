@@ -115,7 +115,9 @@
 
                     <Button Content="一键无损刷新（自动适配增删行）" Style="{StaticResource WinUiPrimaryButton}" Margin="0,0,0,8" Click="OnRefreshInkCraftChartClick" />
                     <Button Content="应用主题与画布尺寸" Style="{StaticResource WinUiSecondaryButton}" Margin="0,0,0,8" Click="OnRestyleInkCraftChartClick" />
-                    <Button Content="检测源数据变更" Style="{StaticResource WinUiSecondaryButton}" Margin="0,0,0,10" Click="OnCheckDirtyClick" />
+                    <Button Content="检测源数据变更" Style="{StaticResource WinUiSecondaryButton}" Margin="0,0,0,8" Click="OnCheckDirtyClick" />
+                    <Button Content="一键直接标注（规则 4）" Style="{StaticResource WinUiSecondaryButton}" Margin="0,0,0,8" Click="OnDirectLabelClick" />
+                    <Button Content="一键导出高清图片（规则 6）" Style="{StaticResource WinUiSecondaryButton}" Margin="0,0,0,10" Click="OnQuickExportClick" />
                     <Border Height="1" Background="{StaticResource WinUiBorderBrush}" Margin="0,0,0,10" />
                     <Button x:Name="DeleteManagedButton" Content="安全删除当前受控图表" Style="{StaticResource WinUiDangerButton}" Click="OnDeleteManagedChartClick" />
                 </StackPanel>
@@ -134,7 +136,9 @@
                         <ComboBoxItem Tag="academic_okabe" Content="学术色盲友好 (Okabe-Ito)" />
                     </ComboBox>
 
-                    <Button Content="一键样式提纯" Style="{StaticResource WinUiPrimaryButton}" Click="OnPolishNativeChartClick" />
+                    <Button Content="一键样式提纯" Style="{StaticResource WinUiPrimaryButton}" Margin="0,0,0,8" Click="OnPolishNativeChartClick" />
+                    <Button Content="一键直接标注（规则 4）" Style="{StaticResource WinUiSecondaryButton}" Margin="0,0,0,8" Click="OnDirectLabelClick" />
+                    <Button Content="一键导出高清图片（规则 6）" Style="{StaticResource WinUiSecondaryButton}" Click="OnQuickExportClick" />
                 </StackPanel>
             </Border>
 
